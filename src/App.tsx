@@ -33,6 +33,7 @@ import { addToOutbox, asEntry, clearOutbox, editInOutbox, isOffline, readOutbox,
 import { previewVisit, useVisit, VISIT_MULTIPLIER } from './lib/visit';
 import { useVisitText } from './components/Visitor';
 import { applyOp, applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
+import { useProfileCard } from './components/ProfileCard';
 
 const cloud = backend.mode === 'cloud';
 
@@ -448,6 +449,16 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // one was already written during this visit)
   const visit = useVisit(userId, entries, open, !cloud, visitPreview);
   const vt = useVisitText();
+  // a card about someone, from hovering over (or holding) them in the menu
+  const profileCard = useProfileCard({
+    selfId: userId,
+    onVisit: (p) => go(p.id === userId ? { kind: 'home' } : { kind: 'visit', profile: p }),
+    onProfile: (p) => {
+      if (p.id !== userId) go({ kind: 'visit', profile: p }); // a friend's profile shows while visiting them
+      setProfileOf(p.id);
+      setMenuOpen(true); // on a phone the profile is in the menu drawer
+    },
+  });
 
   const setPeriod = useCallback((p: Period) => {
     document.documentElement.dataset.period = p;
@@ -602,7 +613,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       <aside id="side-menu" className={`side ${menuOpen ? 'is-open' : ''}`}>
         <div className="side-brand">
           <h1 className="brand-title">Rooted</h1>
-          <p className="muted small side-me">
+          <p className="muted small side-me" {...(me ? profileCard.bind({ ...me, points, entry_count: open ? entries.length : me.entry_count }) : {})}>
             {me && <Avatar value={me.avatar} name={me.display_name} />}
             {me && <StatusDot id={me.id} />}
             {me?.display_name ?? '…'}
@@ -718,7 +729,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
               {friends.length === 0 && <li className="muted small friend-empty">{t.noFriends}</li>}
               {friends.map((p) => (
                 <li key={p.id}>
-                  <button className={`friend ${visiting?.id === p.id ? 'is-on' : ''}`} onClick={() => go({ kind: 'visit', profile: p })} title={t.visitTree(p.display_name)}>
+                  <button {...profileCard.bind(p)} className={`friend ${visiting?.id === p.id ? 'is-on' : ''}`} onClick={() => go({ kind: 'visit', profile: p })}>
                     <Avatar value={p.avatar} name={p.display_name} />
                     <span className="friend-name">
                       {p.display_name}
@@ -742,6 +753,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           </button>
         </div>
       </aside>
+      {profileCard.card}
 
       <div className="main">
         <Hero

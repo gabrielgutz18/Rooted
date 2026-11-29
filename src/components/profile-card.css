@@ -1,0 +1,150 @@
+/* A card about someone, over the page (src/components/ProfileCard.tsx): hover over a friend in
+   the menu, or hold a finger on them. Drawn like the panels: a thick pixel outline and a drop. */
+.pcard {
+  --tint: var(--accent); /* their icon's colour, when it has one */
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  width: 252px;
+  max-width: calc(100vw - 16px);
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow:
+    0 calc(var(--b) * -1) 0 0 var(--line),
+    0 var(--b) 0 0 var(--line),
+    calc(var(--b) * -1) 0 0 0 var(--line),
+    var(--b) 0 0 0 var(--line),
+    0 calc(var(--b) * 3) 0 0 var(--shadow);
+  animation: pcard-in 0.15s steps(3) both;
+}
+@keyframes pcard-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* the band across the top: their profile cover goes here (soon). For now it's plain, in three
+   pixel steps of their icon's colour (a little dimmer after dark, like the rest of the page). */
+.pcard-cover {
+  position: relative;
+  height: 58px;
+  margin: 0 -12px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--tint) 62%, white) 0 34%,
+    color-mix(in srgb, var(--tint) 84%, white) 34% 67%,
+    var(--tint) 67%
+  );
+  box-shadow: inset 0 calc(var(--b) * -1) 0 0 var(--line);
+}
+:root[data-period='dusk'] .pcard-cover,
+:root[data-period='night'] .pcard-cover {
+  filter: brightness(0.82);
+}
+:root[data-period='dusk'] .pcard-soon,
+:root[data-period='night'] .pcard-soon {
+  filter: brightness(1.22); /* the tag on it keeps its own colours */
+}
+.pcard-soon {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 1px 6px;
+  font-family: var(--font-px);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-dim);
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.pcard-soon b {
+  color: var(--accent);
+}
+
+/* their icon sits on the band's bottom edge, the name beside it under the band */
+.pcard-head {
+  position: relative; /* over the band */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  column-gap: 10px;
+  margin-top: -27px;
+}
+.pcard-head > .avatar {
+  box-shadow: 0 0 0 var(--b) var(--panel);
+}
+.pcard-who {
+  min-width: 0;
+}
+.pcard-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-px);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pcard-name > span,
+.pcard-handle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pcard-tree {
+  margin-top: -4px;
+  font-family: var(--font-px);
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.pcard-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 2px;
+}
+.pcard-stats > p {
+  display: grid;
+  padding: 6px 8px;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.pcard-stats b {
+  font-family: var(--font-px);
+  font-size: 20px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.pcard-stats span {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.pcard-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.pcard-actions .btn {
+  padding-inline: 6px;
+}
+
+/* holding a finger on someone opens their card, not the phone's own menu or text selection */
+.friend,
+.side-me {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcard {
+    animation: none;
+  }
+}
