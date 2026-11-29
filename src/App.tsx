@@ -24,6 +24,7 @@ import { Avatar } from './components/Avatar';
 import { StatusDot } from './components/StatusDot';
 import { useOnlineRoom } from './lib/presence';
 import MenuFolder, { useFolderOpen } from './components/MenuFolder';
+import ComingSoon from './components/ComingSoon';
 import { speciesOf } from './scene/species';
 import { isStandalone, useInstall } from './lib/install';
 import Landing from './pages/landing';
@@ -618,6 +619,13 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const lastDay = visiting ? (visitDays ? lastDayOf(visitDays) : dayOf(visiting.last_entry_at)) : lastDayOf(myDays);
   // Menu → More: the links used now and then, in a folder (open while the admin page shows)
   const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin');
+  // Decorations / Profile customization (coming soon): until Christmas, a peek at the Christmas ones
+  const peekChristmas = christmasOn()
+    ? () => {
+        setMenuOpen(false);
+        setTeaserOpen(true);
+      }
+    : undefined;
 
   return (
     <div className="shell" hidden={hidden}>
@@ -681,6 +689,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                   {canAddName && <span className="new-tag">{t.addUsernameTag}</span>}
                 </button>
               )}
+              <ComingSoon kind="customize" onPeek={peekChristmas} />
               <button
                 className="side-link"
                 onClick={() => {
@@ -690,6 +699,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
               >
                 {t.chooseTree} · <span className="side-link-meta">{t.species[speciesOf(me?.tree).id].name}</span>
               </button>
+              <ComingSoon kind="decorations" onPeek={peekChristmas} />
               <MenuFolder
                 id="side-more"
                 label={t.moreMenu}
