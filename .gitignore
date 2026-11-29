@@ -9,9 +9,12 @@ dist/
 !.env.example
 
 # browser tests (npm run test:e2e): results, report and screenshots are made fresh each run
-test-results/
-playwright-report/
+# (also the extra ones a test config of its own writes, e.g. test-results-xmas/)
+test-results*/
+playwright-report*/
 e2e/screenshots/
+# temporary test configs (playwright.<name>-tmp.config.ts), deleted after use
+playwright.*-tmp.config.ts
 
 # Supabase CLI local state
 supabase/.temp/
@@ -31,3 +34,5 @@ Thumbs.db
 supabase/sqleditor.md   
 # Facebook post pictures (kept on this computer only)
 facebook post/
+# security and speed reviews (kept on this computer only)
+docs/review-*.md
