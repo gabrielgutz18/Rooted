@@ -1,0 +1,72 @@
+/* Who's in the app right now (src/components/StatusDot.tsx, src/lib/presence.ts) */
+.status-dot {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+.status-dot svg {
+  display: block;
+}
+.status-dot .sd-line {
+  fill: var(--line);
+}
+.status-dot.is-active {
+  --sd-fill: #3fbf3a;
+  --sd-light: #b4f59a;
+  --sd-shade: #238a2a;
+}
+.status-dot.is-away {
+  --sd-fill: #f2c12e;
+  --sd-light: #fff3a8;
+  --sd-shade: #c08a14;
+}
+.status-dot.is-inactive {
+  --sd-fill: #e0443a;
+  --sd-light: #ffa395;
+  --sd-shade: #9e2a24;
+}
+.status-dot .sd-fill {
+  fill: var(--sd-fill);
+}
+.status-dot .sd-light {
+  fill: var(--sd-light);
+}
+.status-dot .sd-shade {
+  fill: var(--sd-shade);
+}
+
+/* in the Friends list: on the icon's bottom-right corner. It shares the icon's grid cell and
+   starts at its centre, so it stays on the corner however many lines the text beside takes
+   (36px icon, 14px dot: 11px to the corner, 3px past it). */
+.friend:has(> .status-dot) > .avatar {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.friend > .status-dot {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  justify-self: center;
+  transform: translate(14px, 14px);
+}
+
+/* your own, beside your name at the top of the menu: on your icon's corner too */
+.side-me > .status-dot {
+  align-self: flex-end;
+  margin: 0 -3px -3px -19px;
+}
+
+/* a profile: the dot and its words under the name */
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* the admin's member list: before the name */
+.table .status-dot {
+  margin-right: 6px;
+  vertical-align: -2px;
+}

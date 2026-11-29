@@ -19,6 +19,8 @@ import ProfilePanel from './components/ProfilePanel';
 import { VerifiedBadge } from './components/VerifiedBadge';
 import { PinnedNote } from './components/SharedNote';
 import { Avatar } from './components/Avatar';
+import { StatusDot } from './components/StatusDot';
+import { useOnlineRoom } from './lib/presence';
 import MenuFolder, { useFolderOpen } from './components/MenuFolder';
 import { speciesOf } from './scene/species';
 import { isStandalone, useInstall } from './lib/install';
@@ -144,6 +146,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // whose profile the side menu shows in place of its links: yours, or a friend's (by id)
   const [profileOf, setProfileOf] = useState<string | null>(null);
   const install = useInstall();
+  useOnlineRoom(userId); // the green / yellow / red dots beside people (src/lib/presence.ts)
   const askedTree = useRef(false);
   const hero = useRef<HeroHandle>(null);
   // Notes are encrypted; null while checking whether this device has the key to read them.
@@ -601,6 +604,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           <h1 className="brand-title">Rooted</h1>
           <p className="muted small side-me">
             {me && <Avatar value={me.avatar} name={me.display_name} />}
+            {me && <StatusDot id={me.id} />}
             {me?.display_name ?? '…'}
             <VerifiedBadge show={!!me?.is_admin} />
           </p>
@@ -723,6 +727,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                     <span className="friend-meta">
                       {t.species[speciesOf(p.tree).id].name} · {t.stages[stageFor(p.points).index]} · {p.points}
                     </span>
+                    <StatusDot id={p.id} />
                   </button>
                 </li>
               ))}
@@ -924,6 +929,7 @@ function Admin({ selfId, onError }: { selfId: string; onError(msg: string): void
             {(users ?? []).map((u) => (
               <tr key={u.id}>
                 <td>
+                  <StatusDot id={u.id} />
                   {u.display_name} {u.is_admin && <span className="tag">admin</span>}
                 </td>
                 <td>{u.username ?? '—'}</td>

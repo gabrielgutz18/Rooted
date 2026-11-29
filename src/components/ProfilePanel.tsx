@@ -6,6 +6,7 @@ import { BAD_NAME, NAME_MAX, cleanName } from '../lib/names';
 import { speciesOf } from '../scene/species';
 import { UsernameForm } from './UsernameDialog';
 import { Avatar } from './Avatar';
+import { StatusLine } from './StatusDot';
 import { DeveloperRole, VerifiedBadge } from './VerifiedBadge';
 import { ShareSection } from './SharedNote';
 import { AVATAR_IDS, BACKDROP_IDS, avatarValue, backdropOf, parseAvatar, type AvatarChoice } from '../lib/avatars';
@@ -132,6 +133,7 @@ export default function ProfilePanel({
           <p className="muted small">
             {tree} · {t.stages[stageFor(points).index]}
           </p>
+          <StatusLine id={me.id} />
         </div>
       </div>
 
