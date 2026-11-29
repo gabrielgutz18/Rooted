@@ -3,7 +3,7 @@
   --font-px: 'Pixelify Sans', ui-monospace, monospace;
   --font-body: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --b: 3px;
-  --side-w: 248px;
+  --side-w: 300px;
 
   /* day (default) */
   --bg: #e9f0dc;
@@ -231,6 +231,9 @@ p {
   background: var(--panel);
   box-shadow: var(--b) 0 0 0 var(--line);
   overflow-y: auto;
+  /* a thin scrollbar in the page's own colours (not a bright white bar at night) */
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink-dim) 55%, transparent) transparent;
   transition: background-color 0.6s, transform 0.2s;
 }
 .brand-title {
@@ -239,6 +242,7 @@ p {
 }
 .side-nav {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long word can't push the links past the menu's edge */
   gap: 6px;
 }
 .side-link,
@@ -280,6 +284,7 @@ p {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   flex: 1;
   align-content: start;
@@ -322,7 +327,7 @@ p {
 @media (max-width: 860px) {
   .side {
     transform: translateX(-105%);
-    width: min(280px, 84vw);
+    width: min(320px, 86vw);
   }
   .side.is-open {
     transform: none;
@@ -2218,12 +2223,12 @@ p {
 .side-profile .profile-facts dd {
   font-size: 15px;
 }
+/* a fact's value, with its Change button kept on the right (a long value wraps beside it) */
 .profile-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  column-gap: 10px;
 }
 .side-profile .profile-add {
   gap: 6px;

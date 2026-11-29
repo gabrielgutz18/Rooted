@@ -277,8 +277,10 @@ export default function ProfilePanel({
           <div>
             <dt>{t.iconTitle}</dt>
             <dd className="profile-row">
-              {choice.icon ? t.avatars[choice.icon] : <span className="muted">{t.iconNone}</span>}
-              {shownBg && <span className="muted small"> · {t.backdrops[shownBg]}</span>}
+              <span>
+                {choice.icon ? t.avatars[choice.icon] : <span className="muted">{t.iconNone}</span>}
+                {shownBg && <span className="muted small"> · {t.backdrops[shownBg]}</span>}
+              </span>
               <button className="btn btn-small" onClick={() => setPicking((p) => !p)} aria-expanded={picking} aria-controls="icon-picker" aria-label={t.iconChange}>
                 {picking ? t.close : t.changeTree}
               </button>

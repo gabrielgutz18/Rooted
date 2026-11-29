@@ -16,6 +16,7 @@
 .soon-label {
   flex: 0 1 auto;
   min-width: 0;
+  overflow-wrap: anywhere; /* on the narrowest phones, rather than run under the tag */
 }
 .soon-tag {
   flex: none;
