@@ -7,6 +7,7 @@ import StreakLamp, { type LampFire } from './StreakLamp';
 import LampPost from './LampPost';
 import { fireColors } from './lantern';
 import Visitor, { VisitChip, type ChipKind } from './Visitor';
+import Garland from './Garland';
 import { VISIT_MULTIPLIER } from '../lib/visit';
 
 // Whether you've hidden the streak card in the corner (the lamp post stays). Per browser.
@@ -193,6 +194,9 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
           }
         }}
       />
+
+      {/* in the Christmas season, a garland with lights across the top (under the cards) */}
+      <Garland />
 
       {/* Jesus visiting, His hand on the trunk (only on your own tree); the cards stay over Him */}
       <Visitor visit={owner ? null : visit} blessed={blessings} trunk={trunk} onTouch={lightFlows} onChip={setVisitChip} />

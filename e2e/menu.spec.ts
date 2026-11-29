@@ -3,6 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
+import { christmasOn } from '../src/lib/christmas';
 
 const SHOTS = 'e2e/screenshots/menu';
 
@@ -20,6 +21,8 @@ const side = (page: Page) => page.locator('#side-menu');
 const nav = (page: Page) => side(page).getByRole('navigation');
 const folder = (page: Page) => nav(page).getByRole('button', { name: /^More/ });
 const inside = (page: Page) => page.locator('#side-more .side-sub');
+// the Christmas special's teaser is in the folder until Christmas is over (src/lib/christmas.ts)
+const xmas = (label: string) => (christmasOn() ? [label] : []);
 
 test('the menu shows three links and a More folder; the folder opens, shuts, and is remembered', async ({ page }) => {
   await open(page);
@@ -35,7 +38,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // open: the rest, as a light list under it
   await folder(page).click();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveText(['Updates', 'Install app', 'Admin · users', 'About the developer']);
+  await expect(inside(page)).toHaveText(['Updates', ...xmas('Christmas special'), 'Install app', 'Admin · users', 'About the developer']);
   // the folder's links are lighter than the big ones: no box around them until hovered
   const shadow = await inside(page).first().evaluate((el) => getComputedStyle(el).boxShadow);
   expect(shadow).toBe('none');
@@ -45,7 +48,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // remembered after a reload
   await page.reload();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveCount(4);
+  await expect(inside(page)).toHaveCount(christmasOn() ? 5 : 4);
 
   // and shut again
   await folder(page).click();
@@ -74,7 +77,7 @@ test('in the phone menu, and in Tagalog', async ({ page }) => {
   const more = nav(page).getByRole('button', { name: /^Iba pa/ });
   await expect(more).toBeVisible();
   await more.click();
-  await expect(inside(page)).toHaveText([/^Mga update/, 'I-install ang app', 'Admin · mga user', 'Tungkol sa developer']);
+  await expect(inside(page)).toHaveText([/^Mga update/, ...xmas('Pamaskong espesyal'), 'I-install ang app', 'Admin · mga user', 'Tungkol sa developer']);
   // everything fits the drawer
   const drawer = (await side(page).boundingBox())!;
   for (const b of await inside(page).all()) {

@@ -1,0 +1,47 @@
+// The Christmas special (December 2026). Before it comes, a teaser shows its items as dark pixel
+// silhouettes (src/components/ChristmasTeaser.tsx): it opens by itself, once, as the garden opens
+// (src/App.tsx), and from Menu → More until Christmas is over.
+// No pictures are imported here, so the e2e tests can use it (e2e/storage.ts marks it seen).
+
+/** Change this to show a new teaser again to everyone. */
+export const CHRISTMAS_TEASER = '2026-christmas-teaser';
+export const CHRISTMAS_SEEN_KEY = 'rooted.christmasSeen';
+/** The last day it's offered (it no longer opens by itself, or shows in the menu, after this). */
+export const CHRISTMAS_UNTIL = '2026-12-26';
+
+const today = (now: Date) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+/** Still before the end of the Christmas special. */
+export function christmasOn(now = new Date()): boolean {
+  return today(now) <= CHRISTMAS_UNTIL;
+}
+
+/** The teaser should open by itself: it's not over, and this browser hasn't seen it. */
+export function teaserDue(): boolean {
+  if (!christmasOn()) return false;
+  try {
+    return localStorage.getItem(CHRISTMAS_SEEN_KEY) !== CHRISTMAS_TEASER;
+  } catch {
+    return false;
+  }
+}
+
+export function markTeaserSeen() {
+  try {
+    localStorage.setItem(CHRISTMAS_SEEN_KEY, CHRISTMAS_TEASER);
+  } catch {
+    // private mode: it may open again next time, which is fine
+  }
+}
+
+/**
+ * The Christmas look: snow falling over the page and the trees, snow on the landing page's cards,
+ * and a garland with lights (src/components/Snowfall.tsx, Garland.tsx, src/scene/engine.ts). On
+ * through the season; `?snow=0` in the address turns it off and `?snow=1` on, on any day (for pictures).
+ */
+export function christmasLook(now = new Date()): boolean {
+  const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('snow');
+  if (asked === '0' || asked === '1') return asked === '1';
+  return christmasOn(now);
+}

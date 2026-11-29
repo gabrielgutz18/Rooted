@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Scene, type FreeArea } from '../scene/engine';
 import { SPECIES } from '../scene/species';
 import { stageFor } from '../lib/growth';
 import { useInstall } from '../lib/install';
-import { useT } from '../lib/i18n';
+import { useLang, useT } from '../lib/i18n';
+import type { Profile } from '../lib/backend';
+import { christmasOn, markTeaserSeen } from '../lib/christmas';
 import { navigate } from '../lib/route';
 import LangSwitch from '../components/LangSwitch';
 import InstallDialog from '../components/InstallDialog';
+import ChristmasTeaser from '../components/ChristmasTeaser';
+import Garland from '../components/Garland';
+import LandingEvents, { ChristmasPill, useEventsLabel } from './landing-events';
 import LandingShowcase from './landing-showcase';
 import LandingUpdates, { LatestUpdate, useUpdateScroll } from './landing-updates';
 
@@ -15,6 +20,8 @@ const STEPS = [60, 250, 700, 1800, 4000];
 const STEP_MS = 2800;
 // a few of the brightest trees, and the newest; one is picked for each visit
 const SHOWN = ['sakura', 'jacaranda', 'poinciana', 'maple', 'oak', 'coconut'];
+// the card on the Christmas teaser, for a visitor: their tree as it might be, with a cover
+const DEMO_POINTS = 1340;
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -41,6 +48,32 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
   const [installHelp, setInstallHelp] = useState(false);
   // the update notices (src/pages/landing-updates.tsx) open the scroll from Menu → Updates
   const updates = useUpdateScroll();
+  const lang = useLang();
+  const eventsLabel = useEventsLabel();
+  const [species] = useState(() => tree ?? SHOWN[Math.floor(Math.random() * SHOWN.length)]);
+  // the Christmas special's teaser, from the hero card and Upcoming events (src/pages/landing-events.tsx)
+  const [teaser, setTeaser] = useState(false);
+  const teaserOpener = useRef<HTMLElement | null>(null);
+  const openTeaser = useCallback(() => {
+    teaserOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    markTeaserSeen(); // seen here, so it doesn't open by itself again once they've planted a tree
+    setTeaser(true);
+  }, []);
+  const closeTeaser = useCallback(() => {
+    setTeaser(false);
+    teaserOpener.current?.focus({ preventScroll: true });
+  }, []);
+  const demo: Profile = {
+    id: 'landing',
+    display_name: lang === 'tl' ? 'Ikaw' : 'You',
+    is_admin: false,
+    points: DEMO_POINTS,
+    entry_count: 0,
+    last_entry_at: null,
+    created_at: '',
+    tree: species,
+    avatar: null,
+  };
   const [step, setStep] = useState(reduced ? STEPS.length - 1 : 0);
   const heroRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -67,7 +100,6 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
   };
 
   useEffect(() => {
-    const species = tree ?? SHOWN[Math.floor(Math.random() * SHOWN.length)];
     const s = new Scene(canvasRef.current!, { points: STEPS[reduced ? STEPS.length - 1 : 0], seed: 'landing', species, hour });
     // the page's colours follow the sky, as in the app
     s.onPeriod = (p) => (document.documentElement.dataset.period = p);
@@ -126,6 +158,8 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
     <div className="landing">
       <header ref={navRef} className="landing-nav">
         <div className="px-panel landing-bar">
+          {/* in the Christmas season, a garland with lights hangs from the bar */}
+          <Garland />
           <button type="button" className="landing-brand" aria-label={t.backToTop} onClick={pick(() => window.scrollTo({ top: 0, behavior }))}>
             <img src="/icons/icon-192.png" alt="" width={30} height={30} />
             <span aria-hidden="true">Rooted</span>
@@ -167,8 +201,9 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
 
       <section ref={heroRef} className="landing-hero" aria-labelledby="landing-title">
         <canvas ref={canvasRef} className="landing-scene" aria-hidden="true" />
-        <div ref={cardRef} className="px-panel landing-card">
+        <div ref={cardRef} className="px-panel snowcap landing-card">
           <LatestUpdate onOpen={updates.open} />
+          <ChristmasPill onOpen={openTeaser} />
           <h1 id="landing-title" className="brand-title landing-title">
             Rooted
           </h1>
@@ -228,9 +263,11 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
           </ul>
         </section>
 
+        <LandingEvents onLook={openTeaser} />
+
         <LandingUpdates onOpen={updates.open} />
 
-        <section className="px-panel landing-cta" aria-labelledby="cta-title">
+        <section className="px-panel snowcap landing-cta" aria-labelledby="cta-title">
           <h2 id="cta-title" className="landing-h2">
             {t.landingCta}
           </h2>
@@ -243,6 +280,11 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
           <button type="button" className="link" onClick={() => updates.open()}>
             {t.updatesMenu}
           </button>
+          {christmasOn() && (
+            <button type="button" className="link" onClick={() => document.getElementById('events')?.scrollIntoView({ behavior })}>
+              {eventsLabel}
+            </button>
+          )}
           <button type="button" className="link" onClick={() => navigate('developer')}>
             {t.developerMenu}
           </button>
@@ -251,6 +293,7 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
 
       {installHelp && <InstallDialog platform={install.platform} onClose={() => setInstallHelp(false)} />}
       {updates.scroll}
+      {teaser && <ChristmasTeaser me={demo} points={DEMO_POINTS} onClose={closeTeaser} />}
     </div>
   );
 }

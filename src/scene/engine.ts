@@ -5,6 +5,7 @@
 // 2.6 CSS px each). As the tree grows the camera zooms out: things are drawn smaller,
 // but a pixel stays the same size. Light comes from wherever the sun (or moon) is.
 
+import { christmasLook } from '../lib/christmas';
 import { growthValue, STAGES } from '../lib/growth';
 import { buildBackdrop, makeCloud } from './backdrop';
 import { clumpSprite, edgeLeaves, EDGE_MAX, type ClumpStyle } from './foliage';
@@ -46,6 +47,7 @@ const STEM = ['#1f4a22', '#2e6a2c', '#46893a', '#64a845', '#8cc457', '#b4dc70'];
 // What leaves dry to before they fall, when the tree has been left alone (dark → light).
 const DRY = ['#24160c', '#3e2814', '#5a3a1a', '#76501f', '#926626', '#ab7c30', '#c4963e', '#dab052'];
 const SPARKS = ['#fff6c8', '#ffd76a', '#aae654', '#ffffff'].map(hex);
+const SNOW = hex('#ffffff');
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -122,6 +124,7 @@ export interface SceneOptions {
   pixel: number; // CSS pixels per art pixel
   animals: boolean;
   tight: boolean; // frame the tree closely (for small previews)
+  snow: boolean; // snow falling over the land (the Christmas look; on by itself in the season, src/lib/christmas.ts)
 }
 
 /**
@@ -226,7 +229,8 @@ export class Scene {
   constructor(private canvas: HTMLCanvasElement, state: SceneState, opts: Partial<SceneOptions> = {}) {
     this.ctx = canvas.getContext('2d')!;
     this.state = state;
-    this.opts = { pixel: 2.6, animals: true, tight: false, ...opts };
+    const tight = opts.tight ?? false;
+    this.opts = { pixel: 2.6, animals: true, tight, snow: !tight && christmasLook(), ...opts };
     this.raf = requestAnimationFrame(this.tick);
   }
 
@@ -499,6 +503,7 @@ export class Scene {
     const L = norm3(lxq * 0.85, -0.72, 0.55);
     const lxs = lxq < -0.3 ? -1 : lxq > 0.3 ? 1 : 0;
     this.drawSky(period, t, bx, by, gy);
+    if (this.opts.snow) this.drawSnow(false, ft); // the far flakes, behind the tree
 
     // ----- wind: a steady breeze with gusts that sweep across from the left -----
     const windOn = this.reduced ? 0 : 1;
@@ -744,6 +749,8 @@ export class Scene {
     }
     this.particles = this.particles.filter((q) => q.life < q.max && q.x > -W && q.x < W);
 
+    if (this.opts.snow) this.drawSnow(true, ft); // the near ones, in front of it
+
     // ----- lights on top (not tinted by the time of day) -----
     if ((period === 'night' || period === 'dusk') && !this.reduced) {
       const fly = hex('#e8ff8a');
@@ -768,6 +775,34 @@ export class Scene {
     }
 
     this.ctx.putImageData(p.img, 0, 0);
+  }
+
+  // ---------- snow (the Christmas look) ----------
+
+  /**
+   * Snow drifting down across the whole scene: small far flakes (drawn behind the tree) and a few
+   * bigger near ones (in front of it). Each flake's place comes from the time alone, so nothing is
+   * kept between frames; with reduced motion they hang still.
+   */
+  private drawSnow(near: boolean, t: number) {
+    const p = this.pix, W = p.w, H = p.h;
+    const n = Math.min(240, Math.round((W * H) / 760));
+    const spanX = W + 8, spanY = H + 8;
+    for (let i = 0; i < n; i++) {
+      const close = h2(i, 61) < 0.16;
+      if (close !== near) continue;
+      const fall = close ? 10 + h2(i, 62) * 4 : 4 + h2(i, 62) * 3; // art pixels a second
+      const drift = close ? 2.5 : 1.2;
+      const sway = Math.sin(t * (0.45 + h2(i, 64) * 0.5) + i) * (close ? 3 : 1.5);
+      const x = Math.round((((h2(i, 65) * spanX + t * drift + sway) % spanX) + spanX) % spanX) - 4;
+      const y = Math.round((h2(i, 63) * spanY + t * fall) % spanY) - 4;
+      if (close) {
+        p.blend(x, y, SNOW, 0.95);
+        p.blend(x + 1, y, SNOW, 0.95);
+        p.blend(x, y + 1, SNOW, 0.95);
+        p.blend(x + 1, y + 1, SNOW, 0.7);
+      } else p.blend(x, y, SNOW, 0.55 + h2(i, 66) * 0.3);
+    }
   }
 
   // ---------- sky ----------

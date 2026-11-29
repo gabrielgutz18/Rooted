@@ -1,0 +1,171 @@
+/* ---------- landing page: upcoming events (src/pages/landing-events.tsx) ----------
+   (styles.css loads after this file, so the rules that change a .px-panel name it too) */
+
+/* ----- on the hero card, under the newest update (the same pill as it, in green) ----- */
+.evt-pill {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 4px);
+  margin: -6px 2px 2px;
+  padding: 3px 10px 3px 3px;
+  border: 0;
+  font-family: var(--font-px);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line);
+  cursor: pointer;
+}
+.evt-pill:hover {
+  box-shadow:
+    0 0 0 2px var(--line),
+    inset 0 -3px 0 0 var(--xmas-green, #23753c);
+}
+.evt-pill-tag {
+  flex: none;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--xmas-green, #23753c);
+}
+.evt-pill-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.evt-pill-go {
+  flex: none;
+  transition: transform 0.2s;
+}
+.evt-pill:hover .evt-pill-go {
+  transform: translateX(3px);
+}
+
+/* ----- the section ----- */
+.evt {
+  scroll-margin-top: 84px; /* clear of the fixed navigation bar */
+}
+.evt-head {
+  display: grid;
+  gap: 6px;
+  max-width: 640px;
+}
+.evt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 28px;
+}
+.px-panel.evt-card {
+  padding: 0;
+  gap: 0;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+/* the snowy plain from the teaser, still in the dark */
+.evt-art {
+  --sil: #05070f;
+  --sil-line: #141a36;
+  --sil-rim: #3a4680;
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 220px;
+  overflow: hidden;
+  line-height: 0;
+  background: linear-gradient(180deg, #050816 0%, #0d1434 60%, #182252 100%);
+  box-shadow: var(--b) 0 0 0 var(--line);
+}
+.evt-art .xmas-plain-art {
+  position: relative; /* over the falling snow */
+}
+.evt-text {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 22px 24px 24px;
+}
+.evt-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-family: var(--font-px);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+.evt-tag {
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--xmas-green, #23753c);
+}
+.evt-name {
+  font-size: 24px;
+}
+.evt-items {
+  list-style: none;
+  margin: 2px 0 4px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.evt-items li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+/* each thing it brings, as a small dark shape */
+.evt-icon {
+  --sil: #05070f;
+  --sil-line: #141a36;
+  --sil-rim: #4a58a0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 2px;
+  background: radial-gradient(circle, #33448a 0%, #1a2350 50%, #0b1028 80%);
+  box-shadow: 0 0 0 2px var(--line);
+  line-height: 0;
+}
+.evt-icon .xmas-sil {
+  width: 24px;
+  height: 24px;
+}
+.evt-look {
+  justify-self: start;
+}
+.evt-more {
+  margin-top: -6px;
+}
+
+@media (max-width: 760px) {
+  .px-panel.evt-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .evt-art {
+    min-height: 0;
+    box-shadow: 0 var(--b) 0 0 var(--line);
+  }
+  .evt-text {
+    padding: 16px;
+  }
+}
+@media (max-width: 420px) {
+  .evt-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

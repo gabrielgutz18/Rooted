@@ -13,6 +13,8 @@ import TreePicker from './components/TreePicker';
 import InstallDialog from './components/InstallDialog';
 import UpdateNotice from './components/UpdateNotice';
 import { hasUnseenUpdate, markUpdatesSeen } from './lib/updates';
+import ChristmasTeaser, { useChristmasMenuLabel } from './components/ChristmasTeaser';
+import { christmasOn, markTeaserSeen, teaserDue } from './lib/christmas';
 import { RecoveryDialog, UnlockPanel } from './components/Unlock';
 import UsernameDialog from './components/UsernameDialog';
 import ProfilePanel from './components/ProfilePanel';
@@ -143,6 +145,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [installHelp, setInstallHelp] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updateUnseen, setUpdateUnseen] = useState(hasUnseenUpdate);
+  const [teaserUnseen, setTeaserUnseen] = useState(teaserDue); // the Christmas special's teaser
+  const [teaserOpen, setTeaserOpen] = useState(false);
+  const christmasMenu = useChristmasMenuLabel();
   const [nameLater, setNameLater] = useState(false);
   // whose profile the side menu shows in place of its links: yours, or a friend's (by id)
   const [profileOf, setProfileOf] = useState<string | null>(null);
@@ -400,21 +405,33 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
   const closeUpdates = useCallback(() => setUpdatesOpen(false), []);
+  const closeTeaser = useCallback(() => setTeaserOpen(false), []);
 
   // Accounts made with an email before usernames pick one once (null: not yet; undefined:
   // the usernames migration isn't run, so don't ask). The admin keeps the email.
   const needsName = !!me && !me.is_admin && me.username === null && !nameLater;
 
+  // The Christmas special's teaser opens by itself, once, as the garden opens, after whatever asks
+  // first (see below), and before the newest update. A brand-new account sees it once they've
+  // chosen their tree.
+  useEffect(() => {
+    if (!teaserUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen) return;
+    markTeaserSeen();
+    setTeaserUnseen(false);
+    setTeaserOpen(true);
+  }, [teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen]);
+
   // A new update opens by itself, once, as the garden opens (signing in, or opening the app),
   // after whatever asks first: a username, the first tree, the recovery key, or another page
-  // (it waits until the tree is showing). A brand-new account skips it, since everything is
-  // new to them, and is shown the next one.
+  // (it waits until the tree is showing), and after the Christmas teaser has been closed. A
+  // brand-new account skips it, since everything is new to them, and is shown the next one.
   useEffect(() => {
     if (!updateUnseen || !me || hidden || needsName || picking || recovery || installHelp) return;
+    if (teaserOpen || (teaserUnseen && me.tree != null)) return;
     markUpdatesSeen();
     setUpdateUnseen(false);
     if (me.tree != null) setUpdatesOpen(true);
-  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp]);
+  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, teaserUnseen]);
 
   /** A username added (older email accounts) or changed; the display name may follow it. */
   function namePicked(username: string, displayName?: string) {
@@ -692,6 +709,17 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                   {t.updatesMenu}
                   {updateUnseen && <span className="new-tag">{t.updatesNew}</span>}
                 </button>
+                {christmasOn() && (
+                  <button
+                    className="side-sub"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setTeaserOpen(true);
+                    }}
+                  >
+                    {christmasMenu}
+                  </button>
+                )}
                 {!install.installed && (
                   <button className="side-sub" onClick={installApp}>
                     {t.installApp}
@@ -850,6 +878,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       {needsName && <UsernameDialog onDone={namePicked} onLater={() => setNameLater(true)} />}
       {!needsName && picking && <TreePicker current={me?.tree} first={me?.tree == null} hour={hourParam} onPick={chooseTree} onClose={closePicker} />}
       {updatesOpen && <UpdateNotice onClose={closeUpdates} />}
+      {teaserOpen && <ChristmasTeaser me={me} points={points} onClose={closeTeaser} />}
       {installHelp && <InstallDialog platform={install.platform} onClose={() => setInstallHelp(false)} />}
       {recovery && <RecoveryDialog key={recovery.code ?? 'new'} code={recovery.code} onClose={closeRecovery} />}
 

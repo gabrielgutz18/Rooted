@@ -1,0 +1,557 @@
+/* ---------- the Christmas special's teaser (src/components/ChristmasTeaser.tsx) ---------- */
+.xmas {
+  --xm-ink: #eef0ff;
+  --xm-dim: #aab2e0;
+  --xm-gold: #f0c450;
+  --xm-red: #e2483c;
+  --xm-green: #4caf5e;
+  --sil: #05070f;
+  --sil-line: #141a36;
+  --sil-rim: #3a4680;
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(700px, calc(100% - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  overflow: hidden;
+  color: var(--xm-ink);
+  background: linear-gradient(180deg, #070a1f 0%, #10163a 55%, #1a2150 100%);
+  box-shadow:
+    0 0 0 3px #f4f6ff,
+    0 0 0 6px var(--xm-red),
+    0 0 0 9px #f4f6ff,
+    8px 12px 0 9px rgb(4 4 12 / 0.5);
+}
+.xmas:focus {
+  outline: none;
+}
+.xmas-body {
+  position: relative;
+  overflow-y: auto;
+  padding: 22px 24px 20px;
+  width: 100%;
+}
+
+/* snow drifting down behind everything */
+.xmas-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.xmas-flake {
+  position: absolute;
+  top: -6px;
+  background: #e8ecff;
+  opacity: 0.7;
+  animation: xmas-fall linear infinite;
+}
+@keyframes xmas-fall {
+  from {
+    top: -6px;
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+  to {
+    top: 100%;
+    transform: translateX(0);
+  }
+}
+
+.xmas-head {
+  position: relative;
+  text-align: center;
+  padding: 4px 64px 0;
+}
+.xmas-x {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.xmas-kicker {
+  display: inline-block;
+  font-family: var(--font-px);
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--xm-red);
+  padding: 3px 10px;
+  box-shadow: 0 0 0 2px #f4f6ff;
+}
+.xmas-title {
+  font-family: var(--font-px);
+  font-size: 30px;
+  line-height: 1.15;
+  margin: 12px 0 6px;
+  color: #fff;
+  text-shadow:
+    2px 2px 0 var(--xm-red),
+    4px 4px 0 rgb(0 0 0 / 0.5);
+}
+.xmas-lead {
+  margin: 0 auto;
+  max-width: 520px;
+  color: var(--xm-dim);
+  line-height: 1.5;
+}
+
+.xmas-section {
+  position: relative;
+  margin-top: 22px;
+}
+.xmas-h {
+  font-family: var(--font-px);
+  font-size: 19px;
+  margin: 0;
+  color: var(--xm-gold);
+}
+.xmas-h::before {
+  content: '❄ ';
+  color: #dfe6ff;
+}
+.xmas-h-legend::before {
+  content: '★ ';
+  color: var(--xm-gold);
+}
+.xmas-p {
+  margin: 2px 0 10px;
+  color: var(--xm-dim);
+  line-height: 1.45;
+}
+
+/* the snowy plain, still dark */
+.xmas-plain {
+  box-shadow: 0 0 0 2px #2a3366;
+  background: linear-gradient(180deg, #050816 0%, #0d1434 60%, #182252 100%);
+  line-height: 0;
+}
+.xmas-plain-art {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.xmas-moon {
+  fill: #2f3a6e;
+}
+.xmas-moon-dent {
+  fill: #252e5c;
+}
+.xmas-star {
+  fill: #59639a;
+}
+.xmas-far rect {
+  fill: #121a3e;
+}
+.xmas-far rect.xs-r {
+  fill: #1c2654;
+}
+/* snow on the ground and on the leaves catches the moonlight */
+.xmas-near rect {
+  fill: #1f2a5c;
+}
+.xmas-near rect.xmas-near-top {
+  fill: #3a4884;
+}
+.xmas-plain-tree {
+  --sil-rim: #34417c;
+}
+.xmas-tw {
+  opacity: 0.15;
+  animation: xmas-twinkle 2.6s ease-in-out infinite;
+}
+.xmas-tw-r {
+  fill: #ff5a4a;
+}
+.xmas-tw-g {
+  fill: #5ae07a;
+}
+.xmas-tw-y {
+  fill: #ffd860;
+}
+.xmas-tw-b {
+  fill: #6ab0ff;
+}
+@keyframes xmas-twinkle {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+/* silhouettes: the shape, its inner lines, and a faint rim on the lit edges */
+.xs-b {
+  fill: var(--sil);
+}
+.xs-d {
+  fill: var(--sil-line);
+}
+.xs-r {
+  fill: var(--sil-rim);
+}
+
+.xmas-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.xmas-grid-covers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+.xmas-grid-legend {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.xmas-tile {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px 6px;
+  border: 0;
+  cursor: pointer;
+  color: var(--xm-ink);
+  background: #0b1028;
+  box-shadow:
+    0 0 0 2px #2a3366,
+    inset 0 -3px 0 rgb(0 0 0 / 0.35);
+  font: inherit;
+}
+.xmas-tile:hover {
+  box-shadow:
+    0 0 0 2px #5866b0,
+    inset 0 -3px 0 rgb(0 0 0 / 0.35);
+}
+.xmas-tile:focus-visible {
+  outline: 3px solid var(--xm-gold);
+  outline-offset: 2px;
+}
+.xmas-glow {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 50% 50%, #33448a 0%, #1a2350 45%, #0b1028 75%);
+  overflow: hidden;
+  line-height: 0;
+}
+.xmas-grid-deco .xmas-glow {
+  aspect-ratio: 5 / 4;
+}
+.xmas-grid-covers .xmas-glow {
+  aspect-ratio: 48 / 20;
+}
+.xmas-grid-legend .xmas-glow {
+  aspect-ratio: 4 / 3;
+}
+.xmas-sil {
+  width: 78%;
+  height: 78%;
+}
+.xmas-grid-legend .xmas-sil {
+  width: 92%;
+  height: 92%;
+}
+.xmas-name {
+  font-family: var(--font-px);
+  font-size: 13px;
+  line-height: 1.2;
+  min-height: 2.4em;
+  display: grid;
+  place-items: center;
+  color: var(--xm-dim);
+  letter-spacing: 1px;
+}
+.xmas-tile.is-shown .xmas-name {
+  color: #fff;
+  letter-spacing: 0;
+}
+
+/* legendary: a gold frame and a warm glow */
+.xmas-tile-legend {
+  background: #1a1206;
+  box-shadow:
+    0 0 0 2px var(--xm-gold),
+    0 0 0 4px #6a4810,
+    inset 0 -3px 0 rgb(0 0 0 / 0.35);
+}
+.xmas-tile-legend:hover {
+  box-shadow:
+    0 0 0 2px #ffe08a,
+    0 0 0 4px #8a6014,
+    inset 0 -3px 0 rgb(0 0 0 / 0.35);
+}
+.xmas-tile-legend .xmas-glow {
+  background: radial-gradient(circle at 50% 50%, #8a6418 0%, #3e2a0a 50%, #140e04 80%);
+}
+.xmas-tile-legend {
+  --sil-rim: #a07a2a;
+  --sil-line: #2a1e08;
+  --sil: #080502;
+}
+.xmas-tile-legend .xmas-name {
+  color: #e8cf8a;
+}
+.xmas-legend-tag {
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-px);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #2a1a04;
+  background: var(--xm-gold);
+  padding: 1px 7px;
+  box-shadow: 0 0 0 2px #6a4810;
+  animation: xmas-shine 3s ease-in-out infinite;
+}
+@keyframes xmas-shine {
+  0%,
+  100% {
+    background: var(--xm-gold);
+  }
+  50% {
+    background: #fff0b0;
+  }
+}
+
+/* the legendary items move */
+.xmas-shoot {
+  animation: xmas-shoot 2.6s steps(20, end) infinite;
+}
+@keyframes xmas-shoot {
+  0% {
+    transform: translate(-24px, 14px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(12px, -8px);
+    opacity: 0;
+  }
+}
+.xmas-wave-a {
+  animation: xmas-frame-a 0.9s step-end infinite;
+}
+.xmas-wave-b {
+  opacity: 0;
+  animation: xmas-frame-b 0.9s step-end infinite;
+}
+@keyframes xmas-frame-a {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes xmas-frame-b {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.xmas-dg-a {
+  animation: xmas-dg-a 2.4s step-end infinite;
+}
+.xmas-dg-b {
+  opacity: 0;
+  animation: xmas-dg-b 2.4s step-end infinite;
+}
+@keyframes xmas-dg-a {
+  0% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0;
+  }
+}
+@keyframes xmas-dg-b {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+.xmas-stone {
+  opacity: 0;
+  animation: xmas-stone 2.4s infinite;
+}
+@keyframes xmas-stone {
+  0%,
+  44% {
+    opacity: 0;
+    transform: translate(0, 0);
+    animation-timing-function: step-end;
+  }
+  45% {
+    opacity: 1;
+    transform: translate(0, 0);
+    animation-timing-function: steps(8, end);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(16px, -9px);
+    animation-timing-function: step-end;
+  }
+  76%,
+  100% {
+    opacity: 0;
+    transform: translate(16px, -9px);
+  }
+}
+.xmas-goliath {
+  animation: xmas-hit 2.4s step-end infinite;
+}
+@keyframes xmas-hit {
+  0% {
+    transform: none;
+  }
+  76% {
+    transform: translate(1px, 0);
+  }
+  82% {
+    transform: translate(2px, 1px);
+  }
+  94% {
+    transform: none;
+  }
+}
+
+/* the cover, behind a card like the ones in the Friends list */
+.xmas-card-demo {
+  margin: 0 auto;
+  width: min(300px, 100%);
+}
+.xmas-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 12px 10px 8px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #2c3a78 0%, #141a3c 70%);
+  box-shadow: 0 0 0 2px #f4f6ff;
+}
+.xmas-card .xmas-cover-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.xmas-card::after {
+  /* a dark wash over the cover so the name reads */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(6 8 20 / 0.7) 0%, rgb(6 8 20 / 0.2) 75%);
+}
+.xmas-card > .avatar {
+  position: relative;
+  z-index: 1;
+  grid-row: span 2;
+}
+.xmas-card-name,
+.xmas-card-meta {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xmas-card-name {
+  font-weight: 700;
+  color: #fff;
+}
+.xmas-card-meta {
+  font-family: var(--font-px);
+  font-size: 12px;
+  color: #c8cff4;
+}
+.xmas-card-label {
+  margin-top: 6px;
+  text-align: center;
+  font-family: var(--font-px);
+  font-size: 12px;
+  color: var(--xm-dim);
+}
+.xmas-cover-art {
+  width: 100%;
+  height: 100%;
+}
+
+.xmas-foot {
+  position: relative;
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.xmas-when {
+  margin: 0;
+  font-family: var(--font-px);
+  font-size: 17px;
+  color: #fff;
+}
+
+@media (max-width: 560px) {
+  .xmas {
+    width: calc(100% - 28px);
+  }
+  .xmas-body {
+    padding: 18px 14px 16px;
+  }
+  .xmas-head {
+    padding: 44px 0 0;
+  }
+  .xmas-title {
+    font-size: 24px;
+  }
+  .xmas-grid {
+    gap: 8px;
+  }
+  .xmas-grid-legend {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .xmas-name {
+    font-size: 11px;
+  }
+  .xmas-tile {
+    padding: 6px 5px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas *,
+  .xmas *::before,
+  .xmas *::after {
+    animation: none !important;
+  }
+  .xmas-flake {
+    display: none;
+  }
+}

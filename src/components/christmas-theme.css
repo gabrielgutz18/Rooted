@@ -1,0 +1,158 @@
+/* ---------- the Christmas look (src/components/Snowfall.tsx, src/lib/christmas.ts) ----------
+   Kept small on purpose: snow falling behind the page, a little snow resting on a few cards, a
+   pine garland with lights hung along the top, and a Christmas green for the tags on what's about
+   Christmas. Everything else stays as it is. */
+
+:root[data-season='christmas'] {
+  --snow: #ffffff;
+  --snow-cap: #ffffff;
+  --xmas-green: #23753c; /* the tags on what's about Christmas (white on it reads in every light) */
+}
+:root[data-season='christmas'][data-period='dusk'] {
+  --snow-cap: #f7eef6;
+}
+:root[data-season='christmas'][data-period='night'] {
+  --snow: #eef1ff;
+  --snow-cap: #e6ebff;
+}
+
+/* ----- falling snow: behind everything, so it shows between the cards ----- */
+.snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snowfall i {
+  position: absolute;
+  top: -12px;
+  width: 3px;
+  height: 3px;
+  background: var(--snow);
+  animation: snowfall-fall linear infinite;
+}
+.snowfall i.is-big {
+  width: 6px;
+  height: 6px;
+}
+/* on the light pages of the day, a faint edge so white shows on cream */
+:root[data-season='christmas']:not([data-period='dusk']):not([data-period='night']) .snowfall i {
+  box-shadow: 0 0 0 1px rgb(52 74 112 / 0.16);
+}
+@keyframes snowfall-fall {
+  to {
+    transform: translate(var(--drift, 0px), calc(100vh + 24px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    display: none;
+  }
+}
+
+/* ----- snow resting on top of a card (add .snowcap to a .px-panel) -----
+   Drifts of pixels one card-border (--b) wide, up to five high: the dark outline is ::before, the
+   white ::after, one pixel lower. The two ends slope down to the card's corners; the middle repeats. */
+:root[data-season='christmas'] .snowcap {
+  position: relative;
+  --cap-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 5' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 2h2v3h-2zM2 1h2v4h-2zM4 0h5v5h-5zM9 1h2v4h-2zM11 2h2v3h-2zM13 3h3v2h-3zM16 2h2v3h-2zM18 1h5v4h-5zM23 2h2v3h-2zM25 3h6v2h-6zM31 2h1v3h-1z'/%3E%3C/svg%3E");
+  --cap-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 4h1v1h-1zM1 3h1v2h-1zM2 2h2v3h-2z'/%3E%3C/svg%3E");
+  --cap-r: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 2h2v3h-2zM2 3h1v2h-1zM3 4h1v1h-1z'/%3E%3C/svg%3E");
+}
+:root[data-season='christmas'] .snowcap::before,
+:root[data-season='christmas'] .snowcap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-inline: calc(var(--b) * 4) solid transparent;
+  pointer-events: none;
+  -webkit-mask:
+    var(--cap-l) left top / calc(var(--b) * 4) calc(var(--b) * 5) no-repeat border-box,
+    var(--cap-r) right top / calc(var(--b) * 4) calc(var(--b) * 5) no-repeat border-box,
+    var(--cap-m) left top / calc(var(--b) * 32) calc(var(--b) * 5) repeat-x padding-box;
+  mask:
+    var(--cap-l) left top / calc(var(--b) * 4) calc(var(--b) * 5) no-repeat border-box,
+    var(--cap-r) right top / calc(var(--b) * 4) calc(var(--b) * 5) no-repeat border-box,
+    var(--cap-m) left top / calc(var(--b) * 32) calc(var(--b) * 5) repeat-x padding-box;
+}
+:root[data-season='christmas'] .snowcap::before {
+  top: calc(var(--b) * -6);
+  height: calc(var(--b) * 5);
+  background: var(--line);
+}
+:root[data-season='christmas'] .snowcap::after {
+  top: calc(var(--b) * -5);
+  height: calc(var(--b) * 4);
+  background: var(--snow-cap);
+}
+
+/* ----- a pine garland with lights (src/components/Garland.tsx) ----- */
+.garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  pointer-events: none;
+  line-height: 0;
+}
+.garland svg {
+  display: block;
+}
+.gl-d {
+  fill: #1b4a2b;
+}
+.gl-m {
+  fill: #2c6c3c;
+}
+.gl-l {
+  fill: #4c9353;
+}
+.gl-r {
+  fill: #c8362f;
+}
+.gl-bulb {
+  animation: gl-twinkle 2.4s steps(2, jump-none) infinite;
+}
+.gl-bulb.is-red {
+  fill: #ff5a4a;
+}
+.gl-bulb.is-gold {
+  fill: #ffd860;
+}
+.gl-bulb.is-green {
+  fill: #7cf08a;
+}
+.gl-bulb.is-blue {
+  fill: #6ab8ff;
+}
+@keyframes gl-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gl-bulb {
+    animation: none;
+  }
+}
+/* hung from the bottom of the landing page's bar, the bows on its edge; a link that scrolls to a
+   part of the page leaves room for it under the bar */
+.landing-bar > .garland {
+  top: 100%;
+}
+:root[data-season='christmas'] .landing-section {
+  scroll-margin-top: 112px;
+}
+/* on a phone the card sits right under the bar: room for the garland and the snow on the card */
+@media (max-width: 720px) {
+  :root[data-season='christmas'] .landing-hero {
+    padding-top: 122px;
+  }
+}
