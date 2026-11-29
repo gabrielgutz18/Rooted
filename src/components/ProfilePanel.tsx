@@ -6,6 +6,7 @@ import { BAD_NAME, NAME_MAX, cleanName } from '../lib/names';
 import { speciesOf } from '../scene/species';
 import { UsernameForm } from './UsernameDialog';
 import { Avatar } from './Avatar';
+import { DeveloperRole, VerifiedBadge } from './VerifiedBadge';
 import { ShareSection } from './SharedNote';
 import { AVATAR_IDS, BACKDROP_IDS, avatarValue, backdropOf, parseAvatar, type AvatarChoice } from '../lib/avatars';
 
@@ -123,7 +124,11 @@ export default function ProfilePanel({
       <div className="profile-head">
         <Avatar value={me.avatar} name={me.display_name} size={72} label={t.iconOf(me.display_name)} />
         <div>
-          <p className="profile-name">{me.display_name}</p>
+          <p className="profile-name">
+            {me.display_name}
+            <VerifiedBadge show={me.is_admin} />
+          </p>
+          <DeveloperRole show={me.is_admin} />
           <p className="muted small">
             {tree} · {t.stages[stageFor(points).index]}
           </p>

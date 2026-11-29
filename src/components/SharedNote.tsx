@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Entry, Profile, SharedNote } from '../lib/backend';
 import { tagName, useT } from '../lib/i18n';
 import { Avatar } from './Avatar';
+import { VerifiedBadge } from './VerifiedBadge';
 
 /** Past this many characters the pinned note opens with "Read more". */
 const LONG = 320;
@@ -59,6 +60,7 @@ export function PinnedNote({
         <div className="pinned-who">
           <h2 id="pinned-title" className="pinned-label">
             {mine ? t.pinnedTitleMine : t.pinnedTitleOf(owner.display_name)}
+            <VerifiedBadge show={!mine && owner.is_admin} />
           </h2>
           <p className="muted small pinned-meta">
             <span>{t.pinWritten(date.format(new Date(pin.written_at)))}</span>

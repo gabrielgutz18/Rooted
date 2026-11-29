@@ -7,6 +7,7 @@ import { goBack } from '../lib/route';
 import { MADE_WITH, type Tool } from '../lib/madeWith';
 import { Scene } from '../scene/engine';
 import LangSwitch from '../components/LangSwitch';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 import myIcon from '../assets/myicon.png';
 
 const PORTFOLIO = 'https://gabriel-port-zeta.vercel.app/';
@@ -61,6 +62,7 @@ export default function Developer() {
             <span className="dev-kicker">{t.dev.kicker}</span>
             <h1 id="dev-title" ref={titleRef} tabIndex={-1} className="dev-title">
               {t.dev.title}
+              <VerifiedBadge />
             </h1>
           </div>
         </header>

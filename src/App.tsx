@@ -16,6 +16,7 @@ import { hasUnseenUpdate, markUpdatesSeen } from './lib/updates';
 import { RecoveryDialog, UnlockPanel } from './components/Unlock';
 import UsernameDialog from './components/UsernameDialog';
 import ProfilePanel from './components/ProfilePanel';
+import { VerifiedBadge } from './components/VerifiedBadge';
 import { PinnedNote } from './components/SharedNote';
 import { Avatar } from './components/Avatar';
 import MenuFolder, { useFolderOpen } from './components/MenuFolder';
@@ -601,6 +602,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           <p className="muted small side-me">
             {me && <Avatar value={me.avatar} name={me.display_name} />}
             {me?.display_name ?? '…'}
+            <VerifiedBadge show={!!me?.is_admin} />
           </p>
         </div>
         {profileOf && profileOf !== userId && visiting?.id === profileOf ? (
@@ -714,7 +716,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                 <li key={p.id}>
                   <button className={`friend ${visiting?.id === p.id ? 'is-on' : ''}`} onClick={() => go({ kind: 'visit', profile: p })} title={t.visitTree(p.display_name)}>
                     <Avatar value={p.avatar} name={p.display_name} />
-                    <span className="friend-name">{p.display_name}</span>
+                    <span className="friend-name">
+                      {p.display_name}
+                      <VerifiedBadge show={p.is_admin} />
+                    </span>
                     <span className="friend-meta">
                       {t.species[speciesOf(p.tree).id].name} · {t.stages[stageFor(p.points).index]} · {p.points}
                     </span>
@@ -799,6 +804,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
               <div className="composer-head">
                 <h2 id="visit-title" className="panel-title">
                   {t.theirProgress(visiting.display_name)}
+                  <VerifiedBadge show={visiting.is_admin} />
                 </h2>
                 <button
                   className="btn btn-small"
