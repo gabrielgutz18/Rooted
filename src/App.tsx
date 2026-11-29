@@ -25,6 +25,7 @@ import Landing from './pages/landing';
 import Developer from './pages/developer';
 import { navigate, usePage } from './lib/route';
 import { clearSnapshots, readSnapshot, writeSnapshot } from './lib/cache';
+import { clearDraft } from './lib/draft';
 import { addToOutbox, asEntry, clearOutbox, editInOutbox, isOffline, readOutbox, removeFromOutbox, withPending, withTimeout } from './lib/outbox';
 import { previewVisit, useVisit, VISIT_MULTIPLIER } from './lib/visit';
 import { useVisitText } from './components/Visitor';
@@ -319,6 +320,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (waiting && !window.confirm(t.signOutConfirm(waiting))) return;
     clearSnapshots();
     clearOutbox(userId);
+    clearDraft(userId);
     clearDeskOps(userId);
     backend.signOut();
   }
@@ -767,7 +769,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
 
           {view.kind === 'home' && (
             <>
-              {lock && !lock.open ? <UnlockPanel hasKey={lock.hasKey} problem={lock.problem} onOpen={unlocked} /> : <Composer entries={entries} bonus={visit ? VISIT_MULTIPLIER : 1} onSave={save} />}
+              {lock && !lock.open ? <UnlockPanel hasKey={lock.hasKey} problem={lock.problem} onOpen={unlocked} /> : <Composer userId={userId} entries={entries} bonus={visit ? VISIT_MULTIPLIER : 1} onSave={save} />}
               <section className="px-panel" aria-labelledby="track-title">
                 <div className="composer-head">
                   <h2 id="track-title" className="panel-title">

@@ -6,6 +6,7 @@ import { checkNote, noteLimit, NOTES_PER_DAY, type LimitIssue, type NoteIssue } 
 import { BlessedTag } from './Visitor';
 import { MAX_FOLDERS, newFolderId, type Desk, type DeskOp } from '../lib/folders';
 import { useHoldDrag } from '../lib/drag';
+import { clearDraft, keepDraft, readDraft } from '../lib/draft';
 import { FolderBar, FolderChip, FolderForm, FolderGrid, MoveChooser, NoteGhost } from './Folders';
 
 const partLabel = (t: Strings, p: Part) =>
@@ -45,11 +46,25 @@ function problemText(t: Strings, p: Problem): string {
  * Subject + note. The date and time are recorded automatically when you save.
  * `entries` (saved and waiting) are what the spam limits count. `bonus`: Jesus is visiting, and
  * the note will grow the tree this many times over (the app multiplies the points when it saves).
+ * What you type is kept on this device until it's saved (src/lib/draft.ts), so a refresh or
+ * the app reopening offline doesn't lose it.
  */
-export function Composer({ entries, bonus = 1, onSave }: { entries: Entry[]; bonus?: number; onSave(input: EntryInput): Promise<void> }) {
+export function Composer({
+  userId,
+  entries,
+  bonus = 1,
+  onSave,
+}: {
+  userId: string;
+  entries: Entry[];
+  bonus?: number;
+  onSave(input: EntryInput): Promise<void>;
+}) {
   const t = useT();
-  const [subject, setSubject] = useState('');
-  const [note, setNote] = useState('');
+  const [draft] = useState(() => readDraft(userId));
+  const [subject, setSubject] = useState(draft.subject);
+  const [note, setNote] = useState(draft.note);
+  useEffect(() => keepDraft(userId, { subject, note }), [userId, subject, note]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -86,6 +101,7 @@ export function Composer({ entries, bonus = 1, onSave }: { entries: Entry[]; bon
     setError(null);
     try {
       await onSave({ ...next, points: result.points, tags: result.tags });
+      clearDraft(userId);
       setSubject('');
       setNote('');
       setPrompt((p) => (p + 1 + Math.floor(Math.random() * (t.prompts.length - 1))) % t.prompts.length);
