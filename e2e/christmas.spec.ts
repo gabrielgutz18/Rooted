@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { christmasOn } from '../src/lib/christmas';
 import { seed } from './seed';
-import { freshBrowser } from './storage';
+import { freshBrowser, letterRead } from './storage';
 
 const SHOTS = 'e2e/screenshots/christmas';
 
@@ -13,6 +13,8 @@ test.skip(!christmasOn(), 'the Christmas special is over');
 
 // a browser that has seen neither the teaser nor the newest update
 test.use({ storageState: freshBrowser });
+// the letter from the developer opens first and stands in for the teaser (e2e/letter.spec.ts); read here
+test.beforeEach(({ page }) => letterRead(page));
 
 async function open(page: Page, trial = 'Trial mode · this browser only') {
   page.on('pageerror', (err) => {

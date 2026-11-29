@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
-import { LATEST_UPDATE, freshBrowser } from './storage';
+import { LATEST_UPDATE, freshBrowser, letterRead } from './storage';
 import { CHRISTMAS_SEEN_KEY, CHRISTMAS_TEASER } from '../src/lib/christmas';
 
 const SHOTS = 'e2e/screenshots/updates';
@@ -13,6 +13,8 @@ test.use({ storageState: freshBrowser });
 
 // the Christmas teaser opens before the update (e2e/christmas.spec.ts tests that); here it's seen already
 test.beforeEach(({ page }) => page.addInitScript(([key, id]) => localStorage.setItem(key, id), [CHRISTMAS_SEEN_KEY, CHRISTMAS_TEASER]));
+// so is the letter from the developer (e2e/letter.spec.ts)
+test.beforeEach(({ page }) => letterRead(page));
 
 async function open(page: Page, trial = 'Trial mode · this browser only', path = '/') {
   page.on('pageerror', (err) => {

@@ -1,0 +1,346 @@
+/* The letter from the developer (src/components/Letter.tsx): a pixel envelope over the dimmed page,
+   then the cards that came out of it, one on top of the other. */
+
+.letter {
+  position: fixed;
+  z-index: 41;
+  inset: 0;
+  margin: auto;
+  width: min(370px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 16px);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: #fffaf0;
+  outline: none;
+  font-variant-ligatures: no-common-ligatures; /* the pixel font's "fi" reads as "A" */
+}
+.letter-x {
+  justify-self: end;
+}
+.letter-head {
+  text-align: center;
+  transition: opacity 0.25s;
+}
+.letter-title {
+  margin: 0;
+  font-family: var(--font-px);
+  font-size: 24px;
+  text-shadow: 2px 2px 0 var(--line);
+}
+.letter-from {
+  margin: 2px 0 0;
+  font-size: 14px;
+  opacity: 0.85;
+}
+/* the flap swings up over the title as it opens; with the cards out, the title steps aside for them */
+.letter.is-opening .letter-head {
+  opacity: 0;
+}
+.letter.is-cards .letter-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- the envelope ---------- */
+.letter-envelope {
+  position: relative;
+  width: 305px; /* 61 pixels, 5× */
+  max-width: 100%;
+  aspect-ratio: 61 / 40;
+  margin: 26px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  perspective: 700px;
+  filter: drop-shadow(5px 6px 0 rgb(0 0 0 / 0.35));
+  animation: env-wiggle 2.6s ease-in-out infinite;
+}
+.letter-envelope:focus-visible {
+  outline: 3px dashed #f6d27a;
+  outline-offset: 8px;
+}
+.letter.is-opening .letter-envelope {
+  animation: none;
+  cursor: default;
+}
+@keyframes env-wiggle {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  76% {
+    transform: rotate(-3deg);
+  }
+  84% {
+    transform: rotate(3deg);
+  }
+  92% {
+    transform: rotate(-1.5deg);
+  }
+}
+.letter-envelope svg {
+  position: absolute;
+  display: block;
+  image-rendering: pixelated;
+}
+.env-back,
+.env-front {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.env-back {
+  z-index: 1;
+}
+.env-front {
+  z-index: 3;
+}
+/* the card waiting inside: it comes up out of the envelope once the flap is open */
+.env-peek {
+  position: absolute;
+  z-index: 2;
+  left: 12%;
+  right: 12%;
+  top: 8%;
+  height: 80%;
+  background:
+    repeating-linear-gradient(transparent 0 14px, rgb(59 39 22 / 0.18) 14px 16px) 16px 22px / calc(100% - 32px) 70% no-repeat,
+    #fff6d6;
+  box-shadow: 0 0 0 3px var(--line);
+}
+.letter.is-opening .env-peek {
+  transform: translateY(-62%);
+  transition: transform 0.5s 0.45s ease-out;
+}
+/* the flap, hinged at the top. Opening, it swings up and over (its inside then faces us) and goes
+   behind the card coming out. */
+.env-flap {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 57.5%; /* 23 of the 40 rows */
+  transform-origin: top;
+  transform-style: preserve-3d;
+}
+.letter.is-opening .env-flap {
+  z-index: 1;
+  transform: rotateX(180deg);
+  transition:
+    transform 0.45s ease-in-out,
+    z-index 0s 0.22s;
+}
+.flap-face {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+}
+.flap-inside {
+  transform: rotateX(180deg);
+}
+
+/* ---------- the cards ---------- */
+.letter-deck {
+  display: grid;
+  width: 100%;
+  animation: deck-rise 0.4s ease-out;
+}
+@keyframes deck-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.92);
+  }
+}
+.letter-card {
+  grid-area: 1 / 1;
+  margin: 3px 14px 14px 3px; /* room for the outline, and for the card behind to show */
+  max-height: min(540px, calc(100dvh - 160px));
+  overflow-y: auto;
+  padding: 20px 20px 18px;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 3px var(--line),
+    6px 6px 0 3px rgb(0 0 0 / 0.3);
+  transition:
+    transform 0.35s ease,
+    filter 0.35s;
+}
+.letter-card p {
+  margin: 0 0 12px;
+}
+.letter-card.is-top {
+  z-index: 2;
+}
+.letter-card.is-behind {
+  z-index: 1;
+  transform: translate(10px, 12px) rotate(3deg);
+  filter: brightness(0.75);
+}
+/* the card you clicked goes off to the side and back in behind */
+.letter-card.is-leaving {
+  animation: card-toss 0.5s ease-in-out;
+}
+@keyframes card-toss {
+  0% {
+    transform: none;
+    filter: none;
+    z-index: 3;
+  }
+  45% {
+    transform: translateX(-108%) rotate(-10deg);
+    z-index: 3;
+  }
+  55% {
+    transform: translateX(-108%) rotate(-10deg);
+    z-index: 0;
+  }
+  100% {
+    transform: translate(10px, 12px) rotate(3deg);
+    z-index: 0;
+  }
+}
+
+/* the thank-you: a letter on cream paper */
+.card-thanks {
+  background: #fff6d6;
+  color: #3b2716;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.card-mark {
+  display: block;
+  width: 27px;
+  height: 27px;
+  margin: 0 auto 10px;
+  image-rendering: pixelated;
+}
+.card-greeting {
+  font-family: var(--font-px);
+  font-size: 18px;
+  font-weight: 700;
+}
+.letter-card .card-closing {
+  margin-top: 18px;
+  margin-bottom: 2px;
+}
+.letter-card .card-sign {
+  margin: 0;
+  font-family: var(--font-px);
+  font-size: 22px;
+  font-weight: 700;
+  color: #7a2e1f;
+}
+.letter-card .card-role {
+  margin: 0;
+  font-size: 13px;
+  color: #6b5640;
+}
+
+/* the Christmas special: a green card with falling snow, a red and gold border and a star */
+.card-christmas {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  color: #fffaf0;
+  font-size: 15px;
+  line-height: 1.5;
+  background:
+    radial-gradient(rgb(255 255 255 / 0.55) 1px, transparent 1.6px) 0 0 / 34px 34px,
+    radial-gradient(rgb(255 255 255 / 0.3) 1px, transparent 1.6px) 11px 17px / 22px 22px,
+    #174d33;
+  box-shadow:
+    inset 0 0 0 5px #c8382e,
+    inset 0 0 0 8px #f6d27a,
+    0 0 0 3px var(--line),
+    6px 6px 0 3px rgb(0 0 0 / 0.3);
+  padding: 28px 24px 24px;
+}
+.card-star {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 10px;
+  image-rendering: pixelated;
+}
+.letter-card .card-kicker {
+  margin-bottom: 6px;
+  font-family: var(--font-px);
+  font-size: 13px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #f6d27a;
+}
+.card-xmas-title {
+  margin: 0 0 12px;
+  font-family: var(--font-px);
+  font-size: 24px;
+  line-height: 1.2;
+  text-shadow: 2px 2px 0 var(--line);
+}
+.letter-card .card-when {
+  font-weight: 700;
+  color: #f6d27a;
+}
+
+/* ---------- the hint, and which card this is ---------- */
+.letter-hint {
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: #fffaf0;
+  font-family: var(--font-px);
+  font-size: 15px;
+  text-align: center;
+  text-shadow: 2px 2px 0 var(--line);
+  animation: hint-pulse 1.8s ease-in-out infinite;
+}
+button.letter-hint {
+  cursor: pointer;
+}
+.letter.is-opening .letter-hint {
+  visibility: hidden; /* opened already */
+}
+button.letter-hint:focus-visible {
+  outline: 2px dashed #f6d27a;
+}
+@keyframes hint-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.letter-dots {
+  display: flex;
+  gap: 10px;
+}
+.letter-dots i {
+  width: 10px;
+  height: 10px;
+  background: rgb(255 255 255 / 0.3);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.letter-dots i.is-on {
+  background: #f6d27a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter-envelope,
+  .letter-deck,
+  .letter-card.is-leaving,
+  .letter-hint {
+    animation: none;
+  }
+  .letter-card,
+  .letter-head {
+    transition: none;
+  }
+}

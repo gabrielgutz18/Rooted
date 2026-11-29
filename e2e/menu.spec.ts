@@ -38,7 +38,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // open: the rest, as a light list under it
   await folder(page).click();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveText(['Updates', ...xmas('Christmas special'), 'Install app', 'Admin · users', 'About the developer']);
+  await expect(inside(page)).toHaveText(['Updates', 'A letter for you', ...xmas('Christmas special'), 'Install app', 'Admin · users', 'About the developer']);
   // the folder's links are lighter than the big ones: no box around them until hovered
   const shadow = await inside(page).first().evaluate((el) => getComputedStyle(el).boxShadow);
   expect(shadow).toBe('none');
@@ -48,7 +48,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // remembered after a reload
   await page.reload();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveCount(christmasOn() ? 5 : 4);
+  await expect(inside(page)).toHaveCount(christmasOn() ? 6 : 5);
 
   // and shut again
   await folder(page).click();
@@ -77,7 +77,7 @@ test('in the phone menu, and in Tagalog', async ({ page }) => {
   const more = nav(page).getByRole('button', { name: /^Iba pa/ });
   await expect(more).toBeVisible();
   await more.click();
-  await expect(inside(page)).toHaveText([/^Mga update/, ...xmas('Pamaskong espesyal'), 'I-install ang app', 'Admin · mga user', 'Tungkol sa developer']);
+  await expect(inside(page)).toHaveText([/^Mga update/, 'Isang liham para sa iyo', ...xmas('Pamaskong espesyal'), 'I-install ang app', 'Admin · mga user', 'Tungkol sa developer']);
   // everything fits the drawer
   const drawer = (await side(page).boundingBox())!;
   for (const b of await inside(page).all()) {

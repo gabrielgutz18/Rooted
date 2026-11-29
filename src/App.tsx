@@ -15,6 +15,8 @@ import UpdateNotice from './components/UpdateNotice';
 import { hasUnseenUpdate, markUpdatesSeen } from './lib/updates';
 import ChristmasTeaser, { useChristmasMenuLabel } from './components/ChristmasTeaser';
 import { christmasOn, markTeaserSeen, teaserDue } from './lib/christmas';
+import Letter, { useLetterMenuLabel } from './components/Letter';
+import { letterDue, markLetterSeen } from './lib/letter';
 import { RecoveryDialog, UnlockPanel } from './components/Unlock';
 import UsernameDialog from './components/UsernameDialog';
 import ProfilePanel from './components/ProfilePanel';
@@ -148,6 +150,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [updateUnseen, setUpdateUnseen] = useState(hasUnseenUpdate);
   const [teaserUnseen, setTeaserUnseen] = useState(teaserDue); // the Christmas special's teaser
   const [teaserOpen, setTeaserOpen] = useState(false);
+  const [letterUnseen, setLetterUnseen] = useState(letterDue); // the letter from the developer
+  const [letterOpen, setLetterOpen] = useState(false);
+  const letterMenu = useLetterMenuLabel();
   const christmasMenu = useChristmasMenuLabel();
   const [nameLater, setNameLater] = useState(false);
   // whose profile the side menu shows in place of its links: yours, or a friend's (by id)
@@ -412,15 +417,30 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // the usernames migration isn't run, so don't ask). The admin keeps the email.
   const needsName = !!me && !me.is_admin && me.username === null && !nameLater;
 
+  // The letter from the developer (a thank-you, then the Christmas special) opens by itself once,
+  // the first time the garden opens in this browser or the installed app, after whatever asks
+  // first (see below), and before the newest update. Its Christmas card opens the teaser, so the
+  // teaser doesn't open by itself as well. A brand-new account sees it once they've chosen a tree.
+  useEffect(() => {
+    if (!letterUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen) return;
+    markLetterSeen();
+    setLetterUnseen(false);
+    setLetterOpen(true);
+    markTeaserSeen();
+    setTeaserUnseen(false);
+  }, [letterUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen]);
+  const closeLetter = useCallback(() => setLetterOpen(false), []);
+
   // The Christmas special's teaser opens by itself, once, as the garden opens, after whatever asks
   // first (see below), and before the newest update. A brand-new account sees it once they've
-  // chosen their tree.
+  // chosen their tree. (Unless the letter opens first: see above.)
   useEffect(() => {
     if (!teaserUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen) return;
+    if (letterUnseen || letterOpen) return;
     markTeaserSeen();
     setTeaserUnseen(false);
     setTeaserOpen(true);
-  }, [teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen]);
+  }, [teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, letterUnseen, letterOpen]);
 
   // A new update opens by itself, once, as the garden opens (signing in, or opening the app),
   // after whatever asks first: a username, the first tree, the recovery key, or another page
@@ -429,10 +449,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   useEffect(() => {
     if (!updateUnseen || !me || hidden || needsName || picking || recovery || installHelp) return;
     if (teaserOpen || (teaserUnseen && me.tree != null)) return;
+    if (letterOpen || (letterUnseen && me.tree != null)) return; // after the letter, too
     markUpdatesSeen();
     setUpdateUnseen(false);
     if (me.tree != null) setUpdatesOpen(true);
-  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, teaserUnseen]);
+  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, teaserUnseen, letterOpen, letterUnseen]);
 
   /** A username added (older email accounts) or changed; the display name may follow it. */
   function namePicked(username: string, displayName?: string) {
@@ -719,6 +740,15 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                   {t.updatesMenu}
                   {updateUnseen && <span className="new-tag">{t.updatesNew}</span>}
                 </button>
+                <button
+                  className="side-sub"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setLetterOpen(true);
+                  }}
+                >
+                  {letterMenu}
+                </button>
                 {christmasOn() && (
                   <button
                     className="side-sub"
@@ -889,6 +919,15 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       {!needsName && picking && <TreePicker current={me?.tree} first={me?.tree == null} hour={hourParam} onPick={chooseTree} onClose={closePicker} />}
       {updatesOpen && <UpdateNotice onClose={closeUpdates} />}
       {teaserOpen && <ChristmasTeaser me={me} points={points} onClose={closeTeaser} />}
+      {letterOpen && (
+        <Letter
+          onClose={closeLetter}
+          onPeek={() => {
+            setLetterOpen(false);
+            setTeaserOpen(true);
+          }}
+        />
+      )}
       {installHelp && <InstallDialog platform={install.platform} onClose={() => setInstallHelp(false)} />}
       {recovery && <RecoveryDialog key={recovery.code ?? 'new'} code={recovery.code} onClose={closeRecovery} />}
 
