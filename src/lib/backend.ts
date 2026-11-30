@@ -11,6 +11,7 @@ import { emptyDesk, readDesk, type Desk } from './folders';
 import { isOffline, withTimeout } from './outbox';
 import { BAD_USERNAME, USERNAME_DOMAIN, isValidUsername, loginEmail, normalizeUsername, usernameEmail } from './username';
 import { BAD_NAME, cleanName } from './names';
+import { isRelease, type Release } from './releases';
 
 export interface Profile {
   id: string;
@@ -129,6 +130,10 @@ export interface Backend {
   /** Saves all your note folders at once, locked like notes. */
   saveDesk(desk: Desk): Promise<void>;
   adminUsers(): Promise<AdminUser[]>;
+  /** What the admin has released to everyone (src/lib/releases.ts). None before that database update. */
+  released(): Promise<Release[]>;
+  /** Admin only: releases something being tried out to every member (`on`), or takes it back to the admin only. */
+  setReleased(what: Release, on: boolean): Promise<void>;
   /** Waits for a sign-in that is still unlocking, then says whether notes can be read here. */
   noteLock(): Promise<NoteLock>;
   /** Unlocks notes with the password (setting up encryption the first time; then a recovery key is returned). */
@@ -148,6 +153,8 @@ const NEEDS_ACCOUNT_SERVER =
 const NEEDS_SHARING =
   'Pinning a note needs the latest database update (supabase/migrations/20261122000000_shared_notes.sql) — ask the admin to run it.';
 const NEEDS_FOLDERS = 'Folders need the latest database update (supabase/migrations/20261123000000_note_folders.sql) — ask the admin to run it.';
+const NEEDS_RELEASES =
+  'Giving it to everyone needs the latest database update (supabase/migrations/20261124000000_releases.sql). Run it in the SQL Editor.';
 const NOT_PINNABLE = "That note can't be pinned yet — it's still waiting to upload.";
 const NEEDS_AVATARS = 'Profile icons need the latest database update (supabase/migrations/20261121000000_avatars.sql) — ask the admin to run it.';
 const NEEDS_AVATAR_FIX = 'Profile icons need a database fix (supabase/migrations/20261122000001_avatar_check_fix.sql) — ask the admin to run it.';
@@ -612,6 +619,19 @@ function cloud(): Backend {
       if (error) throw error;
       return (data ?? []) as AdminUser[];
     },
+    async released() {
+      const { data, error } = await sb.from('app_releases').select('key').eq('released', true);
+      if (error) {
+        if (missing(error)) return []; // nothing can have been released yet
+        throw error;
+      }
+      return ((data ?? []) as { key: string }[]).map((r) => r.key).filter(isRelease);
+    },
+    async setReleased(what, on) {
+      // only the admin may: the database's own rules check that, not just the app
+      const { error } = await sb.from('app_releases').upsert({ key: what, released: on }, { onConflict: 'key' });
+      if (error) throw missing(error) ? new Error(NEEDS_RELEASES) : error;
+    },
     async noteLock() {
       await vault.unlockSettled();
       const user = await currentUser();
@@ -673,6 +693,8 @@ interface LocalDB {
   shared?: Record<string, SharedNote>;
   /** each person's note folders, by user id */
   desks?: Record<string, Desk>;
+  /** what the admin has released to everyone */
+  released?: Release[];
 }
 
 const KEY = 'rooted.v2';
@@ -897,6 +919,16 @@ function local(): Backend {
       const db = read();
       if (!db.users.find((u) => u.id === db.session)?.is_admin) throw new Error('Admins only');
       return db.users.map((u) => ({ ...toProfile(db, u), email: u.email ?? null }));
+    },
+    async released() {
+      return (read().released ?? []).filter(isRelease);
+    },
+    async setReleased(what, on) {
+      const db = read();
+      if (!db.users.find((u) => u.id === db.session)?.is_admin) throw new Error('Admins only');
+      const rest = (db.released ?? []).filter((r) => r !== what);
+      db.released = on ? [...rest, what] : rest;
+      write(db);
     },
     // Trial mode never sends notes anywhere, so there is nothing to lock.
     async noteLock() {

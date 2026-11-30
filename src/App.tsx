@@ -27,6 +27,10 @@ import { StatusDot } from './components/StatusDot';
 import { useOnlineRoom } from './lib/presence';
 import MenuFolder, { useFolderOpen } from './components/MenuFolder';
 import ComingSoon from './components/ComingSoon';
+import DecorationsPanel from './components/Decorations';
+import { hasKeptBalls, keepBalls, readBalls, type Balls } from './lib/balls';
+import { hasKeptLights, keepLights, readLights, type Lights } from './lib/lights';
+import { canHave, keepReleased, lastReleased, type Release } from './lib/releases';
 import { speciesOf } from './scene/species';
 import { isStandalone, useInstall } from './lib/install';
 import Landing from './pages/landing';
@@ -157,6 +161,15 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [nameLater, setNameLater] = useState(false);
   // whose profile the side menu shows in place of its links: yours, or a friend's (by id)
   const [profileOf, setProfileOf] = useState<string | null>(null);
+  // Menu → Decorations: the Christmas lights and the Christmas balls, each the admin's only while
+  // it's tried out, until the admin releases it to everyone (src/lib/lights.ts, src/lib/balls.ts,
+  // src/lib/releases.ts). One decoration per tree. Shown in the menu in place of the links, like a
+  // profile. Kept on this device.
+  const [decorOpen, setDecorOpen] = useState(false);
+  const [lights, setLights] = useState<Lights>(() => readLights(userId));
+  const [balls, setBalls] = useState<Balls>(() => readBalls(userId));
+  const [released, setReleased] = useState<Release[]>(lastReleased);
+  useEffect(() => keepReleased(released), [released]); // remembered for next time, and offline
   const install = useInstall();
   useOnlineRoom(userId); // the green / yellow / red dots beside people (src/lib/presence.ts)
   const askedTree = useRef(false);
@@ -175,6 +188,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [desk, setDesk] = useState<Desk>(() => applyOps(deskBase.current, deskOps.current));
 
   const loadPeople = useCallback(() => backend.listProfiles().then(setPeople), []);
+  // if it can't load (offline), what this device saw last stays
+  const loadReleased = useCallback(
+    () =>
+      backend.released().then(setReleased, () => {}),
+    [],
+  );
 
   const loadNotes = useCallback(
     () =>
@@ -282,11 +301,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     // showing, so say so sooner. (Anything that does arrive later is still used.)
     // the pinned note is extra: if it can't load, the last-seen copy (or none) stays
     backend.sharedNote(userId).then(setMyPin, () => setMyPin((p) => (p === undefined ? null : p)));
+    void loadReleased();
     withTimeout(Promise.all([backend.profile(userId).then(setMe), notes, loadPeople()]), 10000)
       .then(() => syncNow())
       .catch((err) => setError(snap ? strings().showingCached : message(err)))
       .finally(() => setLoading(false));
-  }, [userId, loadPeople, loadNotes, loadDesk, flushDesk, snap, syncNow]);
+  }, [userId, loadPeople, loadNotes, loadDesk, flushDesk, snap, syncNow, loadReleased]);
 
   function unlocked(recoveryKey: string | null) {
     setLock({ open: true, recoveryKey: null });
@@ -309,6 +329,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     const sync = () => {
       void syncNow();
       void flushDesk();
+      void loadReleased(); // so a member gets what the admin has just released
     };
     const onVisible = () => document.visibilityState === 'visible' && sync();
     window.addEventListener('online', sync);
@@ -319,7 +340,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(t);
     };
-  }, [syncNow, flushDesk]);
+  }, [syncNow, flushDesk, loadReleased]);
 
   useEffect(() => {
     if (cloud && me) writeSnapshot(userId, { me, entries, people, pin: myPin, desk });
@@ -470,11 +491,58 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setNotice(t.nameSaved(name));
   }
   const closeProfile = useCallback(() => setProfileOf(null), []);
+  const closeDecor = useCallback(() => setDecorOpen(false), []);
   // on a phone the menu closes over the page; it opens again on the links, not the profile
   const closeMenu = () => {
     setMenuOpen(false);
     setProfileOf(null);
+    setDecorOpen(false);
   };
+  const lightsOut = released.includes('christmas_lights'); // released to everyone
+  const ballsOut = released.includes('christmas_balls');
+  const hasLights = canHave(me, cloud, lightsOut);
+  const hasBalls = canHave(me, cloud, ballsOut);
+  // the admin's switch for each: Only me / Everyone. Shows at once; if it can't be saved it goes back, and says why
+  async function release(what: Release, everyone: boolean): Promise<string | null> {
+    const to = (on: boolean) => (list: Release[]) => [...list.filter((r) => r !== what), ...(on ? [what] : [])];
+    setReleased(to(everyone));
+    try {
+      await backend.setReleased(what, everyone);
+      return null;
+    } catch (err) {
+      setReleased(to(!everyone));
+      return message(err);
+    }
+  }
+  // one decoration per tree: hanging one takes the other down
+  function changeLights(next: Lights) {
+    setLights(next);
+    keepLights(userId, next);
+    if (next.on && balls.on) {
+      const down = { ...balls, on: false };
+      setBalls(down);
+      keepBalls(userId, down);
+    }
+  }
+  function changeBalls(next: Balls) {
+    setBalls(next);
+    keepBalls(userId, next);
+    if (next.on && lights.on) {
+      const down = { ...lights, on: false };
+      setLights(down);
+      keepLights(userId, down);
+    }
+  }
+  const showLights = hasLights && lights.on;
+  const showBalls = hasBalls && balls.on && !showLights;
+  // the first time it's opened, the first decoration goes straight up on the tree, so you see it as you choose
+  function openDecor() {
+    setProfileOf(null);
+    setDecorOpen(true);
+    if (hasKeptLights(userId) || hasKeptBalls(userId)) return;
+    if (hasLights) changeLights({ ...lights, on: true });
+    else if (hasBalls) changeBalls({ ...balls, on: true });
+  }
   // an older email account that hasn't picked a username yet (see needsName)
   const canAddName = !!me && !me.is_admin && me.username === null;
 
@@ -494,6 +562,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     onVisit: (p) => go(p.id === userId ? { kind: 'home' } : { kind: 'visit', profile: p }),
     onProfile: (p) => {
       if (p.id !== userId) go({ kind: 'visit', profile: p }); // a friend's profile shows while visiting them
+      setDecorOpen(false);
       setProfileOf(p.id);
       setMenuOpen(true); // on a phone the profile is in the menu drawer
     },
@@ -616,6 +685,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setView(next);
     setMenuOpen(false);
     setProfileOf(null);
+    setDecorOpen(false);
     window.scrollTo({ top: 0 });
     if (next.kind === 'visit') {
       setVisitDays(null);
@@ -698,6 +768,30 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
             focusShare={shareFocus}
             onBack={closeProfile}
           />
+        ) : decorOpen && (hasLights || hasBalls) ? (
+          <DecorationsPanel
+            lights={
+              hasLights
+                ? {
+                    value: lights,
+                    onChange: changeLights,
+                    released: lightsOut,
+                    release: me?.is_admin ? { everyone: lightsOut, onChange: (on) => release('christmas_lights', on) } : undefined,
+                  }
+                : undefined
+            }
+            balls={
+              hasBalls
+                ? {
+                    value: balls,
+                    onChange: changeBalls,
+                    released: ballsOut,
+                    release: me?.is_admin ? { everyone: ballsOut, onChange: (on) => release('christmas_balls', on) } : undefined,
+                  }
+                : undefined
+            }
+            onBack={closeDecor}
+          />
         ) : (
           <>
             <nav className="side-nav" aria-label={t.mainNav}>
@@ -720,7 +814,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
               >
                 {t.chooseTree} · <span className="side-link-meta">{t.species[speciesOf(me?.tree).id].name}</span>
               </button>
-              <ComingSoon kind="decorations" onPeek={peekChristmas} />
+              <ComingSoon
+                kind="decorations"
+                onPeek={peekChristmas}
+                onTry={hasLights || hasBalls ? openDecor : undefined}
+                tried={!me?.is_admin ? 'new' : lightsOut && ballsOut ? 'released' : lightsOut || ballsOut ? 'some' : 'testing'}
+              />
               <MenuFolder
                 id="side-more"
                 label={t.moreMenu}
@@ -835,6 +934,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           todayDone={lastDay === today}
           idle={daysIdle(lastDay)}
           visit={visit?.start ?? null}
+          // your own tree only (friends don't see them while they're being tried out)
+          lights={!visiting && showLights ? lights : null}
+          balls={!visiting && showBalls ? balls : null}
           onBack={() => go({ kind: 'home' })}
           onPeriod={setPeriod}
         />

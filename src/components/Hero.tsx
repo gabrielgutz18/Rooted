@@ -9,6 +9,8 @@ import { fireColors } from './lantern';
 import Visitor, { VisitChip, type ChipKind } from './Visitor';
 import Garland from './Garland';
 import { VISIT_MULTIPLIER } from '../lib/visit';
+import type { Balls } from '../lib/balls';
+import type { Lights } from '../lib/lights';
 
 // Whether you've hidden the streak card in the corner (the lamp post stays). Per browser.
 const CARD_KEY = 'rooted.streakCard';
@@ -73,12 +75,16 @@ interface Props {
   idle: number | null;
   /** Jesus is visiting this tree: the visit's start time (src/lib/visit.ts), or null. */
   visit?: number | null;
+  /** Christmas lights hung on this tree (src/lib/lights.ts), or none. */
+  lights?: Lights | null;
+  /** Or Christmas balls (src/lib/balls.ts): one decoration per tree. */
+  balls?: Balls | null;
   onBack?: () => void;
   onPeriod(p: Period): void;
   ref?: Ref<HeroHandle>;
 }
 
-export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, visit = null, onBack, onPeriod, ref }: Props) {
+export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, visit = null, lights = null, balls = null, onBack, onPeriod, ref }: Props) {
   const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -107,7 +113,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }
 
   useEffect(() => {
-    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare });
+    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare, lights, balls });
     s.onPeriod = (p) => {
       setPeriod(p);
       onPeriod(p);
@@ -128,8 +134,8 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }, []);
 
   useEffect(() => {
-    if (scene.current) scene.current.state = { points, seed, species, hour, bare };
-  }, [points, seed, species, hour, bare]);
+    if (scene.current) scene.current.state = { points, seed, species, hour, bare, lights, balls };
+  }, [points, seed, species, hour, bare, lights, balls]);
 
   // the cards change: showing or hiding the streak card, visiting a friend
   useEffect(() => {

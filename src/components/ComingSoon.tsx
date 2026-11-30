@@ -13,6 +13,8 @@ const TEXT = {
     soon: 'Soon',
     title: 'Coming soon',
     peek: 'Peek at the Christmas ones',
+    tried: { testing: 'Testing · only you', some: 'Testing · some released', released: 'Released · everyone has them', new: 'New' },
+    tryLights: 'Christmas decorations',
     decorations: { label: 'Decorations', note: 'Decorate the land around your tree.' },
     customize: { label: 'Profile customization', note: 'More ways to make your profile your own.' },
   },
@@ -20,6 +22,8 @@ const TEXT = {
     soon: 'Malapit na',
     title: 'Malapit na',
     peek: 'Silipin ang pamasko',
+    tried: { testing: 'Sinusubukan · ikaw lang', some: 'Sinusubukan · may inilabas na', released: 'Inilabas · nasa lahat na', new: 'Bago' },
+    tryLights: 'Pamaskong dekorasyon',
     decorations: { label: 'Mga dekorasyon', note: 'Palamutian ang lupa sa paligid ng puno mo.' },
     customize: { label: 'I-customize ang profile', note: 'Mas maraming paraan para gawing sarili mo ang profile mo.' },
   },
@@ -61,7 +65,24 @@ function CardIcon() {
   );
 }
 
-export default function ComingSoon({ kind, onPeek }: { kind: SoonKind; onPeek?: () => void }) {
+/** How what's being tried out is tagged: the admin's only, some or all of it released by the admin, or (for a member) new. */
+export type Tried = 'testing' | 'some' | 'released' | 'new';
+
+/**
+ * `onTry`: what's being tried out (Decorations → the Christmas lights and balls), for the
+ * admin, and for everyone once the admin releases it; left out, the note is the same for everyone.
+ */
+export default function ComingSoon({
+  kind,
+  onPeek,
+  onTry,
+  tried = 'testing',
+}: {
+  kind: SoonKind;
+  onPeek?: () => void;
+  onTry?: () => void;
+  tried?: Tried;
+}) {
   const text = TEXT[useLang()];
   const { label, note } = text[kind];
   const [open, setOpen] = useState(false);
@@ -84,6 +105,14 @@ export default function ComingSoon({ kind, onPeek }: { kind: SoonKind; onPeek?: 
             <button type="button" className="btn btn-small" onClick={onPeek}>
               {text.peek}
             </button>
+          )}
+          {onTry && (
+            <div className="soon-try">
+              <span className="soon-try-tag">{text.tried[tried]}</span>
+              <button type="button" className="btn btn-small btn-primary" onClick={onTry}>
+                {text.tryLights}
+              </button>
+            </div>
           )}
         </div>
       )}

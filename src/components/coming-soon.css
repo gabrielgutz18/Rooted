@@ -54,6 +54,23 @@
   font-weight: 700;
   font-size: 14px;
 }
+/* the admin's way in to what's being tried out (Decorations → Christmas lights) */
+.soon-try {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 4px;
+}
+.soon-note .soon-try-tag {
+  font-family: var(--font-px);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #2a1a04;
+  background: #e8b84a;
+  padding: 1px 6px;
+  box-shadow: 0 0 0 2px var(--line);
+}
 @keyframes soon-open {
   from {
     opacity: 0;

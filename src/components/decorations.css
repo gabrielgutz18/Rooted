@@ -1,0 +1,458 @@
+/* Menu → Decorations (src/components/Decorations.tsx): the Christmas lights, a legendary item.
+   The item sits in a gold frame on a night sky (like the teaser's legendary tiles), so the lights
+   read whatever the time of day; the settings under it follow the page's own colours. */
+
+.decor {
+  gap: 12px;
+}
+.decor-testing {
+  margin: -4px 0 0;
+}
+
+/* ---------- the item ---------- */
+.lt-item {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin: 12px 4px 4px;
+  padding: 18px 12px 12px;
+  background: #1a1206;
+  color: #f4e6c4;
+  box-shadow:
+    0 0 0 2px #e8b84a,
+    0 0 0 4px #6a4810;
+}
+.lt-legend-tag {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-px);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #2a1a04;
+  background: #e8b84a;
+  padding: 1px 7px;
+  box-shadow: 0 0 0 2px #6a4810;
+}
+.lt-name {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-px);
+  font-size: 18px;
+  color: #ffe7a8;
+}
+.lt-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 0 0 2px #6a4810;
+}
+.lt-sky {
+  fill: #0d1028;
+}
+.lt-wire {
+  fill: #3c4a38;
+}
+.lt-branch {
+  fill: #5a3a24;
+}
+.lt-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lt-switch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #e8b84a;
+  cursor: pointer;
+}
+.lt-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+.lt-item .lt-hint {
+  color: #c9b88e;
+}
+
+/* ---------- the settings ---------- */
+.lt-group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lt-legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-family: var(--font-px);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--ink-dim);
+}
+.lt-sub {
+  margin: 4px 0 0;
+  font-family: var(--font-px);
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+.lt-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.lt-choices-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lt-choice {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  margin: 2px;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line);
+  cursor: pointer;
+}
+/* the radio itself is hidden; the whole card is the choice, and shows the focus */
+.lt-choice input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.lt-choice:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.lt-choice.is-on {
+  box-shadow:
+    0 0 0 2px var(--line),
+    inset 0 0 0 3px var(--accent);
+}
+.lt-choice-name {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.lt-choice-note {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--ink-dim);
+}
+.lt-style-icon {
+  image-rendering: pixelated;
+}
+.lt-choice-row {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+.lt-choice-row .lt-fx {
+  grid-row: span 2;
+}
+
+/* three little bulbs doing the effect */
+.lt-fx {
+  display: flex;
+  gap: 3px;
+}
+.lt-fx i {
+  width: 6px;
+  height: 6px;
+  background: #f7c12e;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lt-fx i:nth-child(2) {
+  background: #e8342e;
+}
+.lt-fx i:nth-child(3) {
+  background: #3fb54a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lt-fx-blink i {
+    animation: lt-blink 1.6s steps(1) infinite;
+  }
+  .lt-fx-blink i:nth-child(2) {
+    animation-delay: -0.8s;
+  }
+  .lt-fx-breathe i {
+    animation: lt-breathe 3.2s ease-in-out infinite;
+  }
+  .lt-fx-fade i {
+    animation: lt-breathe 2.4s ease-in-out infinite;
+  }
+  .lt-fx-fade i:nth-child(2) {
+    animation-delay: 0.34s;
+  }
+  .lt-fx-fade i:nth-child(3) {
+    animation-delay: 0.68s;
+  }
+}
+@keyframes lt-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes lt-breathe {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---------- colours ---------- */
+.lt-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lt-swatch {
+  width: 30px;
+  height: 30px;
+  margin: 3px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.lt-swatch[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--line),
+    0 0 0 3px var(--panel),
+    0 0 0 6px var(--accent);
+}
+.lt-swatch:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 6px;
+}
+.lt-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.lt-picker {
+  width: 46px;
+  height: 40px;
+  margin: 2px;
+  padding: 2px;
+  border: 0;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line);
+  cursor: pointer;
+}
+.lt-hex {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 96px;
+  min-width: 0;
+}
+.lt-hex-label {
+  font-family: var(--font-px);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--ink-dim);
+}
+.lt-hex input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--input-bg);
+  color: var(--ink);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 16px; /* 16px: phones don't zoom in on it */
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 2px var(--line);
+  margin: 2px 0;
+}
+.lt-hex input[aria-invalid='true'] {
+  box-shadow: 0 0 0 2px var(--danger);
+}
+.decor .form-error {
+  margin: 0;
+  font-size: 13px;
+}
+.lt-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lt-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px;
+  padding: 5px 8px;
+  border: 0;
+  font-family: var(--font-px);
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line);
+  cursor: pointer;
+}
+.lt-preset:hover,
+.lt-choice:hover {
+  filter: brightness(1.06);
+}
+.lt-preset-dots {
+  display: inline-flex;
+  gap: 1px;
+}
+.lt-preset-dots i {
+  width: 6px;
+  height: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lt-frost {
+  fill: #8f9ab0;
+  opacity: 0.35;
+}
+.lt-star rect {
+  fill: #ffffff;
+}
+
+/* ---------- the admin's switch: who has them ---------- */
+.lt-admin {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line), inset 0 0 0 1px var(--accent);
+}
+.lt-admin-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--font-px);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lt-admin-tag {
+  margin: 0;
+  color: var(--accent);
+}
+
+/* ---------- a tab for each decoration ---------- */
+.decor-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.decor-tab {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 4px;
+  margin: 2px;
+  padding: 8px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel-2);
+  border: 0;
+  box-shadow: 0 0 0 2px var(--line);
+  cursor: pointer;
+}
+.decor-tab.is-on {
+  box-shadow:
+    0 0 0 2px var(--line),
+    inset 0 0 0 3px var(--accent);
+}
+.decor-tab:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.decor-tab-name {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.decor-rarity {
+  font-family: var(--font-px);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 0 5px;
+}
+.decor-rarity.is-legendary {
+  color: #2a1a04;
+  background: #e8b84a;
+}
+.decor-rarity.is-common {
+  color: #1c2130;
+  background: #b8c0cf;
+}
+.decor-on {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.decor-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ---------- a common item: a silver frame ---------- */
+.lt-item.is-common {
+  background: #161b28;
+  color: #e6eaf2;
+  box-shadow:
+    0 0 0 2px #b8c0cf,
+    0 0 0 4px #4a5263;
+}
+.lt-item.is-common .lt-legend-tag {
+  color: #1c2130;
+  background: #b8c0cf;
+  box-shadow: 0 0 0 2px #4a5263;
+}
+.lt-item.is-common .lt-name {
+  color: #eef2fa;
+}
+.lt-item.is-common .lt-hint {
+  color: #b9c0cf;
+}
+.lt-item .lt-one {
+  color: #ffd27a;
+}
+.bl-cap {
+  fill: #d8b450;
+}
+.bl-shine {
+  fill: #ffffff;
+  opacity: 0.75;
+}
+.bl-shade {
+  fill: #000000;
+  opacity: 0.3;
+}
+.lt-item.is-common .lt-preview {
+  box-shadow: 0 0 0 2px #4a5263;
+}

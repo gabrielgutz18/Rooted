@@ -203,6 +203,63 @@ anyone who has read it. The browser tests start with the newest update read
 | Note folders: colours, icons, the pixel folder, saving changes | `src/lib/folders.ts` |
 | The desktop in My notes (folders, open folder window, Move) | `src/components/Folders.tsx`, `src/components/Diary.tsx` |
 | Press-and-hold dragging (mouse and touch) | `src/lib/drag.ts` |
+| Christmas lights: styles, effects, colour sets, who has them, their timings | `src/lib/lights.ts` |
+| Christmas balls: their colours, kept on this device | `src/lib/balls.ts` |
+| Christmas decorations: the settings, a tab each (Menu → Decorations) | `src/components/Decorations.tsx` |
+| Christmas balls: where they hang on each kind of tree, and drawing them | `src/scene/balls.ts` |
+| Christmas lights: how each kind of tree is hung, and drawing them | `src/scene/xmas.ts` (`hangOf`) |
+| What the admin has released to everyone (the Only me / Everyone switch) | `src/lib/releases.ts`, `supabase/migrations/20261124000000_releases.sql` |
+
+## Christmas decorations (being tried out)
+
+Two decorations that hang on your tree, a tab each in Menu → Decorations → **Christmas
+decorations**: the **Christmas lights** (legendary) and the **Christmas balls** (common). **One
+decoration per tree**: hanging one takes the other down. For now **only the admin** has them, to try
+out before everyone does (the Decorations note says "Testing · only you"). Everyone else still
+sees Decorations as "Soon".
+
+Each has the admin's own switch at the top of its tab, **Who has the …**: **Only me** (the start)
+or **Everyone**. On Everyone every member gets it in Menu → Decorations (tagged "New"), for their
+own tree; switching back takes it away again. Members pick up the change when they next open the
+app or come back to it. The switches need `supabase/migrations/20261124000000_releases.sql`:
+every member can read what's released, and the database's own rules let only the admin change
+it. Until it is run, both stay the admin's and the switch asks for it.
+
+**Christmas balls**: shiny balls on short threads, red, blue, yellow and green to start with;
+any of them can be changed by HEX (1 to 6 colours, and a button back to the four). Each kind of
+tree has them in its own places: all over the crown (and a few under it) on most trees, on every
+bough tip of the conifers, hanging low among the willow's strands, under the palm's fronds, and
+on the bombax's twig tips. They're things, not lights, so the dark dims them.
+
+### Christmas lights
+
+- Two styles: **bulbs on a string** (fairy lights wound round the trunk and limbs, and bulbs
+  strung across the crown in swags) or **hanging sticks** (glowing tubes with a star of light,
+  like the "meteor shower" lights people hang in trees).
+- Each kind of tree is hung its own way (`hangOf` in `src/scene/xmas.ts`):
+
+  | Tree | Bulbs on a string | Hanging sticks |
+  |---|---|---|
+  | Most trees | wound round the trunk and big limbs, swags across the crown | all through the crown; a curtain under a wide, flat one (socotra) |
+  | Pine, spruce | one string spiralling round the cone | from every bough tip, tier under tier |
+  | Monkey puzzle | wound up the bare trunk, swags across the arms | from every bough tip |
+  | Willow | wound round the trunk and limbs, swags | long ones among its strands |
+  | Coconut palm | wound up the trunk, and along each frond | from the fronds as they arch over |
+  | Bombax | along every branch, out to the twigs | from its branches |
+
+- Three effects: **blink** (every other bulb, or stick, in turn), **breathe** (all together,
+  slowly) and **fade in and out** (a wave along the string; on the sticks, a light falling down
+  each one like a falling star). Blinking stays near one flash a second.
+- Colours: 1 to 6, taken in turn along the string. Ready-made sets, or any colour by HEX
+  (`#FF3B30`, or the short `#F30`). A colour picker works too.
+- The first time the panel opens the lights go straight up on the tree. They sway with it, glow more
+  as it gets dark, and shine steadily with reduced motion. A seed or sprout has none.
+
+Each person's settings are kept **on their device only** (nothing in the database), and the
+decorations show only on their own tree: friends visiting don't see them. In trial mode, where the
+first account in any browser is its "admin", they're only on the dev server, never on the public
+site. Letting friends see each other's lights would mean saving the settings to the profile (a
+migration), so they follow you between devices too.
 
 ## Sharing a note
 
