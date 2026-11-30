@@ -2187,8 +2187,14 @@ p {
 .side-profile {
   flex: 1;
   display: grid;
+  /* never wider than the menu, whatever is in it (a long file name would otherwise widen it) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-content: start;
+}
+/* a long word with no spaces (a file name in a note or an error) breaks onto the next line */
+.side-profile p {
+  overflow-wrap: anywhere;
 }
 .side-profile-head {
   display: flex;
@@ -2200,6 +2206,39 @@ p {
 }
 .side-profile .profile-name {
   font-size: 22px;
+}
+/* their profile cover (src/lib/covers.ts) behind their icon and name, like their row in friends'
+   Friends lists: cropped to fill the box, under a dark wash so the words read on any cover */
+.profile-head.has-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 10px;
+  background: #0d1028;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.profile-head.has-cover > .cover-behind {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.profile-head.has-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* lighter over the icon, darker under the words */
+  background: linear-gradient(90deg, rgb(6 8 20 / 0.2) 0, rgb(6 8 20 / 0.2) 70px, rgb(6 8 20 / 0.68) 110px, rgb(6 8 20 / 0.58) 100%);
+}
+.profile-head.has-cover .profile-name {
+  color: #fff;
+}
+.profile-head.has-cover .muted,
+.profile-head.has-cover .verified-role {
+  color: #dfe4fa;
+}
+.profile-head.has-cover p {
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.7);
 }
 .profile-stats {
   gap: 6px;

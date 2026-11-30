@@ -28,7 +28,7 @@ export interface BallsNow {
   big: boolean;
 }
 
-interface Ball extends Pin {
+export interface Ball extends Pin {
   d: number; // how wide it is, in pixels
   thread: number; // how far under its pin it hangs
   k: number; // its number, for its colour and its swing
@@ -47,7 +47,7 @@ export class TreeBalls {
     const key = `${tr.shape}|${tr.clumps.length}|${tr.tree.nodes.length}|${bn.big}`;
     if (key !== this.key) {
       this.key = key;
-      this.plan = layout(tr, bn.big);
+      this.plan = hangSpots(tr, bn.big);
     }
     const G = bn.grade;
     const cols = bn.balls.colors.map((c) => grade(hex(c), G));
@@ -94,8 +94,8 @@ function body(p: Pix, x0: number, y0: number, d: number, col: number) {
     }
 }
 
-/** Where every ball goes, laid out once for each shape of the tree. */
-function layout(tr: TreeNow, big: boolean): Ball[] {
+/** Where every ball goes, laid out once for each shape of the tree. The star, candy canes and lanterns hang in the same spots (src/scene/ornaments.ts). */
+export function hangSpots(tr: TreeNow, big: boolean): Ball[] {
   const out: Ball[] = [];
   const { clumps } = tr;
   const front: number[] = [];

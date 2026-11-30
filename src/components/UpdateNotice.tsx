@@ -4,10 +4,14 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLang, useT } from '../lib/i18n';
-import { UPDATES, type UpdatePicture } from '../lib/updates';
+import { updatesFor, type UpdatePicture } from '../lib/updates';
+import type { Release } from '../lib/releases';
 
-/** `focus`: the id of an update to open the scroll at, instead of the top. */
-export default function UpdateNotice({ onClose, focus }: { onClose(): void; focus?: string }) {
+/**
+ * `focus`: the id of an update to open the scroll at, instead of the top. `released`: what the
+ * admin has released, so the updates about it show too (left out: only those out for everyone).
+ */
+export default function UpdateNotice({ onClose, focus, released }: { onClose(): void; focus?: string; released?: readonly Release[] }) {
   const t = useT();
   const lang = useLang();
   const box = useRef<HTMLDivElement>(null);
@@ -60,7 +64,7 @@ export default function UpdateNotice({ onClose, focus }: { onClose(): void; focu
               <p className="scroll-greeting">{t.updatesGreeting}</p>
             </header>
 
-            {UPDATES.map((u, k) => (
+            {updatesFor(released).map((u, k) => (
               <article key={u.id} className="scroll-update" aria-labelledby={`upd-${u.id}`} data-update={u.id}>
                 {k > 0 && (
                   <div className="scroll-rule" aria-hidden="true">

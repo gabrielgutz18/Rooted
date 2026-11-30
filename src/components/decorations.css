@@ -359,7 +359,20 @@
   color: var(--accent);
 }
 
-/* ---------- a tab for each decoration ---------- */
+/* ---------- a tab for each decoration, in two groups: on the tree, on the land ---------- */
+.decor-group {
+  display: grid;
+  gap: 6px;
+}
+.decor-group-name {
+  margin: 0;
+  font-family: var(--font-px);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
 .decor-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -367,9 +380,9 @@
 }
 .decor-tab {
   display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: 4px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
   margin: 2px;
   padding: 8px 10px;
   text-align: left;
@@ -389,6 +402,16 @@
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+.decor-icon {
+  display: block;
+  margin-top: 2px;
+}
+.decor-tab-text {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
 .decor-tab-name {
   font-weight: 700;
   font-size: 14px;
@@ -404,6 +427,10 @@
 .decor-rarity.is-legendary {
   color: #2a1a04;
   background: #e8b84a;
+}
+.decor-rarity.is-epic {
+  color: #ffffff;
+  background: #8a4fd8;
 }
 .decor-rarity.is-common {
   color: #1c2130;
@@ -455,4 +482,78 @@
 }
 .lt-item.is-common .lt-preview {
   box-shadow: 0 0 0 2px #4a5263;
+}
+
+/* ---------- an epic item (the hanging star): a purple frame ---------- */
+.lt-item.is-epic {
+  background: #150e24;
+  color: #efe6ff;
+  box-shadow:
+    0 0 0 2px #b07cf0,
+    0 0 0 4px #4a2a7a;
+}
+.lt-item.is-epic .lt-legend-tag {
+  color: #ffffff;
+  background: #8a4fd8;
+  box-shadow: 0 0 0 2px #4a2a7a;
+}
+.lt-item.is-epic .lt-name {
+  color: #ffe7a8;
+}
+.lt-item.is-epic .lt-hint {
+  color: #cdbde8;
+}
+.lt-item.is-epic .lt-preview {
+  box-shadow: 0 0 0 2px #4a2a7a;
+}
+.lt-item.is-epic .lt-switch input {
+  accent-color: #b07cf0;
+}
+
+/* ---------- the star, candy canes, lanterns, snowman and gifts: their previews ---------- */
+.dc-gold {
+  fill: #b89038;
+}
+/* a glow adds light to what's under it, as on the tree */
+.dc-glow {
+  mix-blend-mode: screen;
+}
+.dc-ground {
+  fill: #cfdcec;
+}
+.dc-ground-top {
+  fill: #eef4fc;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* the stars breathe, slowly; the lanterns' flames flicker */
+  .dc-star .dc-glow {
+    animation: dc-breathe 3.6s ease-in-out infinite;
+  }
+  .dc-lantern .dc-glow {
+    animation: dc-flicker 1.3s steps(6) infinite;
+  }
+}
+@keyframes dc-breathe {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes dc-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.75;
+  }
+  55% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.7;
+  }
 }

@@ -7,11 +7,13 @@ import { storedUser, supabase } from './supabase';
 import { dayStats, type DayStat } from './growth';
 import * as vault from './vault';
 import { isAvatarValue } from './avatars';
+import { isCoverId } from './covers';
 import { emptyDesk, readDesk, type Desk } from './folders';
 import { isOffline, withTimeout } from './outbox';
 import { BAD_USERNAME, USERNAME_DOMAIN, isValidUsername, loginEmail, normalizeUsername, usernameEmail } from './username';
 import { BAD_NAME, cleanName } from './names';
 import { isRelease, type Release } from './releases';
+import { TASKS, daysFrom, dayOf, eventOn, isEventItem, noProgress, wonBy, type EventDay, type EventProgress, type EventTask } from './event';
 
 export interface Profile {
   id: string;
@@ -26,6 +28,8 @@ export interface Profile {
   username?: string | null;
   /** Their profile icon (src/lib/avatars.ts); null until they choose, undefined before that update. */
   avatar?: string | null;
+  /** Their profile cover (src/lib/covers.ts); null for none, undefined before that update. */
+  cover?: string | null;
 }
 
 export interface AdminUser extends Profile {
@@ -112,6 +116,8 @@ export interface Backend {
   setAvatar(avatar: string | null): Promise<void>;
   /** Your name, the one friends see (src/lib/names.ts); returns it as saved. Sign-in stays the same. */
   setName(name: string): Promise<string>;
+  /** Your profile cover (one of src/lib/covers.ts), or null for none. Throws NEEDS_COVERS before that database update. */
+  setCover(cover: string | null): Promise<void>;
   listEntries(): Promise<Entry[]>;
   addEntry(input: EntryInput, keep?: KeepAs): Promise<Entry>;
   /** Rewrites a saved note's subject, note and tags (locked again with the same key). */
@@ -134,6 +140,10 @@ export interface Backend {
   released(): Promise<Release[]>;
   /** Admin only: releases something being tried out to every member (`on`), or takes it back to the admin only. */
   setReleased(what: Release, on: boolean): Promise<void>;
+  /** The Christmas event (src/lib/event.ts): today counts as a day logged in (during the event); returns the progress. Throws NEEDS_EVENT before that database update. */
+  checkIn(): Promise<EventProgress>;
+  /** The Christmas event's tasks, your days and the items you've won. Throws NEEDS_EVENT before that database update. */
+  eventProgress(): Promise<EventProgress>;
   /** Waits for a sign-in that is still unlocking, then says whether notes can be read here. */
   noteLock(): Promise<NoteLock>;
   /** Unlocks notes with the password (setting up encryption the first time; then a recovery key is returned). */
@@ -158,6 +168,41 @@ const NEEDS_RELEASES =
 const NOT_PINNABLE = "That note can't be pinned yet — it's still waiting to upload.";
 const NEEDS_AVATARS = 'Profile icons need the latest database update (supabase/migrations/20261121000000_avatars.sql) — ask the admin to run it.';
 const NEEDS_AVATAR_FIX = 'Profile icons need a database fix (supabase/migrations/20261122000001_avatar_check_fix.sql) — ask the admin to run it.';
+/** Thrown by setCover until the covers migration has been run (the cover can be kept on the device instead). */
+export const NEEDS_COVERS = 'Profile covers need the latest database update (supabase/migrations/20261130000000_profile_covers.sql). Run it in the SQL Editor.';
+const COVERS_NOT_OUT = "Profile covers aren't out yet.";
+const COVER_NOT_OWNED = "That cover isn't yours yet.";
+/** Thrown by checkIn and eventProgress until the Christmas event's migration has been run. */
+export const NEEDS_EVENT = 'The Christmas event needs the latest database update (supabase/migrations/20261201000000_christmas_event.sql). Run it in the SQL Editor.';
+
+/** The database's answer from event_progress / check_in, checked. */
+function readProgress(v: unknown): EventProgress {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const str = (x: unknown, or: string) => (typeof x === 'string' ? x.slice(0, 10) : or);
+  const base = noProgress();
+  const tasks = Array.isArray(o.tasks)
+    ? (o.tasks as Record<string, unknown>[])
+        .map((t): EventTask => ({
+          id: String(t.id),
+          kind: t.kind === 'login' ? 'login' : 'notes',
+          days: Number(t.days) || 1,
+          notes: Number(t.notes) || 0,
+          rarity: t.rarity === 'legendary' ? 'legendary' : t.rarity === 'rare' ? 'rare' : 'common',
+          items: Array.isArray(t.items) ? t.items.filter(isEventItem) : [],
+        }))
+    : TASKS;
+  const days = Array.isArray(o.days)
+    ? (o.days as Record<string, unknown>[]).map((d): EventDay => ({ day: str(d.day, ''), login: !!d.login, notes: Number(d.notes) || 0 }))
+    : [];
+  return {
+    tasks: tasks.length ? tasks : TASKS,
+    days,
+    owned: Array.isArray(o.owned) ? o.owned.filter(isEventItem) : [],
+    from: str(o.from, base.from),
+    until: str(o.until, base.until),
+    today: str(o.today, base.today),
+  };
+}
 const NEEDS_NAMES = 'Changing your name needs the latest database update (supabase/migrations/20261122000003_real_names.sql) — ask the admin to run it.';
 const TAKEN = 'That username is taken.';
 const WRONG_LOGIN = 'Wrong username or password.';
@@ -184,7 +229,7 @@ function cloud(): Backend {
   const sb = supabase!;
   const BASE = 'id, display_name, is_admin, points, entry_count, last_entry_at, created_at';
   // Newest columns first; each one is dropped while its migration hasn't been run yet.
-  const COLS = [`${BASE}, tree, username, avatar`, `${BASE}, tree, username`, `${BASE}, tree`, BASE];
+  const COLS = [`${BASE}, tree, username, avatar, cover`, `${BASE}, tree, username, avatar`, `${BASE}, tree, username`, `${BASE}, tree`, BASE];
   let level = 0;
   const E = 'id, subject, note, points, tags, created_at, sealed';
   const K = 'salt, iterations, wrapped, recovery_salt, recovery';
@@ -353,7 +398,7 @@ function cloud(): Backend {
   async function profiles<T>(run: (cols: string) => PromiseLike<{ data: unknown; error: PostgrestError | null }>): Promise<T> {
     for (;;) {
       const { data, error } = await run(COLS[level]);
-      if (error && level < COLS.length - 1 && (error.code === '42703' || /\b(tree|username|avatar)\b/.test(error.message))) {
+      if (error && level < COLS.length - 1 && (error.code === '42703' || /\b(tree|username|avatar|cover)\b/.test(error.message))) {
         level++;
         continue;
       }
@@ -479,6 +524,17 @@ function cloud(): Backend {
         // the value already passed isAvatarValue, so a failed check means the database's check is out of date
         if (error.code === '23514' || /profiles_avatar_name/.test(error.message)) throw new Error(NEEDS_AVATAR_FIX);
         if (error.code === '42703' || /\bavatar\b/.test(error.message)) throw new Error(NEEDS_AVATARS);
+        throw error;
+      }
+    },
+    async setCover(cover) {
+      if (cover !== null && !isCoverId(cover)) throw new Error('Unknown cover');
+      const { id } = await me();
+      const { error } = await sb.from('profiles').update({ cover }).eq('id', id);
+      if (error) {
+        if (error.code === '42703' || error.code === 'PGRST204' || /\bcover\b/.test(error.message)) throw new Error(NEEDS_COVERS);
+        if (error.hint === 'covers_not_released') throw new Error(COVERS_NOT_OUT);
+        if (error.hint === 'cover_not_owned') throw new Error(COVER_NOT_OWNED);
         throw error;
       }
     },
@@ -632,6 +688,16 @@ function cloud(): Backend {
       const { error } = await sb.from('app_releases').upsert({ key: what, released: on }, { onConflict: 'key' });
       if (error) throw missing(error) ? new Error(NEEDS_RELEASES) : error;
     },
+    async checkIn() {
+      const { data, error } = await sb.rpc('check_in');
+      if (error) throw missing(error) || error.code === 'PGRST202' || error.code === '42883' ? new Error(NEEDS_EVENT) : error;
+      return readProgress(data);
+    },
+    async eventProgress() {
+      const { data, error } = await sb.rpc('event_progress');
+      if (error) throw missing(error) || error.code === 'PGRST202' || error.code === '42883' ? new Error(NEEDS_EVENT) : error;
+      return readProgress(data);
+    },
     async noteLock() {
       await vault.unlockSettled();
       const user = await currentUser();
@@ -686,7 +752,7 @@ function cloud(): Backend {
 // ---------------- local ----------------
 
 interface LocalDB {
-  users: { id: string; name: string; username?: string | null; email?: string; is_admin: boolean; created_at: string; tree?: string | null; avatar?: string | null }[];
+  users: { id: string; name: string; username?: string | null; email?: string; is_admin: boolean; created_at: string; tree?: string | null; avatar?: string | null; cover?: string | null }[];
   entries: (Entry & { user_id: string })[];
   session: string | null;
   /** each person's pinned note, by user id */
@@ -695,9 +761,17 @@ interface LocalDB {
   desks?: Record<string, Desk>;
   /** what the admin has released to everyone */
   released?: Release[];
+  /** the Christmas event: each person's days logged in (YYYY-MM-DD), by user id */
+  checkIns?: Record<string, string[]>;
 }
 
 const KEY = 'rooted.v2';
+
+/** Trial mode's Christmas event progress, from the device's notes and check-ins. */
+function localProgress(db: LocalDB, id: string): EventProgress {
+  const days = daysFrom(db.entries.filter((e) => e.user_id === id), db.checkIns?.[id] ?? []);
+  return { ...noProgress(), days, owned: wonBy(TASKS, days) };
+}
 
 function local(): Backend {
   const listeners = new Set<(id: string | null) => void>();
@@ -721,7 +795,7 @@ function local(): Backend {
   const toProfile = (db: LocalDB, u: LocalDB['users'][number]): Profile => {
     const mine = db.entries.filter((e) => e.user_id === u.id);
     return {
-      id: u.id, display_name: u.name, is_admin: u.is_admin, created_at: u.created_at, tree: u.tree ?? null, username: u.username ?? null, avatar: u.avatar ?? null,
+      id: u.id, display_name: u.name, is_admin: u.is_admin, created_at: u.created_at, tree: u.tree ?? null, username: u.username ?? null, avatar: u.avatar ?? null, cover: u.cover ?? null,
       points: mine.reduce((s, e) => s + e.points, 0), entry_count: mine.length,
       last_entry_at: mine.map((e) => e.created_at).sort().pop() ?? null,
     };
@@ -831,6 +905,14 @@ function local(): Backend {
       user.avatar = avatar;
       write(db);
     },
+    async setCover(cover) {
+      if (cover !== null && !isCoverId(cover)) throw new Error('Unknown cover');
+      const db = read();
+      const user = db.users.find((u) => u.id === me(db));
+      if (!user) throw new Error('Not signed in');
+      user.cover = cover;
+      write(db);
+    },
     async setName(raw) {
       const name = cleanName(raw);
       if (!name) throw new Error(BAD_NAME);
@@ -929,6 +1011,22 @@ function local(): Backend {
       const rest = (db.released ?? []).filter((r) => r !== what);
       db.released = on ? [...rest, what] : rest;
       write(db);
+    },
+    // Trial mode counts the Christmas event on the device: the days it was opened, and its notes.
+    async checkIn() {
+      const db = read();
+      const id = me(db);
+      const today = dayOf(new Date());
+      const mine = db.checkIns?.[id] ?? [];
+      if (eventOn() && !mine.includes(today)) {
+        db.checkIns = { ...db.checkIns, [id]: [...mine, today] };
+        write(db);
+      }
+      return localProgress(read(), id);
+    },
+    async eventProgress() {
+      const db = read();
+      return localProgress(db, me(db));
     },
     // Trial mode never sends notes anywhere, so there is nothing to lock.
     async noteLock() {

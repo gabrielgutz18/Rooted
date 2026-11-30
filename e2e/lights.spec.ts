@@ -9,6 +9,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
+import { duringTheEvent, faithNotes } from './event';
 
 const SHOTS = 'e2e/screenshots/lights';
 
@@ -222,8 +223,8 @@ test('Christmas balls: a common item in red, blue, yellow and green, any colour 
     await expect(p.getByRole('button', { name: `Colour ${n}: ${hex}`, exact: true })).toBeVisible();
   await expect(p.getByRole('button', { name: /Warm white/ })).toHaveCount(0);
 
-  // one decoration per tree: hanging the balls takes the lights down
-  await expect(p.getByText('One decoration per tree: hanging these takes down the Christmas lights.')).toBeVisible();
+  // one hanging decoration per tree: hanging the balls takes the lights down
+  await expect(p.getByText('One hanging decoration per tree: hanging these takes down the Christmas lights.')).toBeVisible();
   await p.getByRole('switch', { name: 'Hang them on my tree' }).check();
   await expect(ballsTab).toContainText('On your tree');
   await expect(lightsTab).not.toContainText('On your tree');
@@ -249,7 +250,7 @@ test('Christmas balls: a common item in red, blue, yellow and green, any colour 
 
   // hanging the lights again takes the balls down (the lights are in their own colours: no magenta)
   await lightsTab.click();
-  await expect(p.getByText('One decoration per tree: hanging these takes down the Christmas balls.')).toBeVisible();
+  await expect(p.getByText('One hanging decoration per tree: hanging these takes down the Christmas balls.')).toBeVisible();
   await p.getByRole('switch', { name: 'Hang them on my tree' }).check();
   await expect(ballsTab).not.toContainText('On your tree');
   await showsLights(page).toBe(0);
@@ -274,10 +275,14 @@ async function signInAs(page: Page, id: string) {
 
 test('the admin’s switch: only the admin has them, or everyone does', async ({ page }) => {
   failOnErrors(page);
+  await duringTheEvent(page); // a day of the Christmas event (before seed(), so its notes fall in it)
   await seed(page, [
     { name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }, // the admin, signed in
     { name: 'Joy', streak: 2, lastNoteDaysAgo: 0, session: false },
   ]);
+  // a member needs to win an item too (src/lib/event.ts): Joy has written 7 faith notes on each
+  // of the last 2 days of the Christmas event, which wins the lights (hers once they're released)
+  await faithNotes(page, 1, 6, 2);
   await page.goto('/?hour=21');
   await openLights(page);
   const p = panel(page);

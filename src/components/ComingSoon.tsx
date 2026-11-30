@@ -15,6 +15,7 @@ const TEXT = {
     peek: 'Peek at the Christmas ones',
     tried: { testing: 'Testing · only you', some: 'Testing · some released', released: 'Released · everyone has them', new: 'New' },
     tryLights: 'Christmas decorations',
+    tryCovers: 'Christmas covers',
     decorations: { label: 'Decorations', note: 'Decorate the land around your tree.' },
     customize: { label: 'Profile customization', note: 'More ways to make your profile your own.' },
   },
@@ -24,6 +25,7 @@ const TEXT = {
     peek: 'Silipin ang pamasko',
     tried: { testing: 'Sinusubukan · ikaw lang', some: 'Sinusubukan · may inilabas na', released: 'Inilabas · nasa lahat na', new: 'Bago' },
     tryLights: 'Pamaskong dekorasyon',
+    tryCovers: 'Pamaskong cover',
     decorations: { label: 'Mga dekorasyon', note: 'Palamutian ang lupa sa paligid ng puno mo.' },
     customize: { label: 'I-customize ang profile', note: 'Mas maraming paraan para gawing sarili mo ang profile mo.' },
   },
@@ -69,8 +71,9 @@ function CardIcon() {
 export type Tried = 'testing' | 'some' | 'released' | 'new';
 
 /**
- * `onTry`: what's being tried out (Decorations → the Christmas lights and balls), for the
- * admin, and for everyone once the admin releases it; left out, the note is the same for everyone.
+ * `onTry`: what's being tried out (Decorations → the Christmas decorations, Profile customization
+ * → the Christmas covers), for the admin, and for everyone once the admin releases it; left out,
+ * the note is the same for everyone.
  */
 export default function ComingSoon({
   kind,
@@ -110,7 +113,7 @@ export default function ComingSoon({
             <div className="soon-try">
               <span className="soon-try-tag">{text.tried[tried]}</span>
               <button type="button" className="btn btn-small btn-primary" onClick={onTry}>
-                {text.tryLights}
+                {kind === 'decorations' ? text.tryLights : text.tryCovers}
               </button>
             </div>
           )}

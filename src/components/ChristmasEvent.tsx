@@ -1,0 +1,411 @@
+// The Christmas event (src/lib/event.ts): the teaser's items revealed, each under the task that
+// wins it, with how far you've got. Once the admin releases the event it takes the teaser's place:
+// it opens by itself once for each member (src/lib/christmas.ts) and from Menu → More. The admin
+// can open it before that (to try it out) and has the "Release everything" button here: one press
+// gives every member the event, all the Christmas decorations, the profile covers and the update
+// notice at once (src/lib/releases.ts EVENT_RELEASES). Nothing is released until they press it.
+
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { COVERS, type CoverId } from '../lib/covers';
+import { taskProgress, type DecoItem, type EventItem, type EventProgress, type EventTask, type TaskRarity } from '../lib/event';
+import { useLang, useT, type Lang } from '../lib/i18n';
+import { EVENT_RELEASES, type Release } from '../lib/releases';
+import { CANE_BIG, CANE_PAL, GIFTS, GIFTS_PAL, LANTERN_BIG, LANTERN_PAL, SNOWMAN, SNOWMAN_PAL, STAR_BIG, STAR_PAL, artSize, type Art, type ArtPal } from '../scene/decor-art';
+import { Snow } from './ChristmasTeaser';
+import { Cover } from './Cover';
+import './christmas-event.css';
+
+const WORDS = {
+  en: {
+    menu: 'Christmas event',
+    kicker: 'Christmas event · December 1 to 26',
+    title: 'Christmas has come to Rooted',
+    lead: 'Every item is revealed. Win decorations for your tree and covers for your profile: come back on a few days for the common ones, and write many faith notes in a day for the rare and legendary ones.',
+    testing: 'Testing · only you can see this',
+    startsOn: (d: string) => `It starts on ${d}. Your days count from then.`,
+    tasksTitle: 'Christmas tasks',
+    tasksLead: 'Each item unlocks by itself the moment its task is done, and stays yours.',
+    yourDays: (n: number) => `Days you’ve logged in: ${n}`,
+    today: (n: number) => `Faith notes today: ${n}`,
+    adminHas: 'As the admin, you already have every item. Your own days still count here.',
+    loading: 'Counting your days…',
+    missing: 'The Christmas event needs a database update before it can count anything.',
+    rarity: { common: 'Common', rare: 'Rare', legendary: 'Legendary' } satisfies Record<TaskRarity, string>,
+    task: (t: EventTask) =>
+      t.kind === 'login'
+        ? `Log in on ${t.days} ${t.days === 1 ? 'day' : 'days'}`
+        : t.days === 1
+          ? `Write ${t.notes} faith notes in one day`
+          : `Write ${t.notes} faith notes a day on ${t.days} days`,
+    days: (have: number, need: number) => `${have} of ${need} ${need === 1 ? 'day' : 'days'}`,
+    todayNotes: (k: number, n: number) => `Today: ${Math.min(k, n)} of ${n} notes`,
+    won: 'Won',
+    deco: 'Decoration',
+    cover: 'Profile cover',
+    moves: 'Moves',
+    items: {
+      christmas_lights: 'Christmas lights',
+      christmas_balls: 'Christmas balls',
+      christmas_star: 'Star',
+      christmas_canes: 'Candy canes',
+      christmas_lanterns: 'Lanterns',
+      christmas_snowman: 'Snowman',
+      christmas_gifts: 'Gifts',
+    } satisfies Record<DecoItem, string>,
+    covers: {
+      gifts: 'Gifts',
+      snowman: 'Snowman',
+      tree: 'Christmas tree',
+      cat: 'Cat in a Santa hat',
+      star: 'Shooting star',
+      waving: 'Waving snowman',
+      david: 'David and Goliath',
+    } satisfies Record<CoverId, string>,
+    rulesTitle: 'How it counts',
+    rules: [
+      'A day you open Rooted counts as a day logged in, and so does a day you write a note.',
+      'A faith note is one Rooted gives more than 2 points, so a quick hello doesn’t count.',
+      'The days don’t need to be in a row. A day runs from midnight to midnight.',
+      'What you win stays yours, even after Christmas.',
+    ],
+    admin: 'Admin',
+    releaseTitle: 'Release the Christmas event',
+    statusNone: 'Not released: only you have the Christmas items, and members still see the teaser.',
+    statusSome: (n: number, all: number) => `${n} of ${all} parts released. The rest is still only yours.`,
+    statusAll: 'Released to everyone: members are winning the items by the tasks.',
+    releaseBtn: 'Release everything…',
+    releaseAsk:
+      'This gives every member, at once: the Christmas event and its tasks, all seven decorations, Profile customization with its covers, and the update notice. This page opens by itself for each of them. They still win each item by its task.',
+    releaseYes: 'Release to everyone',
+    takeBtn: 'Take everything back…',
+    takeAsk: 'Everything goes back to only you: members lose the event, its items and the update notice until you release again. Their days and what they’ve won are kept.',
+    takeYes: 'Take it all back',
+    cancel: 'Cancel',
+    saving: 'Saving…',
+    needsDb: 'Run the database update first (supabase/migrations/20261201000000_christmas_event.sql). Without it, members can’t win anything.',
+  },
+  tl: {
+    menu: 'Pamaskong event',
+    kicker: 'Pamaskong event · Disyembre 1 hanggang 26',
+    title: 'Dumating na ang Pasko sa Rooted',
+    lead: 'Nakalantad na ang bawat item. Manalo ng mga dekorasyon para sa iyong puno at mga cover para sa iyong profile: bumalik sa ilang araw para sa mga karaniwan, at sumulat ng maraming tala ng pananampalataya sa isang araw para sa mga bihira at maalamat.',
+    testing: 'Sinusubukan · ikaw lang ang nakakakita nito',
+    startsOn: (d: string) => `Magsisimula ito sa ${d}. Mula noon bibilangin ang iyong mga araw.`,
+    tasksTitle: 'Mga pamaskong gawain',
+    tasksLead: 'Kusang nabubuksan ang bawat item sa sandaling matapos ang gawain nito, at sa iyo na ito.',
+    yourDays: (n: number) => `Mga araw na nag-log in ka: ${n}`,
+    today: (n: number) => `Mga tala ng pananampalataya ngayon: ${n}`,
+    adminHas: 'Bilang admin, nasa iyo na ang bawat item. Binibilang pa rin dito ang sarili mong mga araw.',
+    loading: 'Binibilang ang iyong mga araw…',
+    missing: 'Kailangan muna ng database update ang Pamaskong event bago ito makabilang.',
+    rarity: { common: 'Karaniwan', rare: 'Bihira', legendary: 'Maalamat' } satisfies Record<TaskRarity, string>,
+    task: (t: EventTask) =>
+      t.kind === 'login'
+        ? `Mag-log in sa ${t.days} araw`
+        : t.days === 1
+          ? `Sumulat ng ${t.notes} tala ng pananampalataya sa isang araw`
+          : `Sumulat ng ${t.notes} tala ng pananampalataya bawat araw sa ${t.days} araw`,
+    days: (have: number, need: number) => `${have} sa ${need} araw`,
+    todayNotes: (k: number, n: number) => `Ngayon: ${Math.min(k, n)} sa ${n} tala`,
+    won: 'Napanalunan',
+    deco: 'Dekorasyon',
+    cover: 'Profile cover',
+    moves: 'Gumagalaw',
+    items: {
+      christmas_lights: 'Christmas lights',
+      christmas_balls: 'Mga Christmas ball',
+      christmas_star: 'Bituin',
+      christmas_canes: 'Mga candy cane',
+      christmas_lanterns: 'Mga lampara',
+      christmas_snowman: 'Snowman',
+      christmas_gifts: 'Mga regalo',
+    } satisfies Record<DecoItem, string>,
+    covers: {
+      gifts: 'Mga regalo',
+      snowman: 'Snowman',
+      tree: 'Christmas tree',
+      cat: 'Pusang may sombrero ni Santa',
+      star: 'Bulalakaw',
+      waving: 'Kumakaway na snowman',
+      david: 'David at Goliath',
+    } satisfies Record<CoverId, string>,
+    rulesTitle: 'Paano ito binibilang',
+    rules: [
+      'Ang araw na binuksan mo ang Rooted ay bilang na araw na nag-log in ka, pati ang araw na sumulat ka ng tala.',
+      'Ang tala ng pananampalataya ay ang binibigyan ng Rooted ng higit sa 2 puntos, kaya hindi bilang ang mabilis na “hello”.',
+      'Hindi kailangang magkakasunod ang mga araw. Mula hatinggabi hanggang hatinggabi ang isang araw.',
+      'Sa iyo na ang mapanalunan mo, kahit lumipas na ang Pasko.',
+    ],
+    admin: 'Admin',
+    releaseTitle: 'Ilabas ang Pamaskong event',
+    statusNone: 'Hindi pa nailalabas: ikaw lang ang may mga pamaskong item, at ang teaser pa rin ang nakikita ng mga miyembro.',
+    statusSome: (n: number, all: number) => `${n} sa ${all} bahagi ang nailabas na. Sa iyo pa lang ang iba.`,
+    statusAll: 'Nailabas na sa lahat: nananalo na ng mga item ang mga miyembro sa pamamagitan ng mga gawain.',
+    releaseBtn: 'Ilabas lahat…',
+    releaseAsk:
+      'Ibibigay nito sa bawat miyembro nang sabay-sabay: ang Pamaskong event at ang mga gawain nito, ang pitong dekorasyon, ang I-customize ang profile kasama ang mga cover, at ang update notice. Kusang bubukas ang pahinang ito sa bawat isa sa kanila. Kailangan pa rin nilang mapanalunan ang bawat item sa gawain nito.',
+    releaseYes: 'Ilabas sa lahat',
+    takeBtn: 'Bawiin lahat…',
+    takeAsk: 'Babalik sa iyo lang ang lahat: mawawala sa mga miyembro ang event, ang mga item nito at ang update notice hanggang ilabas mo ulit. Mananatili ang kanilang mga araw at ang mga napanalunan nila.',
+    takeYes: 'Bawiin lahat',
+    cancel: 'Kanselahin',
+    saving: 'Sine-save…',
+    needsDb: 'Patakbuhin muna ang database update (supabase/migrations/20261201000000_christmas_event.sql). Kung wala ito, walang mapapanalunan ang mga miyembro.',
+  },
+} satisfies Record<Lang, unknown>;
+
+/** The event's words, for what else shows a task (Profile customization's locked covers). */
+export function useEventWords() {
+  return WORDS[useLang()];
+}
+
+// ---------- the items' pictures ----------
+
+const BALL: Art = ['..g..', '.rrr.', 'rWrrr', 'rrrrr', 'rrrrd', '.rdd.'];
+const BALL_PAL: ArtPal = { g: '#d8b450', r: '#e8342e', W: '#ffd0c8', d: '#a8221e' };
+const LIGHTS: Art = ['kkkkkkkkkkk', '.k...k...k.', 'RRR.YYY.GGG', '.R...Y...G.'];
+const LIGHTS_PAL: ArtPal = { k: '#5a6a52', R: '#e8342e', Y: '#f7c12e', G: '#3fb54a' };
+const DECO_ART: Record<DecoItem, [Art, ArtPal]> = {
+  christmas_lights: [LIGHTS, LIGHTS_PAL],
+  christmas_balls: [BALL, BALL_PAL],
+  christmas_star: [STAR_BIG, STAR_PAL],
+  christmas_canes: [CANE_BIG, CANE_PAL],
+  christmas_lanterns: [LANTERN_BIG, LANTERN_PAL],
+  christmas_snowman: [SNOWMAN, SNOWMAN_PAL],
+  christmas_gifts: [GIFTS, GIFTS_PAL],
+};
+
+function ArtSvg({ art, pal }: { art: Art; pal: ArtPal }) {
+  const { w, h } = artSize(art);
+  const rects: ReactElement[] = [];
+  art.forEach((row, j) => {
+    for (let i = 0; i < row.length; ) {
+      const ch = row[i];
+      let k = i + 1;
+      while (k < row.length && row[k] === ch) k++;
+      if (ch !== '.') rects.push(<rect key={`${j}-${i}`} x={i} y={j} width={k - i} height={1} fill={pal[ch]} />);
+      i = k;
+    }
+  });
+  return (
+    <svg className="xev-art-svg" viewBox={`-1 -1 ${w + 2} ${h + 2}`} shapeRendering="crispEdges" aria-hidden="true">
+      {rects}
+    </svg>
+  );
+}
+
+const coverOf = (item: EventItem): CoverId | null => {
+  const id = item.startsWith('cover_') ? item.slice(6) : '';
+  return COVERS.some((c) => c.id === id) ? (id as CoverId) : null;
+};
+
+/** An item's name in the chosen language. */
+export function itemName(x: (typeof WORDS)[Lang], item: EventItem) {
+  const cover = coverOf(item);
+  return cover ? x.covers[cover] : x.items[item as DecoItem];
+}
+
+function Item({ item, at }: { item: EventItem; at: number }) {
+  const x = WORDS[useLang()];
+  const cover = coverOf(item);
+  const moving = cover ? COVERS.find((c) => c.id === cover)?.moving : false;
+  return (
+    <li className={`xev-item ${cover ? 'is-cover' : 'is-deco'}`} style={{ '--at': at } as CSSProperties}>
+      <span className="xev-art">{cover ? <Cover id={cover} /> : <ArtSvg art={DECO_ART[item as DecoItem][0]} pal={DECO_ART[item as DecoItem][1]} />}</span>
+      <span className="xev-item-name">{itemName(x, item)}</span>
+      <span className="xev-item-kind">
+        {cover ? x.cover : x.deco}
+        {moving && <b> · {x.moves}</b>}
+      </span>
+    </li>
+  );
+}
+
+// ---------- the admin's button ----------
+
+function ReleaseAll({ released, missing, onRelease }: { released: readonly Release[]; missing: boolean; onRelease(on: boolean): Promise<string | null> }) {
+  const x = WORDS[useLang()];
+  const [asking, setAsking] = useState<'release' | 'take' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const all = EVENT_RELEASES.length;
+  const out = EVENT_RELEASES.filter((r) => released.includes(r)).length;
+  const go = async (on: boolean) => {
+    setSaving(true);
+    setError(null);
+    const err = await onRelease(on);
+    setSaving(false);
+    setError(err);
+    if (!err) setAsking(null);
+  };
+  return (
+    <section className="xev-admin" aria-labelledby="xev-admin-title">
+      <p id="xev-admin-title" className="xev-admin-title">
+        <span className="xev-admin-tag">{x.admin}</span> {x.releaseTitle}
+      </p>
+      <p className="xev-admin-status" role="status">
+        {out === 0 ? x.statusNone : out === all ? x.statusAll : x.statusSome(out, all)}
+      </p>
+      {missing && <p className="xev-admin-warn">{x.needsDb}</p>}
+      {asking ? (
+        <div className="xev-ask" role="group" aria-label={asking === 'release' ? x.releaseBtn : x.takeBtn}>
+          <p>{asking === 'release' ? x.releaseAsk : x.takeAsk}</p>
+          <div className="xev-ask-buttons">
+            <button type="button" className={`btn ${asking === 'release' ? 'btn-primary' : ''}`} disabled={saving} onClick={() => void go(asking === 'release')}>
+              {saving ? x.saving : asking === 'release' ? x.releaseYes : x.takeYes}
+            </button>
+            <button type="button" className="btn" disabled={saving} onClick={() => setAsking(null)}>
+              {x.cancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="xev-ask-buttons">
+          {out < all && (
+            <button type="button" className="btn btn-primary" disabled={missing} onClick={() => setAsking('release')}>
+              {x.releaseBtn}
+            </button>
+          )}
+          {out > 0 && (
+            <button type="button" className="btn" onClick={() => setAsking('take')}>
+              {x.takeBtn}
+            </button>
+          )}
+        </div>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// ---------- the event ----------
+
+export default function ChristmasEvent({
+  progress,
+  missing,
+  isAdmin,
+  released,
+  onRelease,
+  onClose,
+}: {
+  /** null while it's being counted */
+  progress: EventProgress | null;
+  /** the database can't count yet (its update hasn't been run) */
+  missing: boolean;
+  isAdmin: boolean;
+  released: readonly Release[];
+  /** the admin's button: releases everything (`on`) or takes it all back; returns why it couldn't, or null */
+  onRelease?: (on: boolean) => Promise<string | null>;
+  onClose(): void;
+}) {
+  const t = useT();
+  const x = WORDS[useLang()];
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    box.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const longDate = (d: string) => {
+    const [y, m, day] = d.split('-').map(Number);
+    return new Date(y, m - 1, day).toLocaleDateString(t.locale, { month: 'long', day: 'numeric' });
+  };
+  const days = progress?.days ?? [];
+  const today = days.find((d) => d.day === progress?.today);
+  const loggedIn = days.filter((d) => d.login && progress && d.day >= progress.from && d.day <= progress.until).length;
+  const notStarted = !!progress && progress.today < progress.from;
+  let at = 0; // the order the items light up in
+
+  return (
+    <>
+      <div className="modal-scrim" onClick={onClose} />
+      <div ref={box} className="xmas xev" role="dialog" aria-modal="true" aria-labelledby="xev-title" tabIndex={-1}>
+        <Snow />
+        <div className="xmas-body">
+          <header className="xmas-head">
+            <button className="btn btn-small xmas-x" onClick={onClose}>
+              {t.close}
+            </button>
+            <span className="xmas-kicker">{x.kicker}</span>
+            <h2 id="xev-title" className="xmas-title">
+              {x.title}
+            </h2>
+            <p className="xmas-lead">{x.lead}</p>
+            {isAdmin && !released.includes('christmas_event') && <p className="xev-testing">{x.testing}</p>}
+          </header>
+
+          {isAdmin && onRelease && <ReleaseAll released={released} missing={missing} onRelease={onRelease} />}
+
+          <section className="xmas-section" aria-labelledby="xev-tasks">
+            <h3 id="xev-tasks" className="xmas-h">
+              {x.tasksTitle}
+            </h3>
+            <p className="xmas-p">{x.tasksLead}</p>
+            {missing ? (
+              <p className="xev-note">{x.missing}</p>
+            ) : !progress ? (
+              <p className="xev-note">{x.loading}</p>
+            ) : (
+              <>
+                {notStarted && <p className="xev-note">{x.startsOn(longDate(progress.from))}</p>}
+                <p className="xev-tally">
+                  <span>{x.yourDays(loggedIn)}</span>
+                  <span>{x.today(today?.notes ?? 0)}</span>
+                </p>
+                {isAdmin && <p className="xev-note">{x.adminHas}</p>}
+              </>
+            )}
+            <ol className="xev-tasks">
+              {(progress?.tasks ?? []).map((task) => {
+                const p = taskProgress(task, days, progress?.from, progress?.until);
+                return (
+                  <li key={task.id} className={`xev-task is-${task.rarity} ${p.done ? 'is-done' : ''}`}>
+                    <div className="xev-task-top">
+                      <span className={`xev-rarity is-${task.rarity}`}>{x.rarity[task.rarity]}</span>
+                      <h4 className="xev-task-name">{x.task(task)}</h4>
+                      <span className="xev-task-state">{p.done ? `✓ ${x.won}` : x.days(p.have, p.need)}</span>
+                    </div>
+                    <div className="xev-bar" role="progressbar" aria-label={x.task(task)} aria-valuemin={0} aria-valuemax={p.need} aria-valuenow={p.have}>
+                      <span style={{ width: `${(100 * p.have) / p.need}%` }} />
+                    </div>
+                    {task.kind === 'notes' && !p.done && <p className="xev-today">{x.todayNotes(today?.notes ?? 0, task.notes)}</p>}
+                    <ul className="xev-items">
+                      {task.items.map((item) => (
+                        <Item key={item} item={item} at={at++} />
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          <section className="xmas-section" aria-labelledby="xev-rules">
+            <h3 id="xev-rules" className="xmas-h">
+              {x.rulesTitle}
+            </h3>
+            <ul className="xev-rules">
+              {x.rules.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </section>
+
+          <footer className="xmas-foot">
+            <span />
+            <button className="btn btn-primary xmas-ok" onClick={onClose}>
+              {t.close}
+            </button>
+          </footer>
+        </div>
+      </div>
+    </>
+  );
+}

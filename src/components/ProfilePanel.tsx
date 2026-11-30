@@ -10,6 +10,8 @@ import { StatusLine } from './StatusDot';
 import { DeveloperRole, VerifiedBadge } from './VerifiedBadge';
 import { ShareSection } from './SharedNote';
 import { AVATAR_IDS, BACKDROP_IDS, avatarValue, backdropOf, parseAvatar, type AvatarChoice } from '../lib/avatars';
+import { Cover } from './Cover';
+import type { CoverId } from '../lib/covers';
 
 /**
  * A profile, shown inside the side menu in place of the links.
@@ -18,6 +20,7 @@ import { AVATAR_IDS, BACKDROP_IDS, avatarValue, backdropOf, parseAvatar, type Av
  *  - a friend's (View profile, while visiting their tree): who they are and how their tree
  *    is growing. Never their notes (only the one they pinned to share), and nothing about
  *    how they sign in.
+ * Their profile cover (src/lib/covers.ts), if they have one, is behind their icon and name.
  */
 export default function ProfilePanel({
   me,
@@ -29,6 +32,7 @@ export default function ProfilePanel({
   onName,
   onChangeTree,
   onAvatar,
+  cover,
   share,
   focusShare,
   onBack,
@@ -46,6 +50,8 @@ export default function ProfilePanel({
   onChangeTree?(): void;
   /** Your profile icon was chosen (null: none). */
   onAvatar?(avatar: string | null): void;
+  /** Their profile cover, behind their icon and name: null or undefined for none (none picked, or covers aren't out). */
+  cover?: CoverId | null;
   /** The note pinned to share (Profile → Shared note). Leave out to hide that part. */
   share?: {
     pin: SharedNote | null | undefined;
@@ -122,7 +128,8 @@ export default function ProfilePanel({
         </h2>
       </div>
 
-      <div className="profile-head">
+      <div className={`profile-head ${cover ? 'has-cover' : ''}`}>
+        {cover && <Cover id={cover} className="cover-behind" />}
         <Avatar value={me.avatar} name={me.display_name} size={72} label={t.iconOf(me.display_name)} />
         <div>
           <p className="profile-name">

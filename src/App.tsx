@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { backend, type AdminUser, type Entry, type EntryEdit, type EntryInput, type NoteLock, type Profile, type SharedNote } from './lib/backend';
+import { backend, NEEDS_COVERS, NEEDS_EVENT, type AdminUser, type Entry, type EntryEdit, type EntryInput, type NoteLock, type Profile, type SharedNote } from './lib/backend';
 import { ARRIVALS, dayKey, dayStats, dayStreak, stageFor, type DayStat } from './lib/growth';
 import { dayOf, daysIdle, lastDayOf } from './lib/streak';
 import { errorText, strings, useT } from './lib/i18n';
@@ -14,7 +14,9 @@ import InstallDialog from './components/InstallDialog';
 import UpdateNotice from './components/UpdateNotice';
 import { hasUnseenUpdate, markUpdatesSeen } from './lib/updates';
 import ChristmasTeaser, { useChristmasMenuLabel } from './components/ChristmasTeaser';
-import { christmasOn, markTeaserSeen, teaserDue } from './lib/christmas';
+import ChristmasEvent, { useEventWords } from './components/ChristmasEvent';
+import { christmasOn, markRevealSeen, markTeaserSeen, revealDue, teaserDue } from './lib/christmas';
+import { TASKS, coverItem, taskFor, taskProgress, type EventItem, type EventProgress } from './lib/event';
 import Letter, { useLetterMenuLabel } from './components/Letter';
 import { letterDue, markLetterSeen } from './lib/letter';
 import { RecoveryDialog, UnlockPanel } from './components/Unlock';
@@ -28,9 +30,13 @@ import { useOnlineRoom } from './lib/presence';
 import MenuFolder, { useFolderOpen } from './components/MenuFolder';
 import ComingSoon from './components/ComingSoon';
 import DecorationsPanel from './components/Decorations';
+import CustomizePanel from './components/Customize';
+import { Cover } from './components/Cover';
+import { keepLocalCover, localCover, readCover, type CoverId } from './lib/covers';
 import { hasKeptBalls, keepBalls, readBalls, type Balls } from './lib/balls';
+import { DECOS, ORNAMENTS, RELEASE_OF, hasKeptDecos, keepDecos, readDecos, type Deco, type Decos, type Ornament } from './lib/decor';
 import { hasKeptLights, keepLights, readLights, type Lights } from './lib/lights';
-import { canHave, keepReleased, lastReleased, type Release } from './lib/releases';
+import { DECOR_RELEASES, EVENT_RELEASES, canHave, canUse, keepReleased, lastReleased, type Release } from './lib/releases';
 import { speciesOf } from './scene/species';
 import { isStandalone, useInstall } from './lib/install';
 import Landing from './pages/landing';
@@ -158,18 +164,34 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [letterOpen, setLetterOpen] = useState(false);
   const letterMenu = useLetterMenuLabel();
   const christmasMenu = useChristmasMenuLabel();
+  const eventMenu = useEventWords().menu;
   const [nameLater, setNameLater] = useState(false);
   // whose profile the side menu shows in place of its links: yours, or a friend's (by id)
   const [profileOf, setProfileOf] = useState<string | null>(null);
-  // Menu → Decorations: the Christmas lights and the Christmas balls, each the admin's only while
-  // it's tried out, until the admin releases it to everyone (src/lib/lights.ts, src/lib/balls.ts,
-  // src/lib/releases.ts). One decoration per tree. Shown in the menu in place of the links, like a
+  // Menu → Decorations: the Christmas lights, balls, star, candy canes, lanterns, snowman and gifts,
+  // each the admin's only while it's tried out, until the admin releases it to everyone
+  // (src/lib/lights.ts, src/lib/balls.ts, src/lib/decor.ts, src/lib/releases.ts). One hanging
+  // decoration per tree, and any land ones with it. Shown in the menu in place of the links, like a
   // profile. Kept on this device.
   const [decorOpen, setDecorOpen] = useState(false);
+  // Menu → Profile customization: your profile cover (src/lib/covers.ts), the admin's only until
+  // released. Shown in the menu in place of the links. Kept on your profile so friends see it; the
+  // device keeps it instead until the covers database update has been run.
+  const [customOpen, setCustomOpen] = useState(false);
+  const [deviceCover, setDeviceCover] = useState<CoverId | null>(() => localCover(userId));
   const [lights, setLights] = useState<Lights>(() => readLights(userId));
   const [balls, setBalls] = useState<Balls>(() => readBalls(userId));
+  const [decos, setDecos] = useState<Decos>(() => readDecos(userId));
   const [released, setReleased] = useState<Release[]>(lastReleased);
   useEffect(() => keepReleased(released), [released]); // remembered for next time, and offline
+  // The Christmas event (src/lib/event.ts): the tasks, your days, and what you've won (null until
+  // counted). Until the admin releases it, members see the teaser; once it's out, the event takes
+  // its place and opens by itself once for each member (the reveal).
+  const [event, setEvent] = useState<EventProgress | null>(null);
+  const [eventMissing, setEventMissing] = useState(false); // its database update hasn't been run
+  const [eventOpen, setEventOpen] = useState(false);
+  const [revealUnseen, setRevealUnseen] = useState(() => revealDue(userId));
+  const eventOut = released.includes('christmas_event');
   const install = useInstall();
   useOnlineRoom(userId); // the green / yellow / red dots beside people (src/lib/presence.ts)
   const askedTree = useRef(false);
@@ -194,6 +216,26 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       backend.released().then(setReleased, () => {}),
     [],
   );
+
+  // Opening the app counts as a day logged in (the database writes the day, by its own clock);
+  // later, each saved note may finish a task, so the count is fetched again.
+  const checkedIn = useRef(false);
+  const countEvent = useCallback(() => {
+    if (!christmasOn()) return;
+    const first = !checkedIn.current;
+    checkedIn.current = true;
+    (first ? backend.checkIn() : backend.eventProgress()).then(
+      (p) => {
+        setEvent(p);
+        setEventMissing(false);
+      },
+      (err) => {
+        if (err instanceof Error && err.message === NEEDS_EVENT) setEventMissing(true);
+      },
+    );
+  }, []);
+  const savedNotes = entries.filter((e) => !e.pending).length;
+  useEffect(countEvent, [savedNotes, eventOpen, countEvent]);
 
   const loadNotes = useCallback(
     () =>
@@ -433,6 +475,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   }, [me]);
   const closeUpdates = useCallback(() => setUpdatesOpen(false), []);
   const closeTeaser = useCallback(() => setTeaserOpen(false), []);
+  const closeEvent = useCallback(() => setEventOpen(false), []);
+  // the Christmas page still to open by itself: the teaser, or once the event is out, the event
+  const xmasUnseen = eventOut ? revealUnseen : teaserUnseen;
 
   // Accounts made with an email before usernames pick one once (null: not yet; undefined:
   // the usernames migration isn't run, so don't ask). The admin keeps the email.
@@ -456,12 +501,27 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // first (see below), and before the newest update. A brand-new account sees it once they've
   // chosen their tree. (Unless the letter opens first: see above.)
   useEffect(() => {
+    if (eventOut) return; // the event itself opens instead (below)
     if (!teaserUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen) return;
     if (letterUnseen || letterOpen) return;
     markTeaserSeen();
     setTeaserUnseen(false);
     setTeaserOpen(true);
-  }, [teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, letterUnseen, letterOpen]);
+  }, [eventOut, teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, letterUnseen, letterOpen]);
+
+  // Once the admin has released the Christmas event, it opens by itself once for each member (the
+  // teaser's items revealed), as the garden opens: signing in, a new account once its tree is
+  // chosen, or opening the app while signed in. After the letter, and before the update notice.
+  useEffect(() => setRevealUnseen(revealDue(userId)), [userId, eventOut]);
+  useEffect(() => {
+    if (!eventOut || !revealUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen) return;
+    if (letterUnseen || letterOpen) return;
+    markRevealSeen(userId);
+    setRevealUnseen(false);
+    setEventOpen(true);
+  }, [eventOut, revealUnseen, userId, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, letterUnseen, letterOpen]);
+  // an update about the event shows (and opens by itself) only once it's out
+  useEffect(() => setUpdateUnseen(hasUnseenUpdate(released)), [eventOut]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new update opens by itself, once, as the garden opens (signing in, or opening the app),
   // after whatever asks first: a username, the first tree, the recovery key, or another page
@@ -469,12 +529,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // brand-new account skips it, since everything is new to them, and is shown the next one.
   useEffect(() => {
     if (!updateUnseen || !me || hidden || needsName || picking || recovery || installHelp) return;
-    if (teaserOpen || (teaserUnseen && me.tree != null)) return;
+    if (teaserOpen || eventOpen || (xmasUnseen && me.tree != null)) return;
     if (letterOpen || (letterUnseen && me.tree != null)) return; // after the letter, too
-    markUpdatesSeen();
+    markUpdatesSeen(released);
     setUpdateUnseen(false);
     if (me.tree != null) setUpdatesOpen(true);
-  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, teaserUnseen, letterOpen, letterUnseen]);
+  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, eventOpen, xmasUnseen, letterOpen, letterUnseen, released]);
 
   /** A username added (older email accounts) or changed; the display name may follow it. */
   function namePicked(username: string, displayName?: string) {
@@ -497,11 +557,62 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setMenuOpen(false);
     setProfileOf(null);
     setDecorOpen(false);
+    setCustomOpen(false);
   };
   const lightsOut = released.includes('christmas_lights'); // released to everyone
   const ballsOut = released.includes('christmas_balls');
-  const hasLights = canHave(me, cloud, lightsOut);
-  const hasBalls = canHave(me, cloud, ballsOut);
+  // a member has a Christmas item once it's released AND they've won it (the admin has them all)
+  const owned = new Set<EventItem>(event?.owned ?? []);
+  const hasLights = canUse(me, cloud, lightsOut, owned.has('christmas_lights'));
+  const hasBalls = canUse(me, cloud, ballsOut, owned.has('christmas_balls'));
+  // the star, candy canes, lanterns, snowman and gifts: which are released, and which this person has
+  const decoOut = Object.fromEntries(DECOS.map((d) => [d, released.includes(RELEASE_OF[d])])) as Record<Deco, boolean>;
+  const hasDeco = Object.fromEntries(DECOS.map((d) => [d, canUse(me, cloud, decoOut[d], owned.has(RELEASE_OF[d] as EventItem))])) as Record<Deco, boolean>;
+  const hasDecor = hasLights || hasBalls || DECOS.some((d) => hasDeco[d]);
+  const releasedCount = DECOR_RELEASES.filter((r) => released.includes(r)).length;
+  // profile covers: one switch for all of them. Nobody else sees any cover until they're out.
+  const coversOut = released.includes('profile_covers');
+  const hasCovers = canHave(me, cloud, coversOut);
+  const coverDeviceOnly = cloud && !!me && me.cover === undefined; // the database has no covers yet
+  const myCover: CoverId | null = me && me.cover !== undefined ? readCover(me.cover) : deviceCover;
+  // someone's cover: null for none, undefined while they can't have one yet (their card says "Soon")
+  const coverOf = (p: Profile): CoverId | null | undefined => {
+    if (!hasCovers) return undefined;
+    const c = p.id === userId ? myCover : readCover(p.cover);
+    return c ?? (coversOut ? null : undefined);
+  };
+  async function chooseCover(cover: CoverId | null): Promise<string | null> {
+    if (!me) return null;
+    const id = me.id;
+    try {
+      await backend.setCover(cover);
+      setMe((m) => (m ? { ...m, cover } : m));
+      setPeople((list) => list.map((p) => (p.id === id ? { ...p, cover } : p)));
+      keepLocalCover(id, null); // the database keeps it now
+      setDeviceCover(null);
+      return null;
+    } catch (err) {
+      if (err instanceof Error && err.message === NEEDS_COVERS) {
+        keepLocalCover(id, cover);
+        setDeviceCover(cover);
+        return null;
+      }
+      return message(err);
+    }
+  }
+  function openCustom() {
+    setProfileOf(null);
+    setDecorOpen(false);
+    setCustomOpen(true);
+  }
+  // a member's covers not won yet: the task that wins each, and how far they've got
+  const coverLock = (c: CoverId) => {
+    const item = coverItem(c);
+    if (me?.is_admin || owned.has(item)) return null;
+    const task = taskFor(event?.tasks ?? TASKS, item) ?? taskFor(TASKS, item);
+    if (!task) return null;
+    return { task, ...taskProgress(task, event?.days ?? [], event?.from, event?.until) };
+  };
   // the admin's switch for each: Only me / Everyone. Shows at once; if it can't be saved it goes back, and says why
   async function release(what: Release, everyone: boolean): Promise<string | null> {
     const to = (on: boolean) => (list: Release[]) => [...list.filter((r) => r !== what), ...(on ? [what] : [])];
@@ -514,34 +625,70 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       return message(err);
     }
   }
-  // one decoration per tree: hanging one takes the other down
-  function changeLights(next: Lights) {
-    setLights(next);
-    keepLights(userId, next);
-    if (next.on && balls.on) {
-      const down = { ...balls, on: false };
-      setBalls(down);
-      keepBalls(userId, down);
+  // the Christmas event's "Release everything" button: every Christmas switch at once (or all back)
+  async function releaseAll(everyone: boolean): Promise<string | null> {
+    for (const what of EVENT_RELEASES) {
+      if (released.includes(what) === everyone) continue;
+      const err = await release(what, everyone);
+      if (err) return err;
     }
+    return null;
   }
-  function changeBalls(next: Balls) {
-    setBalls(next);
-    keepBalls(userId, next);
-    if (next.on && lights.on) {
+  // ONE hanging decoration per tree: hanging one (the lights, the balls, the star, the candy canes or
+  // the lanterns) takes the others down. The snowman and the gifts stand on the land, with anything.
+  // Takes down every hanging one but `keep`, and returns `d` with the others' ornaments put away.
+  function takeDown(keep: 'lights' | 'balls' | Ornament, d: Decos): Decos {
+    if (keep !== 'lights' && lights.on) {
       const down = { ...lights, on: false };
       setLights(down);
       keepLights(userId, down);
     }
+    if (keep !== 'balls' && balls.on) {
+      const down = { ...balls, on: false };
+      setBalls(down);
+      keepBalls(userId, down);
+    }
+    const others = ORNAMENTS.filter((o) => o !== keep && d[o]);
+    return others.length ? { ...d, ...Object.fromEntries(others.map((o) => [o, false])) } : d;
+  }
+  function saveDecos(next: Decos) {
+    setDecos(next);
+    keepDecos(userId, next);
+  }
+  function changeLights(next: Lights) {
+    setLights(next);
+    keepLights(userId, next);
+    if (!next.on) return;
+    const d = takeDown('lights', decos);
+    if (d !== decos) saveDecos(d);
+  }
+  function changeBalls(next: Balls) {
+    setBalls(next);
+    keepBalls(userId, next);
+    if (!next.on) return;
+    const d = takeDown('balls', decos);
+    if (d !== decos) saveDecos(d);
+  }
+  function changeDecos(next: Decos) {
+    const hung = ORNAMENTS.find((o) => next[o] && !decos[o]); // the one just hung, if any
+    saveDecos(hung ? takeDown(hung, next) : next);
   }
   const showLights = hasLights && lights.on;
   const showBalls = hasBalls && balls.on && !showLights;
+  const showOrnament = showLights || showBalls ? null : (ORNAMENTS.find((o) => hasDeco[o] && decos[o]) ?? null);
+  const showSnowman = hasDeco.snowman && decos.snowman;
+  const showGifts = hasDeco.gifts && decos.gifts;
   // the first time it's opened, the first decoration goes straight up on the tree, so you see it as you choose
   function openDecor() {
     setProfileOf(null);
     setDecorOpen(true);
-    if (hasKeptLights(userId) || hasKeptBalls(userId)) return;
+    if (hasKeptLights(userId) || hasKeptBalls(userId) || hasKeptDecos(userId)) return;
     if (hasLights) changeLights({ ...lights, on: true });
     else if (hasBalls) changeBalls({ ...balls, on: true });
+    else {
+      const first = DECOS.find((d) => hasDeco[d]);
+      if (first) changeDecos({ ...decos, [first]: true });
+    }
   }
   // an older email account that hasn't picked a username yet (see needsName)
   const canAddName = !!me && !me.is_admin && me.username === null;
@@ -559,10 +706,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // a card about someone, from hovering over (or holding) them in the menu
   const profileCard = useProfileCard({
     selfId: userId,
+    coverOf,
     onVisit: (p) => go(p.id === userId ? { kind: 'home' } : { kind: 'visit', profile: p }),
     onProfile: (p) => {
       if (p.id !== userId) go({ kind: 'visit', profile: p }); // a friend's profile shows while visiting them
       setDecorOpen(false);
+      setCustomOpen(false);
       setProfileOf(p.id);
       setMenuOpen(true); // on a phone the profile is in the menu drawer
     },
@@ -686,6 +835,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setMenuOpen(false);
     setProfileOf(null);
     setDecorOpen(false);
+    setCustomOpen(false);
     window.scrollTo({ top: 0 });
     if (next.kind === 'visit') {
       setVisitDays(null);
@@ -714,7 +864,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const peekChristmas = christmasOn()
     ? () => {
         setMenuOpen(false);
-        setTeaserOpen(true);
+        if (eventOut) setEventOpen(true);
+        else setTeaserOpen(true);
       }
     : undefined;
 
@@ -745,6 +896,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
             points={visiting.points}
             notes={visiting.entry_count}
             streak={visitDays ? dayStreak(visitDays) : undefined}
+            cover={coverOf(visiting)}
             share={{ pin: visitPin }}
             onBack={closeProfile}
           />
@@ -764,11 +916,23 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
               setPicking(true);
             }}
             onAvatar={chooseAvatar}
+            cover={coverOf(me)}
             share={{ pin: myPin, entries, canPick: open, onPin: pinNote, onUnpin: unpinNote }}
             focusShare={shareFocus}
             onBack={closeProfile}
           />
-        ) : decorOpen && (hasLights || hasBalls) ? (
+        ) : customOpen && hasCovers && me ? (
+          <CustomizePanel
+            me={me}
+            cover={myCover}
+            onChoose={chooseCover}
+            deviceOnly={coverDeviceOnly}
+            released={coversOut}
+            release={me.is_admin ? { everyone: coversOut, onChange: (on) => release('profile_covers', on) } : undefined}
+            lockOf={me.is_admin ? undefined : coverLock}
+            onBack={() => setCustomOpen(false)}
+          />
+        ) : decorOpen && hasDecor ? (
           <DecorationsPanel
             lights={
               hasLights
@@ -790,6 +954,19 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                   }
                 : undefined
             }
+            decos={{
+              value: decos,
+              onChange: changeDecos,
+              have: Object.fromEntries(
+                DECOS.filter((d) => hasDeco[d]).map((d) => [
+                  d,
+                  {
+                    released: decoOut[d],
+                    release: me?.is_admin ? { everyone: decoOut[d], onChange: (on: boolean) => release(RELEASE_OF[d], on) } : undefined,
+                  },
+                ]),
+              ),
+            }}
             onBack={closeDecor}
           />
         ) : (
@@ -804,7 +981,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                   {canAddName && <span className="new-tag">{t.addUsernameTag}</span>}
                 </button>
               )}
-              <ComingSoon kind="customize" onPeek={peekChristmas} />
+              <ComingSoon
+                kind="customize"
+                onPeek={peekChristmas}
+                onTry={hasCovers ? openCustom : undefined}
+                tried={!me?.is_admin ? 'new' : coversOut ? 'released' : 'testing'}
+              />
               <button
                 className="side-link"
                 onClick={() => {
@@ -817,8 +999,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
               <ComingSoon
                 kind="decorations"
                 onPeek={peekChristmas}
-                onTry={hasLights || hasBalls ? openDecor : undefined}
-                tried={!me?.is_admin ? 'new' : lightsOut && ballsOut ? 'released' : lightsOut || ballsOut ? 'some' : 'testing'}
+                onTry={hasDecor ? openDecor : undefined}
+                tried={!me?.is_admin ? 'new' : releasedCount === DECOR_RELEASES.length ? 'released' : releasedCount ? 'some' : 'testing'}
               />
               <MenuFolder
                 id="side-more"
@@ -832,7 +1014,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                   onClick={() => {
                     setMenuOpen(false);
                     setUpdatesOpen(true);
-                    markUpdatesSeen();
+                    markUpdatesSeen(released);
                     setUpdateUnseen(false);
                   }}
                 >
@@ -848,7 +1030,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                 >
                   {letterMenu}
                 </button>
-                {christmasOn() && (
+                {christmasOn() && !eventOut && (
                   <button
                     className="side-sub"
                     onClick={() => {
@@ -857,6 +1039,18 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                     }}
                   >
                     {christmasMenu}
+                  </button>
+                )}
+                {/* the event: for everyone once it's out; before that, the admin tries it out (and releases it) here */}
+                {christmasOn() && (eventOut || me?.is_admin) && (
+                  <button
+                    className="side-sub"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setEventOpen(true);
+                    }}
+                  >
+                    {eventMenu}
                   </button>
                 )}
                 {!install.installed && (
@@ -894,9 +1088,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
             <h2 className="side-title">{t.friends}</h2>
             <ul className="friend-list">
               {friends.length === 0 && <li className="muted small friend-empty">{t.noFriends}</li>}
-              {friends.map((p) => (
+              {friends.map((p) => {
+                const cover = coverOf(p) ?? null; // their profile cover, behind them
+                return (
                 <li key={p.id}>
-                  <button {...profileCard.bind(p)} className={`friend ${visiting?.id === p.id ? 'is-on' : ''}`} onClick={() => go({ kind: 'visit', profile: p })}>
+                  <button {...profileCard.bind(p)} className={`friend ${visiting?.id === p.id ? 'is-on' : ''} ${cover ? 'has-cover' : ''}`} onClick={() => go({ kind: 'visit', profile: p })}>
+                    {cover && <Cover id={cover} className="cover-behind" />}
                     <Avatar value={p.avatar} name={p.display_name} />
                     <span className="friend-name">
                       {p.display_name}
@@ -908,7 +1105,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                     <StatusDot id={p.id} />
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </>
         )}
@@ -937,6 +1135,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           // your own tree only (friends don't see them while they're being tried out)
           lights={!visiting && showLights ? lights : null}
           balls={!visiting && showBalls ? balls : null}
+          ornament={!visiting ? showOrnament : null}
+          snowman={!visiting && showSnowman}
+          gifts={!visiting && showGifts}
           onBack={() => go({ kind: 'home' })}
           onPeriod={setPeriod}
         />
@@ -1019,14 +1220,25 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
 
       {needsName && <UsernameDialog onDone={namePicked} onLater={() => setNameLater(true)} />}
       {!needsName && picking && <TreePicker current={me?.tree} first={me?.tree == null} hour={hourParam} onPick={chooseTree} onClose={closePicker} />}
-      {updatesOpen && <UpdateNotice onClose={closeUpdates} />}
+      {updatesOpen && <UpdateNotice onClose={closeUpdates} released={released} />}
       {teaserOpen && <ChristmasTeaser me={me} points={points} onClose={closeTeaser} />}
+      {eventOpen && (
+        <ChristmasEvent
+          progress={event}
+          missing={eventMissing}
+          isAdmin={!!me?.is_admin}
+          released={released}
+          onRelease={me?.is_admin ? releaseAll : undefined}
+          onClose={closeEvent}
+        />
+      )}
       {letterOpen && (
         <Letter
           onClose={closeLetter}
           onPeek={() => {
             setLetterOpen(false);
-            setTeaserOpen(true);
+            if (eventOut) setEventOpen(true);
+            else setTeaserOpen(true);
           }}
         />
       )}

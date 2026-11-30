@@ -8,6 +8,7 @@
 import { christmasLook } from '../lib/christmas';
 import { growthValue, STAGES } from '../lib/growth';
 import type { Balls } from '../lib/balls';
+import type { Ornament } from '../lib/decor';
 import type { Lights } from '../lib/lights';
 import { buildBackdrop, makeCloud } from './backdrop';
 import { clumpSprite, edgeLeaves, EDGE_MAX, type ClumpStyle } from './foliage';
@@ -16,6 +17,8 @@ import { drawCoconut, drawFronds, drawNuts, drawRings, drawShoot, frondClumps, f
 import { buildTree, speciesOf, type Species, type Tree } from './species';
 import { getSprites, type Sprite } from './sprites';
 import { TreeBalls, type BallsNow } from './balls';
+import { drawLand } from './land-decor';
+import { TreeOrnaments, type OrnamentsNow } from './ornaments';
 import { TreeLights, type LightsNow, type TreeNow } from './xmas';
 import {
   Pix, TAU, bayer, blit, clamp, grade, gradeAll, gradeSprite, h2, hashStr, hex, leafMask, limb, mixc, mulberry32, noise1,
@@ -123,7 +126,10 @@ export interface SceneState {
   hour?: number; // override the clock (for previews)
   bare?: number; // 0 = full leaves, 1 = bare branches (no notes for a long while)
   lights?: Lights | null; // Christmas lights hung on the tree (src/lib/lights.ts); null or left out: none
-  balls?: Balls | null; // or Christmas balls (src/lib/balls.ts): one decoration per tree, so never both
+  balls?: Balls | null; // or Christmas balls (src/lib/balls.ts): one hanging decoration per tree, so never both
+  ornament?: Ornament | null; // or the hanging star, candy canes or lanterns (src/lib/decor.ts)
+  snowman?: boolean; // standing on the land beside the tree, with anything else (src/scene/land-decor.ts)
+  gifts?: boolean; // the same
 }
 
 export interface SceneOptions {
@@ -620,21 +626,24 @@ export class Scene {
     };
 
     // Christmas lights (src/scene/xmas.ts): some wound round the trunk and limbs, under the leaves
-    // in front, the rest over them. Or Christmas balls (src/scene/balls.ts), over the leaves. They
+    // in front, the rest over them. Or Christmas balls (src/scene/balls.ts), over the leaves, or the
+    // hanging star, candy canes or lanterns (src/scene/ornaments.ts): one hanging decoration. They
     // hang on leaves and branches, so a seed or a sprout has none.
     const hung = this.state.lights?.on && this.state.lights.colors.length && clumps.length ? this.state.lights : null;
     const balls = !hung && this.state.balls?.on && this.state.balls.colors.length && clumps.length ? this.state.balls : null;
-    const treeNow: TreeNow | null = (hung || balls) && {
+    const orn = !hung && !balls && clumps.length ? (this.state.ornament ?? null) : null;
+    const glow = period === 'night' ? 1 : period === 'dusk' ? 0.85 : period === 'dawn' ? 0.6 : 0.35; // lights glow more as it gets dark
+    const treeNow: TreeNow | null = (hung || balls || orn) && {
       sp, tree, seed: this.seed, x0, y0, x1, y1, cx, gy, z, rf, clumps, fronds,
       // laid out again when the tree grows, loses leaves, or the camera moves in or out
       shape: `${sp.id}|${this.seed}|${Math.round(g * 400)}|${Math.round(bare * 20)}|${Math.round(z * 40)}|${W}x${H}`,
     };
     const lightsNow: LightsNow | null = hung && {
-      lights: hung, t, ft, still: this.reduced, gust, big: leafLen > 4,
-      glow: period === 'night' ? 1 : period === 'dusk' ? 0.85 : period === 'dawn' ? 0.6 : 0.35,
+      lights: hung, t, ft, still: this.reduced, gust, big: leafLen > 4, glow,
       wire: grade(hex('#1e2a1c'), GRADE[period]),
     };
     const ballsNow: BallsNow | null = balls && { balls, ft, still: this.reduced, gust, grade: GRADE[period], big: leafLen > 4 };
+    const ornNow: OrnamentsNow | null = orn && { kind: orn, t, ft, still: this.reduced, gust, grade: GRADE[period], glow, big: leafLen > 4 };
     const lightsBehind = () => treeNow && lightsNow && this.xmas.behind(p, treeNow, lightsNow);
 
     if (palm) {
@@ -695,6 +704,7 @@ export class Scene {
     }
     if (treeNow && lightsNow) this.xmas.front(p, treeNow, lightsNow);
     if (treeNow && ballsNow) this.balls.draw(p, treeNow, ballsNow);
+    if (treeNow && ornNow) this.ornaments.draw(p, treeNow, ornNow);
     // birds resting on top of the leaves (or a palm's fronds)
     if (animals && stage >= 3) {
       const front = clumps.filter((c) => !c.back);
@@ -707,6 +717,12 @@ export class Scene {
 
     for (const a of this.walkers) if (a.kind === 'squirrel') drawWalker(a);
     if (!beach) this.drawGrass(W, gy, cx, t, windOn, gust, pal); // sand has no grass
+    // the snowman and the gifts, beside the tree (src/scene/land-decor.ts)
+    if (this.state.snowman || this.state.gifts)
+      drawLand(p, {
+        snowman: !!this.state.snowman, gifts: !!this.state.gifts, cx, gy, trunk: onlySeed ? 0 : (tree.nodes[0]?.r0 ?? 0) * rf,
+        left: freeL, right: freeR, shadow: pal.shadow, grade: GRADE[period], graded: (s) => this.graded(s, period),
+      });
 
     // birds crossing the sky
     for (const b of this.flyers) {
@@ -809,6 +825,7 @@ export class Scene {
 
   private xmas = new TreeLights();
   private balls = new TreeBalls();
+  private ornaments = new TreeOrnaments();
 
   // ---------- snow (the Christmas look) ----------
 

@@ -1,13 +1,38 @@
-// Releasing what's being tried out. A new item (the Christmas lights, src/lib/lights.ts, and the
-// Christmas balls, src/lib/balls.ts) is the admin's only while it's tried out. The admin's switch
-// in its panel (Only me / Everyone) releases it to every member, or takes it back.
+// Releasing what's being tried out. A new item (the Christmas lights, src/lib/lights.ts, the
+// Christmas balls, src/lib/balls.ts, and the star, candy canes, lanterns, snowman and gifts,
+// src/lib/decor.ts) is the admin's only while it's tried out. The admin's switch in its panel
+// (Only me / Everyone) releases it to every member, or takes it back.
 //
 // The database keeps what's released (app_releases, supabase/migrations/20261124000000_releases.sql):
 // every member can read it, only the admin can change it. This device remembers it from last time,
-// so a released item doesn't vanish while offline or flicker in while the app starts.
+// so a released item doesn't vanish while offline or flicker in while the app starts. A key that
+// isn't in the table yet is simply not released (the switch adds its row the first time).
 
-export type Release = 'christmas_lights' | 'christmas_balls';
-export const RELEASES: Release[] = ['christmas_lights', 'christmas_balls'];
+export type Release =
+  | 'christmas_lights'
+  | 'christmas_balls'
+  | 'christmas_star'
+  | 'christmas_canes'
+  | 'christmas_lanterns'
+  | 'christmas_snowman'
+  | 'christmas_gifts'
+  | 'profile_covers' // every profile cover at once (src/lib/covers.ts), not a decoration
+  | 'christmas_event'; // the Christmas event itself: its tasks (src/lib/event.ts), its update notice, the revealed teaser
+export const RELEASES: Release[] = [
+  'christmas_lights',
+  'christmas_balls',
+  'christmas_star',
+  'christmas_canes',
+  'christmas_lanterns',
+  'christmas_snowman',
+  'christmas_gifts',
+  'profile_covers',
+  'christmas_event',
+];
+/** The decorations' releases (Menu → Decorations), without the profile covers and the event. */
+export const DECOR_RELEASES = RELEASES.filter((r) => r !== 'profile_covers' && r !== 'christmas_event');
+/** Everything the admin's "Release everything" button in the Christmas event releases at once. */
+export const EVENT_RELEASES: Release[] = [...RELEASES];
 export const isRelease = (v: unknown): v is Release => RELEASES.includes(v as Release);
 
 /**
@@ -18,6 +43,13 @@ export const isRelease = (v: unknown): v is Release => RELEASES.includes(v as Re
  */
 export const canHave = (me: { is_admin: boolean } | null | undefined, cloud: boolean, released: boolean) =>
   !!me && (released || (me.is_admin && (cloud || import.meta.env.DEV)));
+
+/**
+ * Who has a Christmas event item (src/lib/event.ts): the admin always (as with canHave), and a
+ * member once it's released AND they've won it by its task (`owned`).
+ */
+export const canUse = (me: { is_admin: boolean } | null | undefined, cloud: boolean, released: boolean, owned: boolean) =>
+  !!me && (me.is_admin ? canHave(me, cloud, released) : released && owned);
 
 const KEY = 'rooted.released.v1';
 

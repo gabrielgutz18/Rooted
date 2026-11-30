@@ -60,7 +60,8 @@ function finish({ w, h, d }: PSprite): PSprite {
   return { w: W, h: H, d: out };
 }
 
-function make(frames: string[][], pal: Pal): Sprite {
+/** A sprite from hand-drawn frames: doubled with Scale2x, lit on top, shaded underneath, outlined. */
+export function make(frames: string[][], pal: Pal): Sprite {
   const f = frames.map((r) => finish(scale2x(render(r, pal))));
   return { w: f[0].w, h: f[0].h, frames: f };
 }

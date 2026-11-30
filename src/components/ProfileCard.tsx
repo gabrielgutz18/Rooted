@@ -1,8 +1,9 @@
 // A small card about someone in the menu: a friend in the Friends list, or you (your name at the
 // top). Hover over them with a mouse, or hold a finger on them on a phone. It shows their icon,
 // name, whether they're in the app now, their growth points and how many notes they've written,
-// with Visit tree and View profile. The band across the top is where profile covers will go (an
-// upcoming update, with the Christmas special): until then it's plain, in the colour of their icon.
+// with Visit tree and View profile. The band across the top shows their profile cover
+// (src/lib/covers.ts) once covers are out for you; without one it's plain, in the colour of their
+// icon, and before covers are out it says they're coming soon.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,6 +13,8 @@ import { useLang, useT, type Lang } from '../lib/i18n';
 import { BACKDROPS, backdropOf, parseAvatar } from '../lib/avatars';
 import { speciesOf } from '../scene/species';
 import { Avatar } from './Avatar';
+import { Cover } from './Cover';
+import type { CoverId } from '../lib/covers';
 import { StatusLine } from './StatusDot';
 import { VerifiedBadge } from './VerifiedBadge';
 import './profile-card.css';
@@ -42,11 +45,14 @@ export function useProfileCard({
   selfId,
   onVisit,
   onProfile,
+  coverOf,
 }: {
   /** your own account: your card offers My tree and My profile */
   selfId: string;
   onVisit(p: Profile): void;
   onProfile(p: Profile): void;
+  /** the cover to show for someone: null for none, undefined while they can't have one yet (the band says "Soon") */
+  coverOf?: (p: Profile) => CoverId | null | undefined;
 }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const now = useRef(shown);
@@ -150,6 +156,7 @@ export function useProfileCard({
       p={shown.p}
       at={shown.at}
       self={shown.p.id === selfId}
+      cover={coverOf?.(shown.p)}
       onEnter={() => window.clearTimeout(closeTimer.current)}
       onLeave={() => !now.current?.held && closeSoon()}
       onVisit={() => {
@@ -172,6 +179,7 @@ function ProfileCard({
   p,
   at,
   self,
+  cover,
   onEnter,
   onLeave,
   onVisit,
@@ -181,6 +189,8 @@ function ProfileCard({
   p: Profile;
   at: HTMLElement;
   self: boolean;
+  /** their cover, null for none, undefined while covers aren't out (the band says "Soon") */
+  cover: CoverId | null | undefined;
   onEnter(): void;
   onLeave(): void;
   onVisit(): void;
@@ -225,11 +235,17 @@ function ProfileCard({
 
   return createPortal(
     <div ref={box} className="pcard" role="dialog" aria-label={t.theirProfile(p.display_name)} style={tint} {...pointer}>
-      {/* where their profile cover will go */}
-      <div className="pcard-cover">
-        <span className="pcard-soon">
-          {c.cover} · <b>{c.soon}</b>
-        </span>
+      {/* their profile cover */}
+      <div className={`pcard-cover ${cover ? 'has-cover' : ''}`}>
+        {cover ? (
+          <Cover id={cover} />
+        ) : (
+          cover === undefined && (
+            <span className="pcard-soon">
+              {c.cover} · <b>{c.soon}</b>
+            </span>
+          )
+        )}
       </div>
       <div className="pcard-head">
         <Avatar value={p.avatar} name={p.display_name} size={54} />

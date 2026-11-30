@@ -2,8 +2,11 @@
 // add an entry at the top with a new `id`: it opens by itself, once, the next time each member
 // opens the app or signs in (src/App.tsx), and shows as "New" in the menu until it's been read.
 // Screenshots live in src/assets/updates/ (most come from the e2e tests' screenshots).
+// An update about something the admin hasn't released yet goes in WAITING instead, with the
+// release it waits for: nobody sees it (and it doesn't open by itself) until that's released.
 
 import type { Lang } from './i18n';
+import type { Release } from './releases';
 import lampNewFlame from '../assets/updates/lamp-new-flame.png';
 import lampStoked from '../assets/updates/lamp-stoked.png';
 import leavesFalling from '../assets/updates/leaves-falling.png';
@@ -50,6 +53,9 @@ import noteFolders from '../assets/updates/note-folders.png';
 import folderOpen from '../assets/updates/folder-open.png';
 import folderIcons from '../assets/updates/folder-icons.png';
 import landBombax from '../assets/updates/land-bombax.png';
+import xmasEvent from '../assets/updates/xmas-event.png';
+import xmasDecorations from '../assets/updates/xmas-decorations.png';
+import xmasCovers from '../assets/updates/xmas-covers.png';
 
 type Text = Record<Lang, string>;
 
@@ -71,6 +77,8 @@ export interface UpdateSection {
 export interface Update {
   id: string;
   date: string; // YYYY-MM-DD
+  /** only in WAITING: shown once the admin has released this (src/lib/releases.ts) */
+  needs?: Release;
   title: Text;
   intro: Text;
   sections: UpdateSection[];
@@ -567,22 +575,94 @@ export const UPDATES: Update[] = [
   },
 ];
 
+/** Updates about what's being tried out, newest first: each shows once its release is out. */
+export const WAITING: Update[] = [
+  {
+    id: '2026-12-01-christmas',
+    date: '2026-12-01',
+    needs: 'christmas_event',
+    title: { en: 'Christmas in Rooted', tl: 'Pasko sa Rooted' },
+    intro: {
+      en: 'Christmas has come to your garden. Until December 26, win decorations for your tree and covers for your profile by coming back and writing faith notes.',
+      tl: 'Dumating na ang Pasko sa iyong hardin. Hanggang Disyembre 26, manalo ng mga dekorasyon para sa iyong puno at mga cover para sa iyong profile sa pagbabalik at pagsusulat ng mga tala ng pananampalataya.',
+    },
+    sections: [
+      {
+        heading: { en: 'Christmas tasks', tl: 'Mga pamaskong gawain' },
+        text: {
+          en: 'Open Menu → More → Christmas event to see every task and how far you have got. Coming back on 1, 2 and 5 days wins the common items. Writing 3, 5 or 7 faith notes in a day wins the rare and legendary ones. The days don’t need to be in a row, and what you win stays yours.',
+          tl: 'Buksan ang Menu → Iba pa → Pamaskong event para makita ang bawat gawain at kung gaano ka na kalayo. Ang pagbabalik sa 1, 2 at 5 araw ay nananalo ng mga karaniwang item. Ang pagsusulat ng 3, 5 o 7 tala ng pananampalataya sa isang araw ay nananalo ng mga bihira at maalamat. Hindi kailangang magkakasunod ang mga araw, at sa iyo na ang mapanalunan mo.',
+        },
+        pictures: [
+          {
+            src: xmasEvent,
+            alt: {
+              en: 'The Christmas event: each task with a progress bar and the items it wins, the first ones marked Won',
+              tl: 'Ang Pamaskong event: bawat gawain na may progress bar at ang mga item na napapanalunan nito, may tatak na Napanalunan ang mga una',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Decorations for your tree', tl: 'Mga dekorasyon para sa iyong puno' },
+        text: {
+          en: 'Christmas lights, Christmas balls, a star, candy canes, lanterns, a snowman and gifts. One decoration hangs in your tree at a time; the snowman and the gifts stand beside it. Find them in Menu → Decorations.',
+          tl: 'Christmas lights, Christmas ball, bituin, candy cane, lampara, snowman at mga regalo. Isang dekorasyon lang ang nakasabit sa iyong puno sa isang pagkakataon; nakatayo sa tabi nito ang snowman at ang mga regalo. Makikita ang mga ito sa Menu → Mga dekorasyon.',
+        },
+        pictures: [
+          {
+            src: xmasDecorations,
+            alt: {
+              en: 'A sakura at night with gold stars hung in it, a snowman and a pile of gifts beside it, under falling snow',
+              tl: 'Isang sakura sa gabi na may nakasabit na gintong mga bituin, may snowman at tumpok ng mga regalo sa tabi nito, sa ilalim ng bumabagsak na niyebe',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Profile covers', tl: 'Mga profile cover' },
+        text: {
+          en: 'A picture behind your name in your friends’ Friends lists, on your profile card and at the top of your profile. The legendary ones move: a shooting star, a waving snowman, and David and Goliath. Pick yours in Menu → Profile customization.',
+          tl: 'Isang larawan sa likod ng iyong pangalan sa listahan ng Mga Kaibigan ng iyong mga kaibigan, sa iyong profile card at sa itaas ng iyong profile. Gumagalaw ang mga maalamat: isang bulalakaw, isang kumakaway na snowman, at si David at Goliath. Piliin ang sa iyo sa Menu → I-customize ang profile.',
+        },
+        pictures: [
+          {
+            src: xmasCovers,
+            alt: {
+              en: 'Three friends in the Friends list, each with a cover behind their name: a shooting star, a cat in a Santa hat, and gifts',
+              tl: 'Tatlong kaibigan sa listahan ng Mga Kaibigan, bawat isa may cover sa likod ng pangalan: bulalakaw, pusang may sombrero ni Santa, at mga regalo',
+            },
+          },
+        ],
+      },
+    ],
+  },
+];
+
+/** The updates someone can see, newest first: the ones out for everyone, and those whose release is out. */
+export function updatesFor(released: readonly Release[] = []): Update[] {
+  return [...WAITING.filter((u) => u.needs && released.includes(u.needs)), ...UPDATES];
+}
+
 export const LATEST_UPDATE = UPDATES[0].id;
 
 const SEEN_KEY = 'rooted.updatesSeen';
+const ORDER = [...WAITING, ...UPDATES].map((u) => u.id);
 
-/** Whether the newest update hasn't been opened in this browser yet. */
-export function hasUnseenUpdate(): boolean {
+/** Whether the newest update this person can see hasn't been opened in this browser yet. */
+export function hasUnseenUpdate(released: readonly Release[] = []): boolean {
   try {
-    return localStorage.getItem(SEEN_KEY) !== LATEST_UPDATE;
+    const seen = ORDER.indexOf(localStorage.getItem(SEEN_KEY) ?? '');
+    // seen it, or something newer (one that's since been taken back)
+    return seen < 0 || seen > ORDER.indexOf(updatesFor(released)[0].id);
   } catch {
     return false; // storage blocked: don't nag
   }
 }
 
-export function markUpdatesSeen() {
+export function markUpdatesSeen(released: readonly Release[] = []) {
   try {
-    localStorage.setItem(SEEN_KEY, LATEST_UPDATE);
+    localStorage.setItem(SEEN_KEY, updatesFor(released)[0].id);
   } catch {
     // private mode: it shows as new again next time
   }

@@ -1,0 +1,275 @@
+/* The Christmas event (src/components/ChristmasEvent.tsx). It sits in the teaser's frame (the
+   snowy night of christmas-teaser.css, .xmas), with every item now shown in colour. */
+
+.xev {
+  width: min(760px, calc(100% - 32px));
+}
+.xev-testing {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 2px 10px;
+  font-family: var(--font-px);
+  font-size: 13px;
+  color: #1a1206;
+  background: var(--xm-gold);
+}
+.xev-note {
+  margin: 0 0 10px;
+  color: var(--xm-dim);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.xev-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.xev-tally span {
+  font-family: var(--font-px);
+  font-size: 14px;
+  padding: 3px 10px;
+  color: #fff;
+  background: #1c2456;
+  box-shadow: 0 0 0 2px #2f3a7a;
+}
+
+/* ---------- the tasks ---------- */
+.xev-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.xev-task {
+  --tone: #9fb4ff;
+  position: relative;
+  padding: 10px 12px 12px;
+  background: rgb(10 14 40 / 0.78);
+  box-shadow:
+    0 0 0 2px #2a3366,
+    inset 3px 0 0 var(--tone);
+}
+.xev-task.is-common {
+  --tone: #9fd49a;
+}
+.xev-task.is-rare {
+  --tone: #8fb4ff;
+}
+.xev-task.is-legendary {
+  --tone: var(--xm-gold);
+  background: rgb(26 18 6 / 0.82);
+  box-shadow:
+    0 0 0 2px var(--xm-gold),
+    0 0 0 4px #6a4810;
+}
+.xev-task.is-done {
+  box-shadow:
+    0 0 0 2px var(--xm-green),
+    inset 3px 0 0 var(--xm-green);
+}
+.xev-task-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.xev-task-name {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+  color: #fff;
+}
+.xev-task-state {
+  font-family: var(--font-px);
+  font-size: 13px;
+  color: var(--xm-dim);
+  white-space: nowrap;
+}
+.xev-task.is-done .xev-task-state {
+  color: #8fe39a;
+}
+.xev-rarity {
+  font-family: var(--font-px);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 0 6px;
+  line-height: 1.7;
+}
+.xev-rarity.is-common {
+  color: #1d2e1c;
+  background: #cfe3c8;
+}
+.xev-rarity.is-rare {
+  color: #0f2450;
+  background: #a9c8ff;
+}
+.xev-rarity.is-legendary {
+  color: #2a1a04;
+  background: var(--xm-gold);
+}
+.xev-bar {
+  height: 8px;
+  margin: 8px 0 0;
+  background: #0b0f2a;
+  box-shadow: 0 0 0 2px #2a3366;
+}
+.xev-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  transition: width 0.6s ease;
+}
+.xev-task.is-done .xev-bar > span {
+  background: var(--xm-green);
+}
+.xev-today {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--xm-dim);
+}
+
+/* ---------- the items each task wins: they light up one after another ---------- */
+.xev-items {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.xev-item {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  width: 108px;
+  text-align: center;
+}
+.xev-item.is-cover {
+  width: 152px;
+}
+.xev-art {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 52px;
+  background: radial-gradient(circle at 50% 55%, #26306a 0%, #121842 70%);
+  box-shadow: 0 0 0 2px #2f3a7a;
+  animation: xev-reveal 0.9s steps(6) both;
+  animation-delay: calc(var(--at, 0) * 0.12s + 0.2s);
+}
+.xev-item.is-cover .xev-art {
+  width: 148px;
+  height: 37px;
+  overflow: hidden;
+  background: #0d1028;
+}
+.xev-art-svg {
+  width: 44px;
+  height: 40px;
+}
+.xev-item-name {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  color: #fff;
+}
+.xev-item-kind {
+  font-family: var(--font-px);
+  font-size: 11px;
+  color: var(--xm-dim);
+}
+.xev-item-kind b {
+  color: var(--xm-gold);
+  font-weight: inherit;
+}
+/* from the teaser's dark silhouette to its colours */
+@keyframes xev-reveal {
+  from {
+    filter: brightness(0) drop-shadow(0 0 0 #3a4680);
+    transform: scale(0.92);
+  }
+  to {
+    filter: none;
+    transform: none;
+  }
+}
+
+.xev-rules {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  color: var(--xm-dim);
+  line-height: 1.5;
+}
+
+/* ---------- the admin's release button ---------- */
+.xev-admin {
+  position: relative;
+  margin-top: 18px;
+  padding: 12px 14px;
+  background: rgb(10 14 40 / 0.85);
+  box-shadow:
+    0 0 0 2px var(--xm-gold),
+    inset 0 0 0 1px #6a4810;
+}
+.xev-admin-title {
+  margin: 0;
+  font-family: var(--font-px);
+  font-size: 16px;
+  color: #fff;
+}
+.xev-admin-tag {
+  font-size: 12px;
+  padding: 0 6px;
+  margin-right: 4px;
+  color: #1a1206;
+  background: var(--xm-gold);
+}
+.xev-admin-status,
+.xev-admin-warn,
+.xev-ask p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+  color: var(--xm-dim);
+  overflow-wrap: anywhere;
+}
+.xev-admin-warn {
+  color: #ffb4a8;
+}
+.xev-ask p {
+  color: #fff;
+}
+.xev-ask-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 560px) {
+  .xev-task-top {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .xev-task-state {
+    grid-column: 1 / -1;
+  }
+  .xev-item.is-cover {
+    width: 100%;
+  }
+  .xev-item.is-cover .xev-art {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xev-art {
+    animation: none;
+  }
+  .xev-bar > span {
+    transition: none;
+  }
+}

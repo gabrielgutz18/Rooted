@@ -1,14 +1,25 @@
-// Menu → Decorations: the Christmas lights (src/lib/lights.ts), a legendary item, and the
-// Christmas balls (src/lib/balls.ts), a common one, each in its own tab. One decoration per tree.
-// The lights hang on your tree. Opens inside the side menu, like My profile. Pick the style (bulbs on a
-// string, or hanging sticks: glowing tubes), the effect (blink, breathe, fade in and out) and the colours, from a
-// ready-made set or your own by HEX. Every change shows on the tree straight away and is kept on
-// this device. Only the admin has it while it's being tried out, and the admin's switch at the
-// top (Only me / Everyone) releases it to every member (canHaveLights, src/lib/releases.ts).
+// Menu → Decorations: the Christmas decorations, each in its own tab, in two groups.
+//
+//   On the tree, one at a time: the Christmas lights (src/lib/lights.ts, legendary), the Christmas
+//   balls (src/lib/balls.ts, common), the hanging star (epic), candy canes and lanterns (common,
+//   src/lib/decor.ts). Hanging one takes the others down (src/App.tsx does that).
+//   On the land, as many as you like, with whatever hangs on the tree: the snowman and the gifts.
+//
+// Opens inside the side menu, like My profile. The lights have a style (bulbs on a string, or hanging
+// sticks: glowing tubes), an effect (blink, breathe, fade in and out) and colours, from a ready-made
+// set or your own by HEX; the balls have colours; the rest just go up or come down. Every change
+// shows on the tree straight away and is kept on this device. Only the admin has each one while it's
+// being tried out, and the admin's switch at the top of its tab (Only me / Everyone) releases it to
+// every member (canHave, src/lib/releases.ts).
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import { BALL_COLORS, type Balls } from '../lib/balls';
+import { RARITY, isOrnament, type Deco, type Decos, type Rarity } from '../lib/decor';
 import { useLang, useT, type Lang } from '../lib/i18n';
+import {
+  CANE_BIG, CANE_PAL, GIFTS, GIFTS_PAL, LANTERN_BIG, LANTERN_GLOW, LANTERN_PAL, SNOWMAN, SNOWMAN_PAL, STAR_BIG, STAR_GLOW, STAR_PAL,
+  artSize, type Art, type ArtPal,
+} from '../scene/decor-art';
 import {
   LIGHT_EFFECTS, LIGHT_PRESETS, LIGHT_PRESET_IDS, LIGHT_STYLES, MAX_COLORS, lightLevel, parseHex, tubeLevel, tubeStar,
   type LightEffect, type LightPreset, type LightStyle, type Lights,
@@ -24,8 +35,46 @@ const TEXT = {
     whoHas: (name: string) => `Who has the ${name}`,
     items: 'Your decorations',
     common: 'Common',
+    epic: 'Epic',
     onTree: 'On your tree',
-    oneDeco: (other: string) => `One decoration per tree: hanging these takes down the ${other}.`,
+    onLand: 'Beside your tree',
+    groupTree: 'On the tree · one at a time',
+    groupLand: 'On the land · as many as you like',
+    oneDeco: (other: string) => `One hanging decoration per tree: hanging these takes down the ${other}.`,
+    landAny: 'Land decorations go with anything: as many as you like, and one hanging decoration on the tree.',
+    place: 'Put it beside my tree',
+    deco: {
+      star: {
+        name: 'Hanging star',
+        preview: 'How your stars look',
+        hint: 'Little gold stars that glow yellow, brighter as it gets dark. Now and then one twinkles.',
+        released: 'Your stars are kept on this device, and show on your own tree.',
+      },
+      canes: {
+        name: 'Candy cane',
+        preview: 'How your candy canes look',
+        hint: 'Red and white, hung by their hooks all over your tree.',
+        released: 'Your candy canes are kept on this device, and show on your own tree.',
+      },
+      lanterns: {
+        name: 'Lantern',
+        preview: 'How your lanterns look',
+        hint: 'Mini lanterns hanging in your tree, each with a warm little light.',
+        released: 'Your lanterns are kept on this device, and show on your own tree.',
+      },
+      snowman: {
+        name: 'Snowman',
+        preview: 'How your snowman looks',
+        hint: 'It stands on the land beside your tree, in a little drift of snow.',
+        released: 'Your snowman is kept on this device, and shows beside your own tree.',
+      },
+      gifts: {
+        name: 'Gifts',
+        preview: 'How your gifts look',
+        hint: 'A little pile of wrapped gifts on the land under your tree.',
+        released: 'Your gifts are kept on this device, and show beside your own tree.',
+      },
+    },
     balls: {
       name: 'Christmas balls',
       preview: 'How your balls look',
@@ -78,8 +127,46 @@ const TEXT = {
     whoHas: (name: string) => `Sino ang may ${name}`,
     items: 'Mga dekorasyon mo',
     common: 'Karaniwan',
+    epic: 'Epiko',
     onTree: 'Nasa puno mo',
-    oneDeco: (other: string) => `Isang dekorasyon bawat puno: kapag isinabit ito, matatanggal ang ${other}.`,
+    onLand: 'Nasa tabi ng puno mo',
+    groupTree: 'Sa puno · isa lang',
+    groupLand: 'Sa lupa · kahit ilan',
+    oneDeco: (other: string) => `Isang nakasabit na dekorasyon bawat puno: kapag isinabit ito, matatanggal ang ${other}.`,
+    landAny: 'Puwedeng pagsabayin ang mga dekorasyon sa lupa: kahit ilan, kasama ang isang nakasabit sa puno.',
+    place: 'Ilagay sa tabi ng puno ko',
+    deco: {
+      star: {
+        name: 'Nakabiting bituin',
+        preview: 'Ganito ang iyong mga bituin',
+        hint: 'Maliliit na gintong bituin na kumikinang nang dilaw, mas maliwanag pagdilim. Paminsan-minsan, may kumikislap.',
+        released: 'Nasa device na ito lang nakatago ang iyong mga bituin, at sa sarili mong puno lang makikita.',
+      },
+      canes: {
+        name: 'Candy cane',
+        preview: 'Ganito ang iyong mga candy cane',
+        hint: 'Pula at puti, nakasabit sa kanilang kawit sa buong puno mo.',
+        released: 'Nasa device na ito lang nakatago ang iyong mga candy cane, at sa sarili mong puno lang makikita.',
+      },
+      lanterns: {
+        name: 'Lampara',
+        preview: 'Ganito ang iyong mga lampara',
+        hint: 'Maliliit na lamparang nakabitin sa puno mo, may munting mainit na liwanag ang bawat isa.',
+        released: 'Nasa device na ito lang nakatago ang iyong mga lampara, at sa sarili mong puno lang makikita.',
+      },
+      snowman: {
+        name: 'Snowman',
+        preview: 'Ganito ang iyong snowman',
+        hint: 'Nakatayo ito sa lupa sa tabi ng puno mo, sa munting tumpok ng niyebe.',
+        released: 'Nasa device na ito lang nakatago ang iyong snowman, at sa tabi lang ng sarili mong puno makikita.',
+      },
+      gifts: {
+        name: 'Mga regalo',
+        preview: 'Ganito ang iyong mga regalo',
+        hint: 'Isang munting tumpok ng nakabalot na regalo sa lupa, sa ilalim ng puno mo.',
+        released: 'Nasa device na ito lang nakatago ang iyong mga regalo, at sa tabi lang ng sarili mong puno makikita.',
+      },
+    },
     balls: {
       name: 'Christmas balls',
       preview: 'Ganito ang iyong mga bola',
@@ -130,6 +217,7 @@ const TEXT = {
     styles: Record<LightStyle, { name: string; note: string }>;
     effects: Record<LightEffect, { name: string; note: string }>;
     preset: Record<LightPreset, string>;
+    deco: Record<Deco, { name: string; preview: string; hint: string; released: string }>;
     [k: string]: unknown;
   }
 >;
@@ -336,6 +424,142 @@ function BallsPreview({ balls, label }: { balls: Balls; label: string }) {
   );
 }
 
+// ---------- the star, candy canes, lanterns, snowman and gifts: previews and icons ----------
+
+/** A piece of pixel art (src/scene/decor-art.ts) with its top-left at (x, y): a rect for each run of one colour. */
+function ArtRects({ art, pal, x, y, flip = false }: { art: Art; pal: ArtPal; x: number; y: number; flip?: boolean }) {
+  const rects: ReactElement[] = [];
+  art.forEach((line, j) => {
+    const row = flip ? [...line].reverse().join('') : line;
+    for (let i = 0; i < row.length; ) {
+      const ch = row[i];
+      let k = i + 1;
+      while (k < row.length && row[k] === ch) k++;
+      if (ch !== '.') rects.push(<rect key={`${j}-${i}`} x={x + i} y={y + j} width={k - i} height={1} fill={pal[ch]} />);
+      i = k;
+    }
+  });
+  return <>{rects}</>;
+}
+
+/** A round pixel glow, `r` pixels out from (cx, cy), soft at its edge. */
+function Glow({ cx, cy, r, color, delay }: { cx: number; cy: number; r: number; color: string; delay: number }) {
+  const ring = (R: number, op: number) =>
+    Array.from({ length: 2 * R + 1 }, (_, k) => {
+      const dy = k - R, hw = Math.floor(Math.sqrt(R * R - dy * dy));
+      return <rect key={`${R}-${k}`} x={cx - hw} y={cy + dy} width={2 * hw + 1} height={1} opacity={op} />;
+    });
+  return (
+    <g className="dc-glow" fill={color} style={{ animationDelay: `${delay}s` }}>
+      {ring(r, 0.28)}
+      {ring(Math.max(1, Math.round(r * 0.55)), 0.5)}
+    </g>
+  );
+}
+
+/** Where each one hangs in the previews: how far along the branch, and how far down on its thread. */
+const STAR_SPOTS = [[6, 3], [19, 8], [32, 2], [45, 9], [58, 4]] as const;
+const CANE_SPOTS = [4, 15, 26, 37, 48, 59] as const;
+const LANTERN_SPOTS = [[8, 3], [24, 7], [40, 2], [56, 6]] as const;
+
+/** How one of the star, candy canes, lanterns, snowman or gifts looks: on a branch at night, or on the snowy land beside a trunk. */
+function DecoPreview({ id, label }: { id: Deco; label: string }) {
+  let body: ReactElement;
+  if (id === 'star') {
+    const { w } = artSize(STAR_BIG);
+    body = (
+      <>
+        <rect className="lt-branch" x={0} y={1} width={W} height={TOP - 1} />
+        {STAR_SPOTS.map(([x, len], k) => (
+          <g key={k} className="dc-star">
+            <rect className="dc-gold" x={x} y={TOP} width={1} height={len} />
+            <Glow cx={x} cy={TOP + len + 4} r={5} color={STAR_GLOW} delay={-k * 0.7} />
+            <ArtRects art={STAR_BIG} pal={STAR_PAL} x={x - Math.floor(w / 2)} y={TOP + len} />
+          </g>
+        ))}
+      </>
+    );
+  } else if (id === 'canes') {
+    // hooked over the branch, every other one facing the other way
+    body = (
+      <>
+        <rect className="lt-branch" x={0} y={1} width={W} height={TOP - 1} />
+        {CANE_SPOTS.map((x, k) => (
+          <g key={k} className="dc-cane">
+            <ArtRects art={CANE_BIG} pal={CANE_PAL} x={x - 2} y={0} flip={k % 2 === 1} />
+          </g>
+        ))}
+      </>
+    );
+  } else if (id === 'lanterns') {
+    const { w } = artSize(LANTERN_BIG);
+    body = (
+      <>
+        <rect className="lt-branch" x={0} y={1} width={W} height={TOP - 1} />
+        {LANTERN_SPOTS.map(([x, len], k) => (
+          <g key={k} className="dc-lantern">
+            <rect className="lt-wire" x={x} y={TOP} width={1} height={len} />
+            <Glow cx={x} cy={TOP + len + 5} r={4} color={LANTERN_GLOW} delay={-k * 0.37} />
+            <ArtRects art={LANTERN_BIG} pal={LANTERN_PAL} x={x - Math.floor(w / 2)} y={TOP + len} />
+          </g>
+        ))}
+      </>
+    );
+  } else {
+    // on the land: a trunk, the snowy ground, and the snowman (facing the tree) or the gifts (under it)
+    const GY = 21;
+    const art = id === 'snowman' ? SNOWMAN : GIFTS;
+    const { w, h } = artSize(art);
+    const trunk = id === 'snowman' ? 14 : 32;
+    const x = id === 'snowman' ? 30 : trunk - w - 4;
+    body = (
+      <>
+        <rect className="lt-branch" x={trunk} y={0} width={6} height={GY} />
+        <rect className="lt-branch" x={trunk - 2} y={GY - 1} width={10} height={1} />
+        <rect className="dc-ground" x={0} y={GY} width={W} height={H - GY} />
+        <rect className="dc-ground-top" x={0} y={GY} width={W} height={1} />
+        {id === 'snowman' && <rect className="dc-ground" x={x - 2} y={GY - 1} width={w + 4} height={1} />}
+        <g className={`dc-${id}`}>
+          <ArtRects art={art} pal={id === 'snowman' ? SNOWMAN_PAL : GIFTS_PAL} x={x} y={GY - h} flip={id === 'snowman'} />
+        </g>
+      </>
+    );
+  }
+  return (
+    <svg className="lt-preview" viewBox={`0 0 ${W} ${H}`} shapeRendering="crispEdges" role="img" aria-label={label} data-deco={id}>
+      <rect className="lt-sky" x={0} y={0} width={W} height={H} />
+      {body}
+    </svg>
+  );
+}
+
+/** A little Christmas ball and a string of lights, for their tabs. */
+const BALL_ICON: Art = ['..g..', '.rrr.', 'rWrrr', 'rrrrr', 'rrrrd', '.rdd.'];
+const BALL_ICON_PAL: ArtPal = { g: '#d8b450', r: '#e8342e', W: '#ffd0c8', d: '#a8221e' };
+const LIGHTS_ICON: Art = ['kkkkkkkkkkk', '.k...k...k.', 'RRR.YYY.GGG', '.R...Y...G.'];
+const LIGHTS_ICON_PAL: ArtPal = { k: '#5a6a52', R: '#e8342e', Y: '#f7c12e', G: '#3fb54a' };
+
+const ICONS: Record<DecorId, [Art, ArtPal]> = {
+  lights: [LIGHTS_ICON, LIGHTS_ICON_PAL],
+  balls: [BALL_ICON, BALL_ICON_PAL],
+  star: [STAR_BIG, STAR_PAL],
+  canes: [CANE_BIG, CANE_PAL],
+  lanterns: [LANTERN_BIG, LANTERN_PAL],
+  snowman: [SNOWMAN, SNOWMAN_PAL],
+  gifts: [GIFTS, GIFTS_PAL],
+};
+
+/** Each decoration's own little picture, on its tab. */
+function TabIcon({ id }: { id: DecorId }) {
+  const [art, pal] = ICONS[id];
+  const { w, h } = artSize(art);
+  return (
+    <svg className="decor-icon" viewBox={`0 0 ${w} ${h}`} width="24" height="22" aria-hidden="true" shapeRendering="crispEdges">
+      <ArtRects art={art} pal={pal} x={0} y={0} />
+    </svg>
+  );
+}
+
 // ---------- the panel ----------
 
 /** The admin's switch: whether everyone has an item. `onChange` returns why it couldn't be saved, or null. */
@@ -354,7 +578,19 @@ export interface DecorItem<T> {
   release?: ReleaseSwitch;
 }
 
-export type DecorId = 'lights' | 'balls';
+/** The star, candy canes, lanterns, snowman and gifts this person has, which of them are up, and (for the admin) who else has each. */
+export interface DecoItems {
+  value: Decos;
+  onChange(next: Decos): void;
+  have: Partial<Record<Deco, { released: boolean; release?: ReleaseSwitch }>>;
+}
+
+export type DecorId = 'lights' | 'balls' | Deco;
+
+/** Every decoration, in the order of their tabs: what hangs on the tree, then what stands on the land. */
+const ORDER: DecorId[] = ['lights', 'balls', 'star', 'canes', 'lanterns', 'snowman', 'gifts'];
+const hangs = (id: DecorId): boolean => id === 'lights' || id === 'balls' || isOrnament(id);
+const rarityOf = (id: DecorId): Rarity => (id === 'lights' ? 'legendary' : id === 'balls' ? 'common' : RARITY[id]);
 
 /** The admin's switch for one item: Only me, or Everyone. */
 function ReleaseBox({ name, release }: { name: string; release: ReleaseSwitch }) {
@@ -563,8 +799,8 @@ function ColourEditor({
   );
 }
 
-/** The Christmas lights' settings: a legendary item. */
-function LightsSettings({ item, otherOn }: { item: DecorItem<Lights>; otherOn: boolean }) {
+/** The Christmas lights' settings: a legendary item. `other`: the hanging decoration up on the tree now, if another. */
+function LightsSettings({ item, other }: { item: DecorItem<Lights>; other: string | null }) {
   const x = TEXT[useLang()];
   const ids = useId();
   const lights = item.value;
@@ -583,7 +819,7 @@ function LightsSettings({ item, otherOn }: { item: DecorItem<Lights>; otherOn: b
           <span>{x.hang}</span>
         </label>
         <p className="lt-hint">{x.hangHint}</p>
-        {otherOn && !lights.on && <p className="lt-hint lt-one">{x.oneDeco(x.balls.name)}</p>}
+        {other && !lights.on && <p className="lt-hint lt-one">{x.oneDeco(other)}</p>}
       </div>
 
       <fieldset className="lt-group">
@@ -624,7 +860,7 @@ function LightsSettings({ item, otherOn }: { item: DecorItem<Lights>; otherOn: b
 }
 
 /** The Christmas balls' settings: a common item, just its colours. */
-function BallsSettings({ item, otherOn }: { item: DecorItem<Balls>; otherOn: boolean }) {
+function BallsSettings({ item, other }: { item: DecorItem<Balls>; other: string | null }) {
   const x = TEXT[useLang()];
   const balls = item.value;
   const set = (change: Partial<Balls>) => item.onChange({ ...balls, ...change });
@@ -642,7 +878,7 @@ function BallsSettings({ item, otherOn }: { item: DecorItem<Balls>; otherOn: boo
           <span>{x.hang}</span>
         </label>
         <p className="lt-hint">{x.balls.hint}</p>
-        {otherOn && !balls.on && <p className="lt-hint lt-one">{x.oneDeco(x.name)}</p>}
+        {other && !balls.on && <p className="lt-hint lt-one">{x.oneDeco(other)}</p>}
       </div>
 
       <ColourEditor
@@ -657,16 +893,60 @@ function BallsSettings({ item, otherOn }: { item: DecorItem<Balls>; otherOn: boo
 }
 
 /**
+ * The star, candy canes, lanterns, snowman or gifts: just up or put away. What hangs says what it
+ * would take down (`other`); what stands on the land says it goes with anything.
+ */
+function DecoSettings({
+  id,
+  have,
+  on,
+  onChange,
+  other,
+}: {
+  id: Deco;
+  have: { released: boolean; release?: ReleaseSwitch };
+  on: boolean;
+  onChange(on: boolean): void;
+  other: string | null;
+}) {
+  const x = TEXT[useLang()];
+  const d = x.deco[id];
+  const rarity = rarityOf(id);
+  const hanging = isOrnament(id);
+  return (
+    <>
+      <p className="muted small decor-testing">{have.released ? d.released : x.testing}</p>
+      {have.release && <ReleaseBox name={d.name} release={have.release} />}
+
+      <div className={`lt-item is-${rarity}`}>
+        <span className="lt-legend-tag">{x[rarity]}</span>
+        <h3 className="lt-name">{d.name}</h3>
+        <DecoPreview id={id} label={d.preview} />
+        <label className="lt-switch">
+          <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+          <span>{hanging ? x.hang : x.place}</span>
+        </label>
+        <p className="lt-hint">{d.hint}</p>
+        {hanging ? other && !on && <p className="lt-hint lt-one">{x.oneDeco(other)}</p> : <p className="lt-hint lt-one">{x.landAny}</p>}
+      </div>
+    </>
+  );
+}
+
+/**
  * Menu → Decorations: a tab for each decoration this person has (only those), each with its
- * settings. One decoration per tree: hanging one takes the other down (src/App.tsx does that).
+ * settings, in two groups: what hangs on the tree (one at a time: hanging one takes the others
+ * down, src/App.tsx does that) and what stands on the land (as many as you like).
  */
 export default function DecorationsPanel({
   lights,
   balls,
+  decos,
   onBack,
 }: {
   lights?: DecorItem<Lights>;
   balls?: DecorItem<Balls>;
+  decos?: DecoItems;
   onBack(): void;
 }) {
   const t = useT();
@@ -675,11 +955,18 @@ export default function DecorationsPanel({
   const back = useRef(onBack);
   back.current = onBack;
   const ids = useId();
-  const avail: DecorId[] = [...(lights ? (['lights'] as const) : []), ...(balls ? (['balls'] as const) : [])];
-  // to start with: the one on the tree, or else the first
-  const [want, setWant] = useState<DecorId>(() => (balls?.value.on && !lights?.value.on ? 'balls' : avail[0] ?? 'lights'));
+  const avail = ORDER.filter((id) => (id === 'lights' ? !!lights : id === 'balls' ? !!balls : !!decos?.have[id]));
+  const isOn = (id: DecorId) => (id === 'lights' ? !!lights?.value.on : id === 'balls' ? !!balls?.value.on : !!decos?.value[id]);
+  const nameOf = (id: DecorId) => (id === 'lights' ? x.name : id === 'balls' ? x.balls.name : x.deco[id].name);
+  // to start with: the one hanging on the tree, or else the first
+  const [want, setWant] = useState<DecorId>(() => avail.find((id) => hangs(id) && isOn(id)) ?? avail[0] ?? 'lights');
   const tab = avail.includes(want) ? want : avail[0];
   const tabs = useRef<Partial<Record<DecorId, HTMLButtonElement | null>>>({});
+  // the other hanging decoration up on the tree now, which hanging this one would take down
+  const hungOther = (id: DecorId) => {
+    const up = avail.find((d) => d !== id && hangs(d) && isOn(d));
+    return up ? nameOf(up) : null;
+  };
 
   // keyboard: start on Back (the menu was just replaced), Escape goes back to the menu
   useEffect(() => {
@@ -689,16 +976,22 @@ export default function DecorationsPanel({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // the arrow keys move between the tabs
+  // the arrow keys move between the tabs, from one group into the other
   const onTabKey = (e: ReactKeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
-    const next = avail[(avail.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : avail.length - 1)) % avail.length];
+    // from the tab that has the focus (the other group's first tab can have it without being chosen)
+    const from = avail.find((id) => tabs.current[id] === e.target) ?? tab;
+    const next = avail[(avail.indexOf(from) + (e.key === 'ArrowRight' ? 1 : avail.length - 1)) % avail.length];
     setWant(next);
     tabs.current[next]?.focus();
   };
 
   const many = avail.length > 1;
+  const groups = [
+    { key: 'tree', label: x.groupTree, list: avail.filter(hangs) },
+    { key: 'land', label: x.groupLand, list: avail.filter((id) => !hangs(id)) },
+  ].filter((g) => g.list.length);
   return (
     <section className="side-profile decor" aria-labelledby="decor-title">
       <div className="side-profile-head">
@@ -710,31 +1003,42 @@ export default function DecorationsPanel({
         </h2>
       </div>
 
-      {many && (
-        <div className="decor-tabs" role="tablist" aria-label={x.items} onKeyDown={onTabKey}>
-          {avail.map((id) => {
-            const on = (id === 'lights' ? lights : balls)!.value.on;
-            return (
-              <button
-                key={id}
-                ref={(el) => void (tabs.current[id] = el)}
-                id={`${ids}-tab-${id}`}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                aria-controls={`${ids}-panel`}
-                tabIndex={tab === id ? 0 : -1}
-                className={`decor-tab ${tab === id ? 'is-on' : ''}`}
-                onClick={() => setWant(id)}
-              >
-                <span className="decor-tab-name">{id === 'lights' ? x.name : x.balls.name}</span>
-                <span className={`decor-rarity is-${id === 'lights' ? 'legendary' : 'common'}`}>{id === 'lights' ? x.legendary : x.common}</span>
-                {on && <span className="decor-on">✓ {x.onTree}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {many &&
+        groups.map((g) => (
+          <div key={g.key} className="decor-group">
+            <p id={`${ids}-group-${g.key}`} className="decor-group-name">
+              {g.label}
+            </p>
+            <div className="decor-tabs" role="tablist" aria-labelledby={`${ids}-group-${g.key}`} onKeyDown={onTabKey}>
+              {g.list.map((id) => {
+                const rarity = rarityOf(id);
+                // one tab in each group can be reached with Tab: the chosen one, or else the group's first
+                const reach = tab === id || (!g.list.includes(tab) && id === g.list[0]);
+                return (
+                  <button
+                    key={id}
+                    ref={(el) => void (tabs.current[id] = el)}
+                    id={`${ids}-tab-${id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    aria-controls={`${ids}-panel`}
+                    tabIndex={reach ? 0 : -1}
+                    className={`decor-tab ${tab === id ? 'is-on' : ''}`}
+                    onClick={() => setWant(id)}
+                  >
+                    <TabIcon id={id} />
+                    <span className="decor-tab-text">
+                      <span className="decor-tab-name">{nameOf(id)}</span>
+                      <span className={`decor-rarity is-${rarity}`}>{x[rarity]}</span>
+                      {isOn(id) && <span className="decor-on">✓ {hangs(id) ? x.onTree : x.onLand}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
 
       <div
         id={`${ids}-panel`}
@@ -742,8 +1046,18 @@ export default function DecorationsPanel({
         role={many ? 'tabpanel' : undefined}
         aria-labelledby={many ? `${ids}-tab-${tab}` : undefined}
       >
-        {tab === 'lights' && lights && <LightsSettings key="lights" item={lights} otherOn={!!balls?.value.on} />}
-        {tab === 'balls' && balls && <BallsSettings key="balls" item={balls} otherOn={!!lights?.value.on} />}
+        {tab === 'lights' && lights && <LightsSettings key="lights" item={lights} other={hungOther('lights')} />}
+        {tab === 'balls' && balls && <BallsSettings key="balls" item={balls} other={hungOther('balls')} />}
+        {tab && tab !== 'lights' && tab !== 'balls' && decos?.have[tab] && (
+          <DecoSettings
+            key={tab}
+            id={tab}
+            have={decos.have[tab]}
+            on={decos.value[tab]}
+            onChange={(on) => decos.onChange({ ...decos.value, [tab]: on })}
+            other={hungOther(tab)}
+          />
+        )}
       </div>
     </section>
   );

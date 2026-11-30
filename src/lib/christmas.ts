@@ -1,6 +1,7 @@
 // The Christmas special (December 2026). Before it comes, a teaser shows its items as dark pixel
 // silhouettes (src/components/ChristmasTeaser.tsx): it opens by itself, once, as the garden opens
-// (src/App.tsx), and from Menu → More until Christmas is over.
+// (src/App.tsx), and from Menu → More until Christmas is over. Once the admin releases the event,
+// the event itself takes its place (see CHRISTMAS_REVEAL below).
 // No pictures are imported here, so the e2e tests can use it (e2e/storage.ts marks it seen).
 
 /** Change this to show a new teaser again to everyone. */
@@ -32,6 +33,33 @@ export function markTeaserSeen() {
     localStorage.setItem(CHRISTMAS_SEEN_KEY, CHRISTMAS_TEASER);
   } catch {
     // private mode: it may open again next time, which is fine
+  }
+}
+
+/**
+ * Once the admin releases the Christmas event, the teaser is replaced by the event itself, every
+ * item revealed with the task that wins it (src/components/ChristmasEvent.tsx). It opens by
+ * itself once for each member, as the garden opens: signing in, a new account (once its tree is
+ * chosen), or opening the app while signed in. Change this to show it to everyone again.
+ */
+export const CHRISTMAS_REVEAL = '2026-christmas-reveal';
+const REVEAL_KEY = 'rooted.christmasReveal.';
+
+/** The revealed event should open by itself for this member: not over, and not seen by them here. */
+export function revealDue(userId: string | null | undefined): boolean {
+  if (!userId || !christmasOn()) return false;
+  try {
+    return localStorage.getItem(REVEAL_KEY + userId) !== CHRISTMAS_REVEAL;
+  } catch {
+    return false;
+  }
+}
+
+export function markRevealSeen(userId: string) {
+  try {
+    localStorage.setItem(REVEAL_KEY + userId, CHRISTMAS_REVEAL);
+  } catch {
+    // private mode: it may open again next time
   }
 }
 

@@ -208,22 +208,43 @@ anyone who has read it. The browser tests start with the newest update read
 | Christmas decorations: the settings, a tab each (Menu → Decorations) | `src/components/Decorations.tsx` |
 | Christmas balls: where they hang on each kind of tree, and drawing them | `src/scene/balls.ts` |
 | Christmas lights: how each kind of tree is hung, and drawing them | `src/scene/xmas.ts` (`hangOf`) |
+| The star, candy canes, lanterns, snowman and gifts: rarities, kept on this device, the one-hanging rule | `src/lib/decor.ts` |
+| Their pixel art (the scene and the panel's previews share it) | `src/scene/decor-art.ts` |
+| Drawing the star, candy canes and lanterns on the tree (in the balls' spots) | `src/scene/ornaments.ts` |
+| Drawing the snowman and gifts on the land beside the tree | `src/scene/land-decor.ts` |
 | What the admin has released to everyone (the Only me / Everyone switch) | `src/lib/releases.ts`, `supabase/migrations/20261124000000_releases.sql` |
 
 ## Christmas decorations (being tried out)
 
-Two decorations that hang on your tree, a tab each in Menu → Decorations → **Christmas
-decorations**: the **Christmas lights** (legendary) and the **Christmas balls** (common). **One
-decoration per tree**: hanging one takes the other down. For now **only the admin** has them, to try
-out before everyone does (the Decorations note says "Testing · only you"). Everyone else still
-sees Decorations as "Soon".
+Seven decorations, a tab each in Menu → Decorations → **Christmas decorations**, in two groups:
+
+| On the tree · one at a time | On the land · as many as you like |
+|---|---|
+| **Christmas lights** (legendary), **Christmas balls** (common), **Hanging star** (epic), **Candy cane** (common), **Lantern** (common) | **Snowman** (common), **Gifts** (common) |
+
+**One hanging decoration per tree**: hanging one takes down whichever other one was up. The land
+ones go with anything: the snowman, the gifts and the Christmas lights can all be out at once. For
+now **only the admin** has them, to try out before everyone does (the Decorations note says
+"Testing · only you"). Everyone else still sees Decorations as "Soon".
 
 Each has the admin's own switch at the top of its tab, **Who has the …**: **Only me** (the start)
 or **Everyone**. On Everyone every member gets it in Menu → Decorations (tagged "New"), for their
 own tree; switching back takes it away again. Members pick up the change when they next open the
 app or come back to it. The switches need `supabase/migrations/20261124000000_releases.sql`:
 every member can read what's released, and the database's own rules let only the admin change
-it. Until it is run, both stay the admin's and the switch asks for it.
+it. Until it is run, they all stay the admin's and the switch asks for it. Each item has its own
+row in that table (`christmas_lights`, `christmas_balls`, `christmas_star`, `christmas_canes`,
+`christmas_lanterns`, `christmas_snowman`, `christmas_gifts`); the switch adds the row the first
+time, so new items need no new migration.
+
+**Hanging star** (epic): little gold stars on gold threads that glow yellow, breathing slowly,
+brighter as it gets dark; now and then one twinkles with a cross of light. **Candy canes**: red and
+white, hung by their hooks, every other one facing the other way. **Lanterns**: mini lanterns with
+a warm, flickering light in each. All three hang in the balls' spots on each kind of tree (the star
+and lanterns take fewer of them), and swing in the wind. **Snowman**: stands to the right of the
+trunk in a little drift of snow, turned to face the tree. **Gifts**: a red, a blue and a green one in
+a pile to the left of the trunk. Both stay inside the ground the cards and the lamp post leave clear.
+These five have no settings of their own: just up or put away.
 
 **Christmas balls**: shiny balls on short threads, red, blue, yellow and green to start with;
 any of them can be changed by HEX (1 to 6 colours, and a button back to the four). Each kind of
