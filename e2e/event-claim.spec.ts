@@ -85,7 +85,7 @@ test('the red dot, Claim, and the snowy plain around the tree', async ({ page })
   await expect(p.locator('.evb-ready')).toHaveText('1 task is done. Claim its items!');
   await expect(p.locator('.evb-task').first()).toHaveClass(/is-ready/);
   await expect(p.locator('.evb-task').first()).toContainText('Log in on 1 day');
-  await expect(p.locator('.evb-task', { hasText: 'Log in on 2 days' }).locator('.evb-state')).toHaveText('1 of 2 days');
+  await expect(p.locator('.evb-task', { hasText: 'Log in on 2 days' }).locator('.evb-meter')).toHaveText('Days logged in1 of 2');
   await expect(p.getByRole('button', { name: /^Claim/ })).toHaveCount(1);
   await page.waitForTimeout(400);
   await page.locator('.hero').screenshot({ path: `${SHOTS}/2-tasks-panel.png` });

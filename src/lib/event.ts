@@ -110,6 +110,26 @@ export function taskProgress(t: EventTask, days: EventDay[], from = EVENT_FROM, 
   return { have: Math.min(have, t.days), need: t.days, done: have >= t.days };
 }
 
+/** A count toward a number: `have` of `need` (have never more than need). */
+export interface Meter {
+  have: number;
+  need: number;
+}
+
+/**
+ * A task's progress as its bars show it, so it fills as you go:
+ *  - days: the days counted so far (a day logged in; for a faith-notes task, a day with enough)
+ *  - today: for a faith-notes task, the faith notes written today toward that day's number
+ *    (null for a login task, and outside the event's days)
+ */
+export function taskMeters(t: EventTask, p: Pick<EventProgress, 'days' | 'from' | 'until' | 'today'>): { days: Meter; today: Meter | null } {
+  const { have, need } = taskProgress(t, p.days, p.from, p.until);
+  const days = { have, need };
+  if (t.kind !== 'notes' || p.today < p.from || p.today > p.until) return { days, today: null };
+  const notes = p.days.find((d) => d.day === p.today)?.notes ?? 0;
+  return { days, today: { have: Math.min(notes, t.notes), need: t.notes } };
+}
+
 /** What the tasks done so far have won (claimed or not). */
 export function wonBy(tasks: EventTask[], days: EventDay[], from = EVENT_FROM, until = EVENT_UNTIL): EventItem[] {
   return [...new Set(tasks.filter((t) => taskProgress(t, days, from, until).done).flatMap((t) => t.items))];

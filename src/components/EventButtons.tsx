@@ -11,7 +11,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { isScenery } from '../lib/decor';
-import { claimable, claimedTask, taskProgress, type EventItem, type EventProgress, type EventTask } from '../lib/event';
+import { claimable, claimedTask, taskMeters, type EventItem, type EventProgress, type EventTask, type Meter } from '../lib/event';
 import { useLang, type Lang } from '../lib/i18n';
 import { ClaimButton, ItemArt, itemName, useEventWords } from './ChristmasEvent';
 import './event-buttons.css';
@@ -32,6 +32,11 @@ const WORDS = {
     showCovers: 'Wear it in Profile customization',
     all: 'See every item',
     and: 'and',
+    // a task's bars: how many faith notes today, and how many days so far
+    notesToday: 'Faith notes today',
+    loginDays: 'Days logged in',
+    notesDays: (n: number) => `Days with ${n} notes`,
+    count: (have: number, need: number) => `${have} of ${need}`,
   },
   tl: {
     tree: 'Lahat ng pamaskong item at gawain',
@@ -48,6 +53,10 @@ const WORDS = {
     showCovers: 'Isuot sa I-customize ang profile',
     all: 'Tingnan ang bawat item',
     and: 'at',
+    notesToday: 'Tala ng pananampalataya ngayon',
+    loginDays: 'Mga araw na nag-log in',
+    notesDays: (n: number) => `Mga araw na may ${n} tala`,
+    count: (have: number, need: number) => `${have} sa ${need}`,
   },
 } satisfies Record<Lang, unknown>;
 
@@ -228,9 +237,19 @@ export default function EventButtons({
 
           <ol className="evb-list">
             {tasks.map((task) => {
-              const p = taskProgress(task, days, progress?.from, progress?.until);
+              const m = progress ? taskMeters(task, progress) : null;
               const claimed = !!progress && claimedTask(task, progress.owned);
               const isReady = ready.includes(task);
+              // its bars: a login task counts days; a faith-notes task counts today's notes too,
+              // and its days when it needs more than one
+              const meters: { kind: 'today' | 'days'; label: string; m: Meter }[] = !m
+                ? []
+                : task.kind === 'login'
+                  ? [{ kind: 'days', label: w.loginDays, m: m.days }]
+                  : [
+                      ...(m.today ? [{ kind: 'today' as const, label: w.notesToday, m: m.today }] : []),
+                      ...(task.days > 1 || !m.today ? [{ kind: 'days' as const, label: w.notesDays(task.notes), m: m.days }] : []),
+                    ];
               return (
                 <li key={task.id} className={`evb-task is-${task.rarity} ${isReady ? 'is-ready' : ''} ${claimed ? 'is-claimed' : ''}`}>
                   <div className="evb-task-top">
@@ -248,12 +267,20 @@ export default function EventButtons({
                     {isReady ? (
                       <ClaimButton task={task} onClaim={() => claim(task)} className="btn-small" />
                     ) : (
-                      <span className="evb-state">{claimed ? `✓ ${x.claimed}` : x.days(p.have, p.need)}</span>
+                      claimed && <span className="evb-state">✓ {x.claimed}</span>
                     )}
                   </div>
                   {!claimed && !isReady && (
-                    <div className="evb-bar" role="progressbar" aria-label={x.task(task)} aria-valuemin={0} aria-valuemax={p.need} aria-valuenow={p.have}>
-                      <span style={{ width: `${(100 * p.have) / p.need}%` }} />
+                    <div className="evb-meters">
+                      {meters.map(({ kind, label, m: { have, need } }) => (
+                        <div key={kind} className={`evb-meter is-${kind}`}>
+                          <span className="evb-meter-label">{label}</span>
+                          <span className="evb-meter-count">{w.count(have, need)}</span>
+                          <div className="evb-bar" role="progressbar" aria-label={`${x.task(task)}: ${label}`} aria-valuemin={0} aria-valuemax={need} aria-valuenow={have}>
+                            <span style={{ width: `${(100 * have) / need}%` }} />
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </li>

@@ -247,9 +247,38 @@
   margin: 6px 0 0;
   font-size: 13px;
 }
+/* a task's bars: today's faith notes (a lighter fill) and the days so far (the task's colour) */
+.evb-meters {
+  display: grid;
+  gap: 6px;
+  margin: 7px 0 0;
+}
+.evb-meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: baseline;
+}
+.evb-meter-label,
+.evb-meter-count {
+  font-family: var(--font-px);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.evb-meter-label {
+  color: #b8c0e8;
+  overflow-wrap: anywhere;
+}
+.evb-meter-count {
+  color: #eef0ff;
+  white-space: nowrap;
+}
+.evb-meter .evb-bar {
+  grid-column: 1 / -1;
+}
 .evb-bar {
   height: 6px;
-  margin: 6px 0 0;
   background: #0b0f2a;
   box-shadow: 0 0 0 1px #2a3366;
 }
@@ -258,10 +287,15 @@
   height: 100%;
   background: var(--tone);
 }
-.evb-all {
+.evb-meter.is-today .evb-bar > span {
+  background: color-mix(in srgb, var(--tone) 45%, white);
+}
+/* full width, less the 2px every .btn keeps round it for its outline (a plain 100% stuck out by 4px,
+   so the panel scrolled sideways) */
+.evb-panel .evb-all {
   display: block;
-  width: 100%;
-  margin: 10px 0 0;
+  width: calc(100% - 4px);
+  margin: 10px 2px 2px;
 }
 
 @media (max-width: 860px) {
