@@ -36,6 +36,7 @@ const WORDS = {
     notesToday: 'Faith notes today',
     loginDays: 'Days logged in',
     notesDays: (n: number) => `Days with ${n} notes`,
+    sundayNotes: (n: number) => (n === 1 ? 'Sunday Service note' : 'Sunday Service notes'),
     count: (have: number, need: number) => `${have} of ${need}`,
   },
   tl: {
@@ -56,6 +57,7 @@ const WORDS = {
     notesToday: 'Tala ng pananampalataya ngayon',
     loginDays: 'Mga araw na nag-log in',
     notesDays: (n: number) => `Mga araw na may ${n} tala`,
+    sundayNotes: () => 'Tala ng Sunday Service',
     count: (have: number, need: number) => `${have} sa ${need}`,
   },
 } satisfies Record<Lang, unknown>;
@@ -241,15 +243,19 @@ export default function EventButtons({
               const claimed = !!progress && claimedTask(task, progress.owned);
               const isReady = ready.includes(task);
               // its bars: a login task counts days; a faith-notes task counts today's notes too,
-              // and its days when it needs more than one
-              const meters: { kind: 'today' | 'days'; label: string; m: Meter }[] = !m
+              // and its days when it needs more than one; a task that asks for Sunday Service
+              // notes has a bar for those as well
+              const meters: { kind: 'today' | 'days' | 'sundays'; label: string; m: Meter }[] = !m
                 ? []
-                : task.kind === 'login'
-                  ? [{ kind: 'days', label: w.loginDays, m: m.days }]
-                  : [
-                      ...(m.today ? [{ kind: 'today' as const, label: w.notesToday, m: m.today }] : []),
-                      ...(task.days > 1 || !m.today ? [{ kind: 'days' as const, label: w.notesDays(task.notes), m: m.days }] : []),
-                    ];
+                : [
+                    ...(task.kind === 'login'
+                      ? [{ kind: 'days' as const, label: w.loginDays, m: m.days }]
+                      : [
+                          ...(m.today ? [{ kind: 'today' as const, label: w.notesToday, m: m.today }] : []),
+                          ...(task.days > 1 || !m.today ? [{ kind: 'days' as const, label: w.notesDays(task.notes), m: m.days }] : []),
+                        ]),
+                    ...(m.sundays ? [{ kind: 'sundays' as const, label: w.sundayNotes(m.sundays.need), m: m.sundays }] : []),
+                  ];
               return (
                 <li key={task.id} className={`evb-task is-${task.rarity} ${isReady ? 'is-ready' : ''} ${claimed ? 'is-claimed' : ''}`}>
                   <div className="evb-task-top">

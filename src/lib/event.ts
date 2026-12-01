@@ -38,6 +38,8 @@ export interface EventTask {
   kind: 'login' | 'notes';
   days: number;
   notes: number;
+  /** and also a Sunday Service note on this many Sundays (a faith note written on a Sunday) */
+  sundays?: number;
   rarity: TaskRarity;
   items: EventItem[];
 }
@@ -49,6 +51,7 @@ export const EVENT_UNTIL = CHRISTMAS_UNTIL;
 /**
  * The tasks, easiest first (the database keeps its own copy, which the admin can change; the app
  * shows the database's when it has them). The parol, when it's built, joins the 5-notes task.
+ * The last one wins two legendary covers: 7 days logged in, and a Sunday Service note.
  */
 export const TASKS: EventTask[] = [
   { id: 'login_1', kind: 'login', days: 1, notes: 0, rarity: 'common', items: ['christmas_snowfield', 'christmas_balls'] },
@@ -60,8 +63,7 @@ export const TASKS: EventTask[] = [
   { id: 'notes_7x2', kind: 'notes', days: 2, notes: 7, rarity: 'legendary', items: ['christmas_lights'] },
   { id: 'notes_7x3', kind: 'notes', days: 3, notes: 7, rarity: 'legendary', items: ['cover_star'] },
   { id: 'login_15', kind: 'login', days: 15, notes: 0, rarity: 'legendary', items: ['cover_waving'] },
-  { id: 'notes_7x5', kind: 'notes', days: 5, notes: 7, rarity: 'legendary', items: ['cover_david'] },
-  { id: 'notes_7x7', kind: 'notes', days: 7, notes: 7, rarity: 'legendary', items: ['cover_jesus'] },
+  { id: 'login_7_sunday', kind: 'login', days: 7, notes: 0, sundays: 1, rarity: 'legendary', items: ['cover_david', 'cover_jesus'] },
 ];
 
 const DECO_ITEMS: DecoItem[] = [
@@ -103,17 +105,30 @@ export interface EventProgress {
 
 export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** How far a member has got with a task. */
-export function taskProgress(t: EventTask, days: EventDay[], from = EVENT_FROM, until = EVENT_UNTIL) {
-  const inside = days.filter((d) => d.day >= from && d.day <= until);
-  const have = t.kind === 'login' ? inside.filter((d) => d.login).length : inside.filter((d) => d.notes >= t.notes).length;
-  return { have: Math.min(have, t.days), need: t.days, done: have >= t.days };
-}
-
 /** A count toward a number: `have` of `need` (have never more than need). */
 export interface Meter {
   have: number;
   need: number;
+}
+
+/** A YYYY-MM-DD day is a Sunday. */
+export const isSunday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
+
+/**
+ * A Sunday Service note: a faith note written on a Sunday. Notes are sealed, so neither the app's
+ * server nor the admin can read one; the day and the count are all there is to go on.
+ */
+export const hasServiceNote = (d: EventDay) => isSunday(d.day) && d.notes >= 1;
+
+/**
+ * How far a member has got with a task: the days (have of need), and for a task that also asks
+ * for Sunday Service notes, the Sundays with one. It's done when both are.
+ */
+export function taskProgress(t: EventTask, days: EventDay[], from = EVENT_FROM, until = EVENT_UNTIL) {
+  const inside = days.filter((d) => d.day >= from && d.day <= until);
+  const have = t.kind === 'login' ? inside.filter((d) => d.login).length : inside.filter((d) => d.notes >= t.notes).length;
+  const sundays: Meter | null = t.sundays ? { have: Math.min(inside.filter(hasServiceNote).length, t.sundays), need: t.sundays } : null;
+  return { have: Math.min(have, t.days), need: t.days, sundays, done: have >= t.days && (!sundays || sundays.have >= sundays.need) };
 }
 
 /**
@@ -121,13 +136,17 @@ export interface Meter {
  *  - days: the days counted so far (a day logged in; for a faith-notes task, a day with enough)
  *  - today: for a faith-notes task, the faith notes written today toward that day's number
  *    (null for a login task, and outside the event's days)
+ *  - sundays: for a task that asks for Sunday Service notes, the Sundays with one (else null)
  */
-export function taskMeters(t: EventTask, p: Pick<EventProgress, 'days' | 'from' | 'until' | 'today'>): { days: Meter; today: Meter | null } {
-  const { have, need } = taskProgress(t, p.days, p.from, p.until);
+export function taskMeters(
+  t: EventTask,
+  p: Pick<EventProgress, 'days' | 'from' | 'until' | 'today'>,
+): { days: Meter; today: Meter | null; sundays: Meter | null } {
+  const { have, need, sundays } = taskProgress(t, p.days, p.from, p.until);
   const days = { have, need };
-  if (t.kind !== 'notes' || p.today < p.from || p.today > p.until) return { days, today: null };
+  if (t.kind !== 'notes' || p.today < p.from || p.today > p.until) return { days, today: null, sundays };
   const notes = p.days.find((d) => d.day === p.today)?.notes ?? 0;
-  return { days, today: { have: Math.min(notes, t.notes), need: t.notes } };
+  return { days, today: { have: Math.min(notes, t.notes), need: t.notes }, sundays };
 }
 
 /** What the tasks done so far have won (claimed or not). */

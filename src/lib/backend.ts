@@ -200,6 +200,7 @@ function readProgress(v: unknown): EventProgress {
           kind: t.kind === 'login' ? 'login' : 'notes',
           days: Number(t.days) || 1,
           notes: Number(t.notes) || 0,
+          ...(Number(t.sundays) > 0 ? { sundays: Number(t.sundays) } : {}),
           rarity: t.rarity === 'legendary' ? 'legendary' : t.rarity === 'rare' ? 'rare' : 'common',
           items: Array.isArray(t.items) ? t.items.filter(isEventItem) : [],
         }))

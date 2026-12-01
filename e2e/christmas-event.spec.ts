@@ -65,9 +65,10 @@ test('the admin tries the event out; nothing is released until they say so', asy
   await expect(ev.getByText('Testing · only you can see this')).toBeVisible();
   await expect(adminBox(page).getByRole('status')).toHaveText(/^Not released/);
   // every task, easiest first, each with the items it wins
-  await expect(ev.locator('.xev-task')).toHaveCount(11);
+  await expect(ev.locator('.xev-task')).toHaveCount(10);
   await expect(ev.locator('.xev-task-name').first()).toHaveText('Log in on 1 day');
-  await expect(ev.locator('.xev-task-name').last()).toHaveText('Write 7 faith notes a day on 7 days');
+  await expect(ev.locator('.xev-task-name').last()).toHaveText('Log in on 7 days and write 1 Sunday Service note');
+  await expect(ev.locator('.xev-task').last()).toContainText('David and Goliath');
   await expect(ev.locator('.xev-task').last()).toContainText('Jesus and the candy canes');
   await expect(ev.locator('.xev-item')).toHaveCount(16);
   await expect(ev.locator('.xev-task').first()).toContainText('Snowy plain');
@@ -199,10 +200,10 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(custom.getByRole('radio', { name: /^Gifts/ })).toBeEnabled();
   await expect(custom.getByRole('radio', { name: /^David and Goliath/ })).toBeDisabled();
   await expect(custom.locator('.custom-tile', { hasText: 'David and Goliath' }).locator('.custom-task')).toHaveText(
-    'Locked: Write 7 faith notes a day on 5 days · 0 of 5 days',
+    /^Locked: Log in on 7 days and write 1 Sunday Service note · \d of 7 days$/,
   );
   await expect(custom.locator('.custom-tile', { hasText: 'Jesus and the candy canes' }).locator('.custom-task')).toHaveText(
-    'Locked: Write 7 faith notes a day on 7 days · 0 of 7 days',
+    /^Locked: Log in on 7 days and write 1 Sunday Service note · \d of 7 days$/,
   );
   await expect(custom.locator('.custom-tile.is-locked')).toHaveCount(7);
   await custom.locator('.custom-tile', { hasText: 'Gifts' }).click();

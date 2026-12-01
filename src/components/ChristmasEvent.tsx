@@ -35,13 +35,15 @@ const WORDS = {
     missing: 'The Christmas event needs a database update before it can count anything.',
     rarity: { common: 'Common', rare: 'Rare', legendary: 'Legendary' } satisfies Record<TaskRarity, string>,
     task: (t: EventTask) =>
-      t.kind === 'login'
+      (t.kind === 'login'
         ? `Log in on ${t.days} ${t.days === 1 ? 'day' : 'days'}`
         : t.days === 1
           ? `Write ${t.notes} faith notes in one day`
-          : `Write ${t.notes} faith notes a day on ${t.days} days`,
+          : `Write ${t.notes} faith notes a day on ${t.days} days`) +
+      (t.sundays ? ` and write ${t.sundays} Sunday Service ${t.sundays === 1 ? 'note' : 'notes'}` : ''),
     days: (have: number, need: number) => `${have} of ${need} ${need === 1 ? 'day' : 'days'}`,
     todayNotes: (k: number, n: number) => `Today: ${Math.min(k, n)} of ${n} notes`,
+    sundayNotes: (have: number, need: number) => `Sunday Service ${need === 1 ? 'note' : 'notes'}: ${have} of ${need}`,
     won: 'Won',
     claim: 'Claim',
     claiming: 'Claiming…',
@@ -76,6 +78,7 @@ const WORDS = {
     rules: [
       'A day you open Rooted counts as a day logged in, and so does a day you write a note.',
       'A faith note is one Rooted gives more than 2 points, so a quick hello doesn’t count.',
+      'A Sunday Service note is a faith note you write on a Sunday, about the service.',
       'The days don’t need to be in a row. A day runs from midnight to midnight.',
       'Claim what you’ve won by December 26. What you claim stays yours, even after Christmas.',
     ],
@@ -111,13 +114,15 @@ const WORDS = {
     missing: 'Kailangan muna ng database update ang Pamaskong event bago ito makabilang.',
     rarity: { common: 'Karaniwan', rare: 'Bihira', legendary: 'Maalamat' } satisfies Record<TaskRarity, string>,
     task: (t: EventTask) =>
-      t.kind === 'login'
+      (t.kind === 'login'
         ? `Mag-log in sa ${t.days} araw`
         : t.days === 1
           ? `Sumulat ng ${t.notes} tala ng pananampalataya sa isang araw`
-          : `Sumulat ng ${t.notes} tala ng pananampalataya bawat araw sa ${t.days} araw`,
+          : `Sumulat ng ${t.notes} tala ng pananampalataya bawat araw sa ${t.days} araw`) +
+      (t.sundays ? ` at sumulat ng ${t.sundays} tala ng Sunday Service` : ''),
     days: (have: number, need: number) => `${have} sa ${need} araw`,
     todayNotes: (k: number, n: number) => `Ngayon: ${Math.min(k, n)} sa ${n} tala`,
+    sundayNotes: (have: number, need: number) => `Tala ng Sunday Service: ${have} sa ${need}`,
     won: 'Napanalunan',
     claim: 'Kunin',
     claiming: 'Kinukuha…',
@@ -152,6 +157,7 @@ const WORDS = {
     rules: [
       'Ang araw na binuksan mo ang Rooted ay bilang na araw na nag-log in ka, pati ang araw na sumulat ka ng tala.',
       'Ang tala ng pananampalataya ay ang binibigyan ng Rooted ng higit sa 2 puntos, kaya hindi bilang ang mabilis na “hello”.',
+      'Ang tala ng Sunday Service ay tala ng pananampalataya na isinulat mo sa araw ng Linggo, tungkol sa pagsamba.',
       'Hindi kailangang magkakasunod ang mga araw. Mula hatinggabi hanggang hatinggabi ang isang araw.',
       'Kunin ang mga napanalunan mo hanggang Disyembre 26. Sa iyo na ang makuha mo, kahit lumipas na ang Pasko.',
     ],
@@ -447,6 +453,7 @@ export default function ChristmasEvent({
                       <span style={{ width: `${(100 * p.have) / p.need}%` }} />
                     </div>
                     {task.kind === 'notes' && !p.done && <p className="xev-today">{x.todayNotes(today?.notes ?? 0, task.notes)}</p>}
+                    {p.sundays && !p.done && <p className="xev-today">{x.sundayNotes(p.sundays.have, p.sundays.need)}</p>}
                     <ul className="xev-items">
                       {task.items.map((item) => (
                         <Item key={item} item={item} at={at++} />

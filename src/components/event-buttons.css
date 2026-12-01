@@ -287,7 +287,8 @@
   height: 100%;
   background: var(--tone);
 }
-.evb-meter.is-today .evb-bar > span {
+.evb-meter.is-today .evb-bar > span,
+.evb-meter.is-sundays .evb-bar > span {
   background: color-mix(in srgb, var(--tone) 45%, white);
 }
 /* full width, less the 2px every .btn keeps round it for its outline (a plain 100% stuck out by 4px,
