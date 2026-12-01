@@ -30,6 +30,8 @@ export interface Profile {
   avatar?: string | null;
   /** Their profile cover (src/lib/covers.ts); null for none, undefined before that update. */
   cover?: string | null;
+  /** What's showing on their tree, for friends who visit (src/lib/shared-decor.ts); null for nothing, undefined before that update. */
+  decor?: unknown;
 }
 
 export interface AdminUser extends Profile {
@@ -118,6 +120,8 @@ export interface Backend {
   setName(name: string): Promise<string>;
   /** Your profile cover (one of src/lib/covers.ts), or null for none. Throws NEEDS_COVERS before that database update. */
   setCover(cover: string | null): Promise<void>;
+  /** What's showing on your tree, for friends who visit (src/lib/shared-decor.ts), or null. Throws NEEDS_DECOR before that database update. */
+  setDecor(decor: Record<string, unknown> | null): Promise<void>;
   listEntries(): Promise<Entry[]>;
   addEntry(input: EntryInput, keep?: KeepAs): Promise<Entry>;
   /** Rewrites a saved note's subject, note and tags (locked again with the same key). */
@@ -174,6 +178,9 @@ const NEEDS_AVATAR_FIX = 'Profile icons need a database fix (supabase/migrations
 export const NEEDS_COVERS = 'Profile covers need the latest database update (supabase/migrations/20261130000000_profile_covers.sql). Run it in the SQL Editor.';
 const COVERS_NOT_OUT = "Profile covers aren't out yet.";
 const COVER_NOT_OWNED = "That cover isn't yours yet.";
+/** Thrown by setDecor until the shared decorations migration has been run (decorations then stay on your own tree). */
+export const NEEDS_DECOR = 'Showing your decorations to friends needs the latest database update (supabase/migrations/20261201000004_shared_decorations.sql). Run it in the SQL Editor.';
+const DECOR_NOT_OWNED = "That decoration isn't yours yet.";
 /** Thrown by checkIn and eventProgress until the Christmas event's migration has been run. */
 export const NEEDS_EVENT = 'The Christmas event needs the latest database update (supabase/migrations/20261201000000_christmas_event.sql). Run it in the SQL Editor.';
 
@@ -235,7 +242,7 @@ function cloud(): Backend {
   const sb = supabase!;
   const BASE = 'id, display_name, is_admin, points, entry_count, last_entry_at, created_at';
   // Newest columns first; each one is dropped while its migration hasn't been run yet.
-  const COLS = [`${BASE}, tree, username, avatar, cover`, `${BASE}, tree, username, avatar`, `${BASE}, tree, username`, `${BASE}, tree`, BASE];
+  const COLS = [`${BASE}, tree, username, avatar, cover, decor`, `${BASE}, tree, username, avatar, cover`, `${BASE}, tree, username, avatar`, `${BASE}, tree, username`, `${BASE}, tree`, BASE];
   let level = 0;
   const E = 'id, subject, note, points, tags, created_at, sealed';
   const K = 'salt, iterations, wrapped, recovery_salt, recovery';
@@ -404,7 +411,7 @@ function cloud(): Backend {
   async function profiles<T>(run: (cols: string) => PromiseLike<{ data: unknown; error: PostgrestError | null }>): Promise<T> {
     for (;;) {
       const { data, error } = await run(COLS[level]);
-      if (error && level < COLS.length - 1 && (error.code === '42703' || /\b(tree|username|avatar|cover)\b/.test(error.message))) {
+      if (error && level < COLS.length - 1 && (error.code === '42703' || /\b(tree|username|avatar|cover|decor)\b/.test(error.message))) {
         level++;
         continue;
       }
@@ -541,6 +548,15 @@ function cloud(): Backend {
         if (error.code === '42703' || error.code === 'PGRST204' || /\bcover\b/.test(error.message)) throw new Error(NEEDS_COVERS);
         if (error.hint === 'covers_not_released') throw new Error(COVERS_NOT_OUT);
         if (error.hint === 'cover_not_owned') throw new Error(COVER_NOT_OWNED);
+        throw error;
+      }
+    },
+    async setDecor(decor) {
+      const { id } = await me();
+      const { error } = await sb.from('profiles').update({ decor }).eq('id', id);
+      if (error) {
+        if (error.code === '42703' || error.code === 'PGRST204' || /\bdecor\b/.test(error.message)) throw new Error(NEEDS_DECOR);
+        if (error.hint === 'decor_not_owned' || error.hint === 'decor_unknown') throw new Error(DECOR_NOT_OWNED);
         throw error;
       }
     },
@@ -767,7 +783,7 @@ function cloud(): Backend {
 // ---------------- local ----------------
 
 interface LocalDB {
-  users: { id: string; name: string; username?: string | null; email?: string; is_admin: boolean; created_at: string; tree?: string | null; avatar?: string | null; cover?: string | null }[];
+  users: { id: string; name: string; username?: string | null; email?: string; is_admin: boolean; created_at: string; tree?: string | null; avatar?: string | null; cover?: string | null; decor?: unknown }[];
   entries: (Entry & { user_id: string })[];
   session: string | null;
   /** each person's pinned note, by user id */
@@ -812,7 +828,7 @@ function local(): Backend {
   const toProfile = (db: LocalDB, u: LocalDB['users'][number]): Profile => {
     const mine = db.entries.filter((e) => e.user_id === u.id);
     return {
-      id: u.id, display_name: u.name, is_admin: u.is_admin, created_at: u.created_at, tree: u.tree ?? null, username: u.username ?? null, avatar: u.avatar ?? null, cover: u.cover ?? null,
+      id: u.id, display_name: u.name, is_admin: u.is_admin, created_at: u.created_at, tree: u.tree ?? null, username: u.username ?? null, avatar: u.avatar ?? null, cover: u.cover ?? null, decor: u.decor ?? null,
       points: mine.reduce((s, e) => s + e.points, 0), entry_count: mine.length,
       last_entry_at: mine.map((e) => e.created_at).sort().pop() ?? null,
     };
@@ -928,6 +944,13 @@ function local(): Backend {
       const user = db.users.find((u) => u.id === me(db));
       if (!user) throw new Error('Not signed in');
       user.cover = cover;
+      write(db);
+    },
+    async setDecor(decor) {
+      const db = read();
+      const user = db.users.find((u) => u.id === me(db));
+      if (!user) throw new Error('Not signed in');
+      user.decor = decor;
       write(db);
     },
     async setName(raw) {

@@ -213,6 +213,7 @@ anyone who has read it. The browser tests start with the newest update read
 | Drawing the star, candy canes and lanterns on the tree (in the balls' spots) | `src/scene/ornaments.ts` |
 | Drawing the snowman and gifts on the land beside the tree | `src/scene/land-decor.ts` |
 | What the admin has released to everyone (the Only me / Everyone switch) | `src/lib/releases.ts`, `supabase/migrations/20261124000000_releases.sql` |
+| Decorations friends see when they visit (saved on the profile, only what's released) | `src/lib/shared-decor.ts`, `supabase/migrations/20261201000004_shared_decorations.sql` |
 
 ## Christmas decorations (being tried out)
 
@@ -276,11 +277,15 @@ on the bombax's twig tips. They're things, not lights, so the dark dims them.
 - The first time the panel opens the lights go straight up on the tree. They sway with it, glow more
   as it gets dark, and shine steadily with reduced motion. A seed or sprout has none.
 
-Each person's settings are kept **on their device only** (nothing in the database), and the
-decorations show only on their own tree: friends visiting don't see them. In trial mode, where the
-first account in any browser is its "admin", they're only on the dev server, never on the public
-site. Letting friends see each other's lights would mean saving the settings to the profile (a
-migration), so they follow you between devices too.
+**Friends see them.** Each person's settings are kept on their device, and what's showing on their
+tree is also saved on their profile (`profiles.decor`, `src/lib/shared-decor.ts`), so a friend
+visiting their tree sees the same decorations. A visitor only sees what the admin has released:
+nothing being tried out shows on anyone else's screen, the admin's own tree included, and an item
+taken back disappears from every visited tree. The database also turns away a member's decoration
+they don't have yet (released and won in the Christmas event). Needs
+`supabase/migrations/20261201000004_shared_decorations.sql`; until it is run, decorations stay on
+each person's own tree. In trial mode, where the first account in any browser is its "admin",
+they're only on the dev server, never on the public site.
 
 ## Sharing a note
 

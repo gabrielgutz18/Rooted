@@ -234,7 +234,7 @@ test('nobody else has them yet, and the admin’s switch gives one to everyone',
   const who = p.getByRole('radiogroup', { name: /Who has the Snowman/ });
   await who.getByRole('radio', { name: /^Everyone/ }).check();
   await expect(who.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
-  await expect(p.getByText('Your snowman is kept on this device')).toBeVisible();
+  await expect(p.getByText('Your snowman stands beside your tree, and friends who visit see it too.')).toBeVisible();
   await p.getByRole('button', { name: /Back/ }).click();
   await nav(page).getByRole('button', { name: /^Decorations/ }).click();
   await expect(page.locator('.soon-try-tag')).toHaveText('Testing · some released');

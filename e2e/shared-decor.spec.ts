@@ -1,0 +1,170 @@
+// Decorations friends can see (src/lib/shared-decor.ts): what's showing on your tree is saved on
+// your profile, and a friend visiting your tree sees it, but only what the admin has released.
+// Nothing being tried out shows on anyone else's screen, the admin's own tree included.
+
+import { expect, test, type Page } from '@playwright/test';
+import { seed } from './seed';
+import { duringTheEvent, faithNotes, owns } from './event';
+
+test.describe.configure({ timeout: 90_000 });
+
+const SNOW = '#eef4fc'; // the snowman, and the drift he stands in
+const BLUE = '#3a6ad8'; // the blue gift
+
+/** How many of the tree scene's pixels are exactly this colour. */
+const count = (page: Page, hex: string) =>
+  page.evaluate((h) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const c = document.querySelector<HTMLCanvasElement>('.hero-canvas')!;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] === r && d[i + 1] === g && d[i + 2] === b) n++;
+    return n;
+  }, hex);
+
+/** Bright magenta pixels: the colour the test gives the light bulbs. */
+const magenta = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.hero-canvas')!;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 220 && d[i + 1] < 80 && d[i + 2] > 220) n++;
+    return n;
+  });
+
+const poll = (fn: () => Promise<number>) => expect.poll(fn, { timeout: 8000, intervals: [250] });
+
+/** What a seeded account has saved on its profile for visitors. */
+const savedDecor = (page: Page, k: number) =>
+  page.evaluate((id) => JSON.parse(localStorage.getItem('rooted.v2')!).users.find((u: { id: string }) => u.id === id)?.decor ?? null, `e2e-user-${k}`);
+
+function failOnErrors(page: Page) {
+  page.on('pageerror', (err) => {
+    throw err;
+  });
+}
+
+async function signInAs(page: Page, id: string) {
+  await page.evaluate((who) => {
+    const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+    db.session = who;
+    localStorage.setItem('rooted.v2', JSON.stringify(db));
+  }, id);
+  await page.reload();
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+}
+
+/** The admin's switches, as if pressed (Only me / Everyone). */
+async function releaseOnly(page: Page, keys: string[]) {
+  await page.evaluate((list) => {
+    const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+    db.released = list;
+    localStorage.setItem('rooted.v2', JSON.stringify(db));
+  }, keys);
+}
+
+async function visit(page: Page, name: string) {
+  await page.locator('#side-menu .friend', { hasText: name }).click();
+  await expect(page.getByRole('button', { name: '← My tree' })).toBeVisible();
+}
+
+test('friends who visit see your decorations once they’re released, and you see theirs', async ({ page }) => {
+  failOnErrors(page);
+  await duringTheEvent(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, [
+    { name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }, // the admin, signed in
+    { name: 'Joy', streak: 2, lastNoteDaysAgo: 0, session: false },
+  ]);
+  // Joy has won the snowman and claimed it; she has it up beside her tree
+  await faithNotes(page, 1, 2);
+  await owns(page, 1, ['christmas_snowman']);
+  await page.addInitScript(() => {
+    localStorage.setItem('rooted.lights.v1.e2e-user-0', JSON.stringify({ on: true, style: 'string', effect: 'breathe', colors: ['#ff00ff'] }));
+    localStorage.setItem('rooted.decor.v1.e2e-user-0', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: true, gifts: true, snowfield: false }));
+    localStorage.setItem('rooted.decor.v1.e2e-user-1', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: true, gifts: false, snowfield: false }));
+  });
+  await page.goto('/?hour=12');
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+
+  // Grace's tree: her lights, snowman and gifts, saved on her profile for visitors
+  await poll(() => magenta(page)).toBeGreaterThan(0);
+  await expect.poll(() => savedDecor(page, 0), { timeout: 8000 }).toEqual({
+    lights: { style: 'string', effect: 'breathe', colors: ['#ff00ff'] },
+    snowman: true,
+    gifts: true,
+  });
+
+  // nothing is released: Joy visiting Grace sees none of it
+  await signInAs(page, 'e2e-user-1');
+  await visit(page, 'Grace');
+  await page.waitForTimeout(1500);
+  expect(await magenta(page)).toBe(0);
+  expect(await count(page, SNOW)).toBeLessThan(60);
+  expect(await count(page, BLUE)).toBeLessThan(5);
+
+  // the lights and the snowman are out: Joy sees Grace's lights and snowman, but not her gifts
+  await releaseOnly(page, ['christmas_lights', 'christmas_snowman']);
+  await page.reload();
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await visit(page, 'Grace');
+  await poll(() => magenta(page)).toBeGreaterThan(0);
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  expect(await count(page, BLUE)).toBeLessThan(5);
+  await page.locator('.hero').screenshot({ path: 'e2e/screenshots/shared-decor/1-joy-visits-grace.png' });
+
+  // Joy's own tree: her snowman, which is saved for her visitors; none of Grace's lights
+  await page.getByRole('button', { name: '← My tree' }).click();
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  expect(await magenta(page)).toBe(0);
+  await expect.poll(() => savedDecor(page, 1), { timeout: 8000 }).toEqual({ snowman: true });
+
+  // Grace visiting Joy sees Joy's snowman, and not her own lights
+  await signInAs(page, 'e2e-user-0');
+  await poll(() => magenta(page)).toBeGreaterThan(0);
+  await visit(page, 'Joy');
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  expect(await magenta(page)).toBe(0);
+  expect(await count(page, BLUE)).toBeLessThan(5);
+
+  // Joy puts her snowman away: it's gone from her tree for Grace too
+  await page.addInitScript(() =>
+    localStorage.setItem('rooted.decor.v1.e2e-user-1', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: false, gifts: false, snowfield: false })),
+  );
+  await signInAs(page, 'e2e-user-1');
+  await expect.poll(() => savedDecor(page, 1), { timeout: 8000 }).toBeNull();
+  await signInAs(page, 'e2e-user-0');
+  await visit(page, 'Joy');
+  await page.waitForTimeout(1500);
+  expect(await count(page, SNOW)).toBeLessThan(60);
+});
+
+test('taken back by the admin, an item no longer shows on anyone else’s tree', async ({ page }) => {
+  failOnErrors(page);
+  await duringTheEvent(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, [
+    { name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }, // the admin
+    { name: 'Joy', streak: 2, lastNoteDaysAgo: 0, session: false },
+  ]);
+  await page.addInitScript(() => {
+    localStorage.setItem('rooted.decor.v1.e2e-user-0', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: true, gifts: true, snowfield: false }));
+  });
+  await page.goto('/?hour=12');
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await expect.poll(() => savedDecor(page, 0), { timeout: 8000 }).toEqual({ snowman: true, gifts: true });
+
+  await releaseOnly(page, ['christmas_snowman', 'christmas_gifts']);
+  await signInAs(page, 'e2e-user-1');
+  await visit(page, 'Grace');
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  await poll(() => count(page, BLUE)).toBeGreaterThan(5);
+
+  // the gifts are taken back: still saved on Grace's profile, but Joy no longer sees them
+  await releaseOnly(page, ['christmas_snowman']);
+  await page.reload();
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await visit(page, 'Grace');
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  expect(await count(page, BLUE)).toBeLessThan(5);
+});

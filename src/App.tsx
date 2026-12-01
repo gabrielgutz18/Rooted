@@ -34,6 +34,7 @@ import DecorationsPanel from './components/Decorations';
 import CustomizePanel from './components/Customize';
 import { Cover } from './components/Cover';
 import { keepLocalCover, localCover, readCover, type CoverId } from './lib/covers';
+import { decorValue, readTreeDecor, releasedDecor, sameDecor } from './lib/shared-decor';
 import { hasKeptBalls, keepBalls, readBalls, type Balls } from './lib/balls';
 import { DECOS, ORNAMENTS, RELEASE_OF, hasKeptDecos, keepDecos, readDecos, type Deco, type Decos, type Ornament } from './lib/decor';
 import { hasKeptLights, keepLights, readLights, type Lights } from './lib/lights';
@@ -184,6 +185,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [balls, setBalls] = useState<Balls>(() => readBalls(userId));
   const [decos, setDecos] = useState<Decos>(() => readDecos(userId));
   const [released, setReleased] = useState<Release[]>(lastReleased);
+  const [releasedReady, setReleasedReady] = useState(false); // asked the server at least once
   useEffect(() => keepReleased(released), [released]); // remembered for next time, and offline
   // The Christmas event (src/lib/event.ts): the tasks, your days, and what you've won (null until
   // counted). Until the admin releases it, members see the teaser; once it's out, the event takes
@@ -214,7 +216,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // if it can't load (offline), what this device saw last stays
   const loadReleased = useCallback(
     () =>
-      backend.released().then(setReleased, () => {}),
+      backend.released().then((r) => {
+        setReleased(r);
+        setReleasedReady(true);
+      }, () => {}),
     [],
   );
 
@@ -690,6 +695,42 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const showSnowman = hasDeco.snowman && decos.snowman;
   const showGifts = hasDeco.gifts && decos.gifts;
   const showSnowfield = hasDeco.snowfield && decos.snowfield; // the snowy plain (scenery)
+  // What's showing on your tree is saved on your profile too, so friends who visit see it
+  // (src/lib/shared-decor.ts). Only once what's released and what you've won have loaded, so the
+  // moment of "nothing yet" while the app starts never takes them down for your friends. Before
+  // that database update (decor undefined) they stay on your own tree, as before.
+  const myDecor = decorValue({
+    lights: showLights ? lights : null,
+    balls: showBalls ? balls : null,
+    ornament: showOrnament,
+    snowman: showSnowman,
+    gifts: showGifts,
+    snowfield: showSnowfield,
+  });
+  const myDecorKey = JSON.stringify(myDecor);
+  const decorReady = !!me && me.decor !== undefined && releasedReady && (me.is_admin || event !== null || eventMissing || !christmasOn());
+  const decorStopped = useRef(false); // the database turned it away: try again only after a change
+  useEffect(() => {
+    decorStopped.current = false;
+  }, [myDecorKey]);
+  useEffect(() => {
+    if (!decorReady || !me || decorStopped.current || sameDecor(myDecor, me.decor)) return;
+    const id = me.id;
+    const value = myDecor;
+    const t = setTimeout(() => {
+      backend.setDecor(value).then(
+        () => {
+          setMe((m) => (m && m.id === id ? { ...m, decor: value } : m));
+          setPeople((list) => list.map((p) => (p.id === id ? { ...p, decor: value } : p)));
+        },
+        () => {
+          decorStopped.current = true; // offline, or not yours: it still shows on your own tree
+        },
+      );
+    }, 1200); // a moment after the last change, not on every click
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- myDecor is followed by its key
+  }, [decorReady, myDecorKey, me?.decor]);
   // the first time it's opened, the first decoration goes straight up on the tree, so you see it as you choose
   function openDecor() {
     setProfileOf(null);
@@ -876,6 +917,22 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // the lamp and the leaves, for whichever tree is showing
   const shownStreak = visiting ? (visitDays ? dayStreak(visitDays) : undefined) : loading ? undefined : myStreak;
   const lastDay = visiting ? (visitDays ? lastDayOf(visitDays) : dayOf(visiting.last_entry_at)) : lastDayOf(myDays);
+  // a friend's tree you visit has their decorations, asked for again as you arrive (they may have
+  // changed them since the list loaded); only what the admin has released shows
+  const [visitDecor, setVisitDecor] = useState<{ id: string; decor: unknown } | null>(null);
+  const visitingId = visiting?.id;
+  useEffect(() => {
+    if (!visitingId) return;
+    let live = true;
+    backend.profile(visitingId).then(
+      (p) => live && setVisitDecor({ id: visitingId, decor: p.decor }),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [visitingId]);
+  const theirDecor = visiting ? releasedDecor(readTreeDecor(visitDecor?.id === visiting.id ? visitDecor.decor : visiting.decor), released) : null;
   // Menu → More: the links used now and then, in a folder (open while the admin page shows)
   const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin');
   // Decorations / Profile customization (coming soon): until Christmas, a peek at the Christmas ones
@@ -1151,12 +1208,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           idle={daysIdle(lastDay)}
           visit={visit?.start ?? null}
           // your own tree only (friends don't see them while they're being tried out)
-          lights={!visiting && showLights ? lights : null}
-          balls={!visiting && showBalls ? balls : null}
-          ornament={!visiting ? showOrnament : null}
-          snowman={!visiting && showSnowman}
-          gifts={!visiting && showGifts}
-          snowfield={!visiting && showSnowfield}
+          lights={theirDecor ? theirDecor.lights : showLights ? lights : null}
+          balls={theirDecor ? theirDecor.balls : showBalls ? balls : null}
+          ornament={theirDecor ? theirDecor.ornament : showOrnament}
+          snowman={theirDecor ? theirDecor.snowman : showSnowman}
+          gifts={theirDecor ? theirDecor.gifts : showGifts}
+          snowfield={theirDecor ? theirDecor.snowfield : showSnowfield}
           // the Christmas event's buttons beside the greeting: for everyone once it's out, before that the admin tries them out
           corner={
             !visiting && christmasOn() && (eventOut || me?.is_admin) ? (

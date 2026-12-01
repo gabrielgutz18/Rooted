@@ -4,8 +4,9 @@
 // decorations opens them in the menu, a tab each, and the first time the lights go straight up: pick bulbs on a string or
 // hanging sticks (glowing tubes), blink, breathe or fade in and out, and the colours (ready-made
 // sets, or your own by HEX). Each kind of tree is hung its own way (src/scene/xmas.ts). It's all
-// kept on this device and shows only on your own tree. Nobody else has it until the admin's
-// switch (Only me / Everyone, src/lib/releases.ts) releases it.
+// kept on this device and shows on your tree, and friends who visit see it (src/lib/shared-decor.ts)
+// once it's released. Nobody else has it until the admin's switch (Only me / Everyone,
+// src/lib/releases.ts) releases it.
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
@@ -165,7 +166,7 @@ test('colours: HEX is checked, short HEX works, and there are 1 to 6 colours', a
   await expect(p.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
 });
 
-test('only on your own tree: not on a friend’s you visit', async ({ page }) => {
+test('a friend’s tree you visit shows their decorations, not yours', async ({ page }) => {
   failOnErrors(page);
   await seed(page, [
     { name: 'Grace', streak: 3, lastNoteDaysAgo: 0 },
@@ -293,7 +294,7 @@ test('the admin’s switch: only the admin has them, or everyone does', async ({
   await expect(who.getByRole('radio', { name: /^Only me/ })).toBeChecked(); // to start with
   await who.getByRole('radio', { name: /^Everyone/ }).check();
   await expect(who.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
-  await expect(p.getByText('Your lights are kept on this device')).toBeVisible();
+  await expect(p.getByText('Your lights show on your tree, and friends who visit see them too.')).toBeVisible();
   // the balls have a switch of their own, still on Only me
   await p.getByRole('tab', { name: /^Christmas balls/ }).click();
   await expect(p.getByRole('radiogroup', { name: /Who has the Christmas balls/ }).getByRole('radio', { name: /^Only me/ })).toBeChecked();

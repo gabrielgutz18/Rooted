@@ -9,7 +9,8 @@
 // Opens inside the side menu, like My profile. The lights have a style (bulbs on a string, or hanging
 // sticks: glowing tubes), an effect (blink, breathe, fade in and out) and colours, from a ready-made
 // set or your own by HEX; the balls have colours; the rest just go up or come down. Every change
-// shows on the tree straight away and is kept on this device. Only the admin has each one while it's
+// shows on the tree straight away and is kept on this device; what's showing is saved on your profile
+// too, so friends who visit see it (src/lib/shared-decor.ts). Only the admin has each one while it's
 // being tried out, and the admin's switch at the top of its tab (Only me / Everyone) releases it to
 // every member (canHave, src/lib/releases.ts).
 
@@ -31,8 +32,8 @@ import './decorations.css';
 const TEXT = {
   en: {
     title: 'Decorations',
-    testing: 'Only you can see this while you try it out. It’s kept on this device.',
-    released: 'Your lights are kept on this device, and show on your own tree.',
+    testing: 'Only you can see this while you try it out. Friends who visit your tree don’t see it yet.',
+    released: 'Your lights show on your tree, and friends who visit see them too.',
     admin: 'Admin',
     whoHas: (name: string) => `Who has the ${name}`,
     items: 'Your decorations',
@@ -54,44 +55,44 @@ const TEXT = {
         name: 'Hanging star',
         preview: 'How your stars look',
         hint: 'Little gold stars that glow yellow, brighter as it gets dark. Now and then one twinkles.',
-        released: 'Your stars are kept on this device, and show on your own tree.',
+        released: 'Your stars show on your tree, and friends who visit see them too.',
       },
       canes: {
         name: 'Candy cane',
         preview: 'How your candy canes look',
         hint: 'Red and white, hung by their hooks all over your tree.',
-        released: 'Your candy canes are kept on this device, and show on your own tree.',
+        released: 'Your candy canes show on your tree, and friends who visit see them too.',
       },
       lanterns: {
         name: 'Lantern',
         preview: 'How your lanterns look',
         hint: 'Mini lanterns hanging in your tree, each with a warm little light.',
-        released: 'Your lanterns are kept on this device, and show on your own tree.',
+        released: 'Your lanterns show on your tree, and friends who visit see them too.',
       },
       snowman: {
         name: 'Snowman',
         preview: 'How your snowman looks',
         hint: 'It stands on the land beside your tree, in a little drift of snow.',
-        released: 'Your snowman is kept on this device, and shows beside your own tree.',
+        released: 'Your snowman stands beside your tree, and friends who visit see it too.',
       },
       gifts: {
         name: 'Gifts',
         preview: 'How your gifts look',
         hint: 'A little pile of wrapped gifts on the land under your tree.',
-        released: 'Your gifts are kept on this device, and show beside your own tree.',
+        released: 'Your gifts sit beside your tree, and friends who visit see them too.',
       },
       snowfield: {
         name: 'Snowy plain',
         preview: 'How your snowy plain looks',
         hint: 'Snow covers the land around your tree: the hills, the meadow and the little trees far off. It settles on your tree’s leaves and branches too, and a lake freezes over.',
-        released: 'Your snowy plain is kept on this device, and shows around your own tree.',
+        released: 'Your snowy plain shows around your tree, and friends who visit see it too.',
       },
     },
     balls: {
       name: 'Christmas balls',
       preview: 'How your balls look',
       hint: 'Every kind of tree has them in its own places.',
-      released: 'Your Christmas balls are kept on this device, and show on your own tree.',
+      released: 'Your Christmas balls show on your tree, and friends who visit see them too.',
       colorsHint: 'The balls take these colours in turn. Pick one to change it.',
       reset: 'Back to red, blue, yellow and green',
     },
@@ -133,8 +134,8 @@ const TEXT = {
   },
   tl: {
     title: 'Mga dekorasyon',
-    testing: 'Ikaw lang ang nakakakita nito habang sinusubukan mo. Nasa device na ito lang ito nakatago.',
-    released: 'Nasa device na ito lang nakatago ang mga ilaw mo, at sa sarili mong puno lang makikita.',
+    testing: 'Ikaw lang ang nakakakita nito habang sinusubukan mo. Hindi pa ito nakikita ng mga kaibigang bumibisita sa puno mo.',
+    released: 'Makikita ang mga ilaw mo sa iyong puno, pati ng mga kaibigang bumibisita.',
     admin: 'Admin',
     whoHas: (name: string) => `Sino ang may ${name}`,
     items: 'Mga dekorasyon mo',
@@ -156,44 +157,44 @@ const TEXT = {
         name: 'Nakabiting bituin',
         preview: 'Ganito ang iyong mga bituin',
         hint: 'Maliliit na gintong bituin na kumikinang nang dilaw, mas maliwanag pagdilim. Paminsan-minsan, may kumikislap.',
-        released: 'Nasa device na ito lang nakatago ang iyong mga bituin, at sa sarili mong puno lang makikita.',
+        released: 'Makikita ang iyong mga bituin sa iyong puno, pati ng mga kaibigang bumibisita.',
       },
       canes: {
         name: 'Candy cane',
         preview: 'Ganito ang iyong mga candy cane',
         hint: 'Pula at puti, nakasabit sa kanilang kawit sa buong puno mo.',
-        released: 'Nasa device na ito lang nakatago ang iyong mga candy cane, at sa sarili mong puno lang makikita.',
+        released: 'Makikita ang iyong mga candy cane sa iyong puno, pati ng mga kaibigang bumibisita.',
       },
       lanterns: {
         name: 'Lampara',
         preview: 'Ganito ang iyong mga lampara',
         hint: 'Maliliit na lamparang nakabitin sa puno mo, may munting mainit na liwanag ang bawat isa.',
-        released: 'Nasa device na ito lang nakatago ang iyong mga lampara, at sa sarili mong puno lang makikita.',
+        released: 'Makikita ang iyong mga lampara sa iyong puno, pati ng mga kaibigang bumibisita.',
       },
       snowman: {
         name: 'Snowman',
         preview: 'Ganito ang iyong snowman',
         hint: 'Nakatayo ito sa lupa sa tabi ng puno mo, sa munting tumpok ng niyebe.',
-        released: 'Nasa device na ito lang nakatago ang iyong snowman, at sa tabi lang ng sarili mong puno makikita.',
+        released: 'Nakatayo ang iyong snowman sa tabi ng puno mo, at makikita rin ito ng mga kaibigang bumibisita.',
       },
       gifts: {
         name: 'Mga regalo',
         preview: 'Ganito ang iyong mga regalo',
         hint: 'Isang munting tumpok ng nakabalot na regalo sa lupa, sa ilalim ng puno mo.',
-        released: 'Nasa device na ito lang nakatago ang iyong mga regalo, at sa tabi lang ng sarili mong puno makikita.',
+        released: 'Nasa tabi ng puno mo ang iyong mga regalo, at makikita rin ito ng mga kaibigang bumibisita.',
       },
       snowfield: {
         name: 'Maniyebeng kapatagan',
         preview: 'Ganito ang iyong maniyebeng kapatagan',
         hint: 'Tatakpan ng niyebe ang lupain sa paligid ng puno mo: ang mga burol, ang parang at ang maliliit na puno sa malayo. Lalatag din ito sa mga dahon at sanga ng puno mo, at magyeyelo ang lawa.',
-        released: 'Nasa device na ito lang nakatago ang iyong maniyebeng kapatagan, at sa paligid lang ng sarili mong puno makikita.',
+        released: 'Makikita ang iyong maniyebeng kapatagan sa paligid ng puno mo, pati ng mga kaibigang bumibisita.',
       },
     },
     balls: {
       name: 'Christmas balls',
       preview: 'Ganito ang iyong mga bola',
       hint: 'May sariling puwesto ang mga ito sa bawat uri ng puno.',
-      released: 'Nasa device na ito lang nakatago ang iyong Christmas balls, at sa sarili mong puno lang makikita.',
+      released: 'Makikita ang iyong Christmas balls sa iyong puno, pati ng mga kaibigang bumibisita.',
       colorsHint: 'Salitan ang mga kulay na ito sa mga bola. Pumili ng isa para baguhin ito.',
       reset: 'Ibalik sa pula, asul, dilaw at berde',
     },

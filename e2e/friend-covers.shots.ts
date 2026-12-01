@@ -21,7 +21,8 @@ async function open(page: Page, hour: number) {
     { name: 'Ana', streak: 3, lastNoteDaysAgo: 2, session: false, tree: 'sakura' },
     { name: 'Ben', streak: 5, lastNoteDaysAgo: 0, session: false, tree: 'pine' },
     { name: 'Christopher Emmanuel', streak: 7, lastNoteDaysAgo: 0, session: false, tree: 'willow' },
-    { name: 'Lia', streak: 1, lastNoteDaysAgo: 0, session: false, tree: 'oak' }, // no cover
+    { name: 'Mara', streak: 4, lastNoteDaysAgo: 0, session: false, tree: 'sakura' },
+    { name: 'Lia', streak: 1, lastNoteDaysAgo: 0, session: false, tree: 'oak' }, // no cover (one more friend than covers)
   ]);
   // covers released to everyone, and each friend but the last has picked one
   await page.addInitScript((covers) => {
