@@ -115,6 +115,10 @@ interface Pal {
   streaks: number[][] | undefined;
   fall: number[][];
   grass: number[];
+  /** the grass poking up through the snowy plain, frosted at the tips */
+  frost: number[];
+  /** the snowy plain's snow lying on the tree: its shaded underside, then its top */
+  snowCap: number[];
   flowers: number[];
   shadow: number;
 }
@@ -130,6 +134,7 @@ export interface SceneState {
   ornament?: Ornament | null; // or the hanging star, candy canes or lanterns (src/lib/decor.ts)
   snowman?: boolean; // standing on the land beside the tree, with anything else (src/scene/land-decor.ts)
   gifts?: boolean; // the same
+  snowfield?: boolean; // the snowy plain: snow over the whole land around the tree (scenery, src/lib/decor.ts)
 }
 
 export interface SceneOptions {
@@ -199,6 +204,10 @@ export class Scene {
   private pix = new Pix();
   private sizeKey = '';
   private bg: Uint32Array = new Uint32Array(0);
+  // the snowy plain: the picture just before the tree is drawn, and which pixels are the tree's (snowOnTree)
+  private snowSnap = new Uint32Array(0);
+  private snowMask = new Uint8Array(0);
+  private capSnap = new Uint32Array(0); // the same, around one clump of leaves (capClump)
   private skyTop: Int16Array = new Int16Array(0);
   private bgKey = '';
   private clouds: PSprite[] = [];
@@ -352,6 +361,8 @@ export class Scene {
         return [scalec(c, 0.7), c, scalec(c, 1.18)];
       }),
       grass: gradeAll(['#24502c', '#2f6a32', '#3f8a3a', '#5aa843', '#7cc450', '#a6dc6a'], G),
+      frost: gradeAll(['#3f6450', '#5f8470', '#9db8b4', '#d8e4ee'], G),
+      snowCap: gradeAll(['#d4e0ee', '#f6f9fd'], G),
       flowers: gradeAll(['#ffe680', '#ff9ab0', '#ffffff', '#c0a8ff'], G),
       shadow: grade(hex('#14261a'), G),
     };
@@ -492,10 +503,11 @@ export class Scene {
     const dry = this.dryLevel();
     const pal = this.palette(sp, period, dry);
 
-    const bgKey = `${W}x${H}:${period}:${sp.id}`; // each tree stands in its own native land
+    const wintry = !!this.state.snowfield;
+    const bgKey = `${W}x${H}:${period}:${sp.id}:${wintry ? 'snow' : ''}`; // each tree stands in its own native land
     if (bgKey !== this.bgKey) {
       this.bgKey = bgKey;
-      const b = buildBackdrop(W, H, gy, sky.stops, GRADE[period], HILL_LIGHT[period], sp);
+      const b = buildBackdrop(W, H, gy, sky.stops, GRADE[period], HILL_LIGHT[period], sp, wintry);
       this.bg = b.px;
       this.skyTop = b.skyTop;
       const [cl, cm, cd] = sky.cloud.map(hex);
@@ -597,6 +609,11 @@ export class Scene {
       blit(p, s, Math.round(cx + a.x - s.w / 2), gy - s.h + 2, a.dir === -1);
     };
     for (const a of this.walkers) if (a.kind !== 'squirrel') drawWalker(a);
+    // the snowy plain: what's there before the tree, so its own pixels can be told apart (snowOnTree)
+    if (wintry) {
+      if (this.snowSnap.length !== p.d.length) this.snowSnap = new Uint32Array(p.d.length);
+      this.snowSnap.set(p.d);
+    }
 
     // ----- the tree -----
     const leafLen = pine ? clamp(1.2 + z, 2, 4.5) : clamp(1.4 + z * 1.25, 2.4, 6.5);
@@ -645,6 +662,7 @@ export class Scene {
     const ballsNow: BallsNow | null = balls && { balls, ft, still: this.reduced, gust, grade: GRADE[period], big: leafLen > 4 };
     const ornNow: OrnamentsNow | null = orn && { kind: orn, t, ft, still: this.reduced, gust, grade: GRADE[period], glow, big: leafLen > 4 };
     const lightsBehind = () => treeNow && lightsNow && this.xmas.behind(p, treeNow, lightsNow);
+    let capped = false; // the snowy plain's snow is already on the tree
 
     if (palm) {
       // a coconut palm grows from a whole coconut, which stays at its foot for a while
@@ -678,6 +696,11 @@ export class Scene {
       limbs(0);
       limbs(1);
       lightsBehind();
+      // snow on the branches and the clumps behind; each clump in front gets its own below
+      if (wintry) {
+        this.snowOnTree(gy, pal.snowCap);
+        capped = true;
+      }
       if (animals && stage >= 6) {
         const m = this.sprites.monkey;
         const spots: number[] = [];
@@ -691,7 +714,9 @@ export class Scene {
       }
       for (const c of clumps) {
         if (c.back) continue;
+        const box = wintry ? this.capBox(c, leafLen) : null;
         this.drawClump(c, false, pal, keyBase, style, L, lxs, leafLen, leafWid, ft, gust);
+        if (box) this.capClump(box, gy, pal.snowCap); // before the next clump, which may cover it
         if (pal.fruit && stage >= 4 && c.ls % 3 === 0 && c.r >= 3) {
           const fx = c.x + Math.round((h2(c.ls, 1) - 0.5) * c.r);
           const fy = c.y + Math.round(c.r * c.squash * (0.1 + h2(c.ls, 2) * 0.4) + Math.sin(ft * 1.6 + c.ls) * 0.5 * gust(c.x));
@@ -702,6 +727,9 @@ export class Scene {
       if (hang) for (const c of clumps) if (!c.back && stage >= 2) this.drawStrands(c, pal.hang, L, lxs, leafLen, ft, gust, gy, cx, hang.len);
       if (pal.bloom && stage >= 3) for (const c of clumps) if (!c.back && c.r >= 3 && c.ls % 3 !== 0) this.drawBlooms(c, pal.bloom, gust, ft);
     }
+    // snow lying on a palm's fronds, a sprout or a seed (a tree with clumps has it already), under
+    // the lights, balls and ornaments
+    if (wintry && !capped) this.snowOnTree(gy, pal.snowCap);
     if (treeNow && lightsNow) this.xmas.front(p, treeNow, lightsNow);
     if (treeNow && ballsNow) this.balls.draw(p, treeNow, ballsNow);
     if (treeNow && ornNow) this.ornaments.draw(p, treeNow, ornNow);
@@ -716,7 +744,7 @@ export class Scene {
     }
 
     for (const a of this.walkers) if (a.kind === 'squirrel') drawWalker(a);
-    if (!beach) this.drawGrass(W, gy, cx, t, windOn, gust, pal); // sand has no grass
+    if (!beach) this.drawGrass(W, gy, cx, t, windOn, gust, pal, wintry); // sand has no grass
     // the snowman and the gifts, beside the tree (src/scene/land-decor.ts)
     if (this.state.snowman || this.state.gifts)
       drawLand(p, {
@@ -737,7 +765,7 @@ export class Scene {
     }
 
     // butterflies
-    if (animals && stage >= 1 && (period === 'day' || period === 'dawn') && !this.reduced) {
+    if (animals && stage >= 1 && (period === 'day' || period === 'dawn') && !this.reduced && !wintry) {
       for (let i = 0; i < 3; i++) {
         const fx = Math.round(cx + Math.sin(t * 0.35 + i * 2.1) * (this.treeH * 0.5 + 18) + Math.sin(t * 1.3 + i) * 4);
         const fy = Math.round(gy - 6 - (0.5 + 0.5 * Math.sin(t * 0.5 + i * 1.3)) * Math.min(40, this.treeH * 0.4 + 8) + Math.sin(t * 3 + i) * 2);
@@ -826,6 +854,70 @@ export class Scene {
   private xmas = new TreeLights();
   private balls = new TreeBalls();
   private ornaments = new TreeOrnaments();
+
+  // ---------- snow lying on the tree (the snowy plain) ----------
+
+  /**
+   * Snow settled on the tree: two or three pixels deep on each top edge that's fairly flat (the
+   * tops of the leaf clumps, the upper side of the branches, a palm's fronds), and none down the
+   * steep sides. The tree's pixels are the ones that changed since snowSnap, taken just before it
+   * was drawn, so it fits every kind of tree and moves with the leaves in the wind.
+   */
+  private snowOnTree(gy: number, cap: number[]) {
+    const p = this.pix, W = p.w, d = p.d, snap = this.snowSnap;
+    const bottom = Math.min(gy - 1, p.h); // not on the roots or the ground
+    if (snap.length !== d.length || bottom < 3) return;
+    if (this.snowMask.length !== d.length) this.snowMask = new Uint8Array(d.length);
+    const m = this.snowMask;
+    for (let i = 0, end = bottom * W; i < end; i++) m[i] = d[i] !== snap[i] ? 1 : 0;
+    const top = (x: number, y: number) =>
+      y >= 1 && y < bottom && x >= 0 && x < W && m[y * W + x] === 1 && m[(y - 1) * W + x] === 0 && (y < 2 || m[(y - 2) * W + x] === 0);
+    // the column beside has a top edge within two rows: flat enough for snow to stay
+    const flat = (x: number, y: number) => top(x, y) || top(x, y - 1) || top(x, y + 1) || top(x, y - 2) || top(x, y + 2);
+    const tops: number[] = [];
+    for (let y = 1; y < bottom; y++)
+      for (let x = 1; x < W - 1; x++) if (top(x, y) && flat(x - 1, y) && flat(x + 1, y)) tops.push(y * W + x);
+    // painted after they're all found, so the snow itself never counts as an edge
+    const [shade, light] = cap;
+    for (const i of tops) {
+      const x = i % W, y = (i - x) / W;
+      const deep = h2(x, 517) < 0.4 ? 3 : 2;
+      for (let k = 0; k < deep && y + k < bottom && m[i + k * W]; k++) d[i + k * W] = k === deep - 1 ? shade : light;
+    }
+  }
+
+  /** The picture around a clump of leaves about to be drawn (with room for its fluttering edge leaves), for capClump. */
+  private capBox(c: ClumpAt, leafLen: number) {
+    const p = this.pix, m = Math.ceil(leafLen) + 4;
+    const x0 = Math.max(0, Math.floor(c.x - c.r - m)), x1 = Math.min(p.w, Math.ceil(c.x + c.r + m));
+    const y0 = Math.max(0, Math.floor(c.y - c.r * 1.3 - m)), y1 = Math.min(p.h, Math.ceil(c.y + c.r + m));
+    const w = x1 - x0, h = y1 - y0;
+    if (w <= 2 || h <= 2) return null;
+    if (this.capSnap.length < w * h) this.capSnap = new Uint32Array(w * h * 2);
+    for (let y = 0; y < h; y++) this.capSnap.set(p.d.subarray((y0 + y) * p.w + x0, (y0 + y) * p.w + x1), y * w);
+    return { x0, y0, w, h };
+  }
+
+  /**
+   * Snow on one clump of leaves, just drawn: on its own top edge (where the clump behind or the
+   * sky shows above it), so every clump in the crown carries a little, not only the outline.
+   */
+  private capClump(box: { x0: number; y0: number; w: number; h: number }, gy: number, cap: number[]) {
+    const p = this.pix, W = p.w, d = p.d, snap = this.capSnap;
+    const { x0, y0, w, h } = box;
+    const bottom = Math.min(h, gy - 1 - y0);
+    const mine = (x: number, y: number) => x >= 0 && x < w && y >= 0 && y < bottom && d[(y0 + y) * W + x0 + x] !== snap[y * w + x];
+    const top = (x: number, y: number) => mine(x, y) && !mine(x, y - 1) && !mine(x, y - 2); // (not a one-pixel gap between leaves)
+    const flat = (x: number, y: number) => top(x, y) || top(x, y - 1) || top(x, y + 1) || top(x, y - 2) || top(x, y + 2);
+    const tops: number[] = [];
+    for (let y = 0; y < bottom; y++) for (let x = 1; x < w - 1; x++) if (top(x, y) && flat(x - 1, y) && flat(x + 1, y)) tops.push(y * w + x);
+    const [shade, light] = cap;
+    for (const j of tops) {
+      const x = j % w, y = (j - x) / w;
+      const deep = h2(x0 + x, 517) < 0.4 ? 3 : 2;
+      for (let k = 0; k < deep && mine(x, y + k); k++) d[(y0 + y + k) * W + x0 + x] = k === deep - 1 ? shade : light;
+    }
+  }
 
   // ---------- snow (the Christmas look) ----------
 
@@ -1087,13 +1179,14 @@ export class Scene {
     );
   }
 
-  private drawGrass(W: number, gy: number, cx: number, t: number, windOn: number, gust: (x: number) => number, pal: Pal) {
-    const p = this.pix, gr = pal.grass, top = gr.length - 1;
+  /** snowy: the snowy plain, where only a few short tufts poke through, frosted, and nothing flowers */
+  private drawGrass(W: number, gy: number, cx: number, t: number, windOn: number, gust: (x: number) => number, pal: Pal, snowy = false) {
+    const p = this.pix, gr = snowy ? pal.frost : pal.grass, top = gr.length - 1;
     for (let x = 0; x < W; x++) {
       const wx = x - cx;
       const r = h2(wx, 77);
-      if (r > 0.62) continue;
-      const hgt = 2 + Math.floor(h2(wx, 5) * 4) + (r < 0.07 ? 3 : 0);
+      if (r > (snowy ? 0.16 : 0.62)) continue;
+      const hgt = snowy ? 1 + Math.floor(h2(wx, 5) * 3) : 2 + Math.floor(h2(wx, 5) * 4) + (r < 0.07 ? 3 : 0);
       const sway = gust(x) * 1.8 + Math.sin(t * 1.7 + wx * 0.31) * 0.6 * windOn;
       const shade = h2(wx, 6) < 0.5 ? 0 : 1;
       let tipX = x;
@@ -1102,7 +1195,7 @@ export class Scene {
         tipX = Math.round(x + sway * f * f);
         p.put(tipX, gy - k, gr[Math.min(top, Math.floor(f * (top - 1)) + shade + (k === hgt - 1 ? 1 : 0))]);
       }
-      if (r < 0.02) {
+      if (r < 0.02 && !snowy) {
         const col = pal.flowers[Math.floor(h2(wx, 9) * 4)];
         p.put(tipX, gy - hgt, col);
         p.put(tipX + 1, gy - hgt, scalec(col, 0.8));

@@ -19,7 +19,7 @@ async function open(page: Page, hour: number) {
   // covers released to everyone, and each friend has picked one
   await page.addInitScript(() => {
     const db = JSON.parse(localStorage.getItem('rooted.v2')!);
-    const covers = ['star', 'david', 'waving', 'cat'];
+    const covers = ['star', 'david', 'jesus', 'cat'];
     db.users.forEach((u: { cover?: string }, k: number) => (u.cover = covers[k]));
     db.released = ['profile_covers'];
     localStorage.setItem('rooted.v2', JSON.stringify(db));

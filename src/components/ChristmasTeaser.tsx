@@ -70,7 +70,7 @@ const TEXT: Record<
       gifts: 'Gifts',
       lantern: 'Lantern',
     },
-    cover_: { gifts: 'Gifts', snowman: 'Snowman', cat: 'Cat in a Santa hat', tree: 'Christmas tree' },
+    cover_: { gifts: 'Gifts', snowman: 'Snowman', cat: 'Cat with a gift', tree: 'Christmas tree' },
     legend_: { star: 'Shooting star', snowman: 'Waving snowman', david: 'David and Goliath' },
   },
   tl: {
@@ -100,7 +100,7 @@ const TEXT: Record<
       gifts: 'Mga regalo',
       lantern: 'Lampara',
     },
-    cover_: { gifts: 'Mga regalo', snowman: 'Snowman', cat: 'Pusang may sombrero ni Santa', tree: 'Christmas tree' },
+    cover_: { gifts: 'Mga regalo', snowman: 'Snowman', cat: 'Pusang may dalang regalo', tree: 'Christmas tree' },
     legend_: { star: 'Bulalakaw', snowman: 'Kumakaway na snowman', david: 'David at Goliath' },
   },
 };

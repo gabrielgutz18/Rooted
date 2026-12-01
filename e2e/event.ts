@@ -38,3 +38,23 @@ export async function faithNotes(page: Page, k: number, perDay: number, days = 1
     { k, perDay, days },
   );
 }
+
+/**
+ * Before the page opens, after seed(): seeded account `k` (e2e-user-k) has already claimed these
+ * Christmas items (trial mode keeps claims in the browser). A finished task's items are only
+ * theirs once claimed (src/lib/event.ts).
+ */
+export async function owns(page: Page, k: number, items: string[]) {
+  await page.addInitScript(
+    ({ k, items }) => {
+      const once = `e2e.owns.${k}`;
+      if (sessionStorage.getItem(once)) return;
+      const db = JSON.parse(localStorage.getItem('rooted.v2') ?? 'null');
+      if (!db) return;
+      sessionStorage.setItem(once, '1');
+      db.owned = { ...db.owned, [`e2e-user-${k}`]: items };
+      localStorage.setItem('rooted.v2', JSON.stringify(db));
+    },
+    { k, items },
+  );
+}

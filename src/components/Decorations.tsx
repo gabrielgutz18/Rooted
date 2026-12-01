@@ -4,6 +4,7 @@
 //   balls (src/lib/balls.ts, common), the hanging star (epic), candy canes and lanterns (common,
 //   src/lib/decor.ts). Hanging one takes the others down (src/App.tsx does that).
 //   On the land, as many as you like, with whatever hangs on the tree: the snowman and the gifts.
+//   Scenery, the land itself, with everything else: the snowy plain (snow over the land around the tree).
 //
 // Opens inside the side menu, like My profile. The lights have a style (bulbs on a string, or hanging
 // sticks: glowing tubes), an effect (blink, breathe, fade in and out) and colours, from a ready-made
@@ -14,7 +15,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import { BALL_COLORS, type Balls } from '../lib/balls';
-import { RARITY, isOrnament, type Deco, type Decos, type Rarity } from '../lib/decor';
+import { RARITY, isOrnament, isScenery, type Deco, type Decos, type Rarity } from '../lib/decor';
 import { useLang, useT, type Lang } from '../lib/i18n';
 import {
   CANE_BIG, CANE_PAL, GIFTS, GIFTS_PAL, LANTERN_BIG, LANTERN_GLOW, LANTERN_PAL, SNOWMAN, SNOWMAN_PAL, STAR_BIG, STAR_GLOW, STAR_PAL,
@@ -24,6 +25,7 @@ import {
   LIGHT_EFFECTS, LIGHT_PRESETS, LIGHT_PRESET_IDS, LIGHT_STYLES, MAX_COLORS, lightLevel, parseHex, tubeLevel, tubeStar,
   type LightEffect, type LightPreset, type LightStyle, type Lights,
 } from '../lib/lights';
+import { SNOWFIELD, SNOWFIELD_PAL } from '../scene/snowfield-art';
 import './decorations.css';
 
 const TEXT = {
@@ -40,6 +42,10 @@ const TEXT = {
     onLand: 'Beside your tree',
     groupTree: 'On the tree · one at a time',
     groupLand: 'On the land · as many as you like',
+    groupScenery: 'Scenery · the land around your tree',
+    onScene: 'Around your tree',
+    sceneryOn: 'Cover my land in snow',
+    sceneryAny: 'Scenery goes with every decoration, on the tree and on the land.',
     oneDeco: (other: string) => `One hanging decoration per tree: hanging these takes down the ${other}.`,
     landAny: 'Land decorations go with anything: as many as you like, and one hanging decoration on the tree.',
     place: 'Put it beside my tree',
@@ -73,6 +79,12 @@ const TEXT = {
         preview: 'How your gifts look',
         hint: 'A little pile of wrapped gifts on the land under your tree.',
         released: 'Your gifts are kept on this device, and show beside your own tree.',
+      },
+      snowfield: {
+        name: 'Snowy plain',
+        preview: 'How your snowy plain looks',
+        hint: 'Snow covers the land around your tree: the hills, the meadow and the little trees far off. It settles on your tree’s leaves and branches too, and a lake freezes over.',
+        released: 'Your snowy plain is kept on this device, and shows around your own tree.',
       },
     },
     balls: {
@@ -132,6 +144,10 @@ const TEXT = {
     onLand: 'Nasa tabi ng puno mo',
     groupTree: 'Sa puno · isa lang',
     groupLand: 'Sa lupa · kahit ilan',
+    groupScenery: 'Tanawin · ang lupain sa paligid ng puno mo',
+    onScene: 'Nasa paligid ng puno mo',
+    sceneryOn: 'Takpan ng niyebe ang lupain ko',
+    sceneryAny: 'Puwedeng isabay ang tanawin sa lahat ng dekorasyon, sa puno man o sa lupa.',
     oneDeco: (other: string) => `Isang nakasabit na dekorasyon bawat puno: kapag isinabit ito, matatanggal ang ${other}.`,
     landAny: 'Puwedeng pagsabayin ang mga dekorasyon sa lupa: kahit ilan, kasama ang isang nakasabit sa puno.',
     place: 'Ilagay sa tabi ng puno ko',
@@ -165,6 +181,12 @@ const TEXT = {
         preview: 'Ganito ang iyong mga regalo',
         hint: 'Isang munting tumpok ng nakabalot na regalo sa lupa, sa ilalim ng puno mo.',
         released: 'Nasa device na ito lang nakatago ang iyong mga regalo, at sa tabi lang ng sarili mong puno makikita.',
+      },
+      snowfield: {
+        name: 'Maniyebeng kapatagan',
+        preview: 'Ganito ang iyong maniyebeng kapatagan',
+        hint: 'Tatakpan ng niyebe ang lupain sa paligid ng puno mo: ang mga burol, ang parang at ang maliliit na puno sa malayo. Lalatag din ito sa mga dahon at sanga ng puno mo, at magyeyelo ang lawa.',
+        released: 'Nasa device na ito lang nakatago ang iyong maniyebeng kapatagan, at sa paligid lang ng sarili mong puno makikita.',
       },
     },
     balls: {
@@ -505,6 +527,33 @@ function DecoPreview({ id, label }: { id: Deco; label: string }) {
         ))}
       </>
     );
+  } else if (id === 'snowfield') {
+    // the snowy plain: snowy hills far off, a snowy pine on the plain, drifts, and the trunk of your tree
+    const GY = 18;
+    body = (
+      <>
+        <path className="dc-far" d={`M0 ${GY}V13h6v-1h5v-1h6v1h4v-2h7v1h5v1h6v-2h6v1h7v1h8v${GY - 11}z`} />
+        <rect className="dc-snow-shade" x={0} y={GY} width={W} height={H - GY} />
+        <rect className="dc-snow" x={0} y={GY} width={W} height={2} />
+        <rect className="dc-snow" x={0} y={GY + 3} width={20} height={1} />
+        <rect className="dc-snow" x={30} y={GY + 4} width={34} height={2} />
+        {/* a little pine, snow on each tier */}
+        <rect className="dc-pine" x={47} y={7} width={1} height={2} />
+        <rect className="dc-pine" x={46} y={9} width={3} height={2} />
+        <rect className="dc-pine" x={45} y={11} width={5} height={2} />
+        <rect className="dc-pine" x={44} y={13} width={7} height={3} />
+        <rect className="dc-pine-trunk" x={47} y={16} width={1} height={2} />
+        <rect className="dc-snow" x={47} y={7} width={1} height={1} />
+        <rect className="dc-snow" x={46} y={9} width={2} height={1} />
+        <rect className="dc-snow" x={45} y={11} width={3} height={1} />
+        <rect className="dc-snow" x={44} y={13} width={4} height={1} />
+        {/* your tree's trunk, with snow along its roots */}
+        <rect className="lt-branch" x={14} y={0} width={6} height={GY} />
+        <rect className="lt-branch" x={12} y={GY - 1} width={10} height={1} />
+        <rect className="dc-snow" x={11} y={GY - 1} width={2} height={1} />
+        <rect className="dc-snow" x={21} y={GY - 1} width={3} height={1} />
+      </>
+    );
   } else {
     // on the land: a trunk, the snowy ground, and the snowman (facing the tree) or the gifts (under it)
     const GY = 21;
@@ -547,6 +596,7 @@ const ICONS: Record<DecorId, [Art, ArtPal]> = {
   lanterns: [LANTERN_BIG, LANTERN_PAL],
   snowman: [SNOWMAN, SNOWMAN_PAL],
   gifts: [GIFTS, GIFTS_PAL],
+  snowfield: [SNOWFIELD, SNOWFIELD_PAL],
 };
 
 /** Each decoration's own little picture, on its tab. */
@@ -587,8 +637,8 @@ export interface DecoItems {
 
 export type DecorId = 'lights' | 'balls' | Deco;
 
-/** Every decoration, in the order of their tabs: what hangs on the tree, then what stands on the land. */
-const ORDER: DecorId[] = ['lights', 'balls', 'star', 'canes', 'lanterns', 'snowman', 'gifts'];
+/** Every decoration, in the order of their tabs: what hangs on the tree, what stands on the land, then the scenery. */
+const ORDER: DecorId[] = ['lights', 'balls', 'star', 'canes', 'lanterns', 'snowman', 'gifts', 'snowfield'];
 const hangs = (id: DecorId): boolean => id === 'lights' || id === 'balls' || isOrnament(id);
 const rarityOf = (id: DecorId): Rarity => (id === 'lights' ? 'legendary' : id === 'balls' ? 'common' : RARITY[id]);
 
@@ -913,6 +963,7 @@ function DecoSettings({
   const d = x.deco[id];
   const rarity = rarityOf(id);
   const hanging = isOrnament(id);
+  const scenery = isScenery(id);
   return (
     <>
       <p className="muted small decor-testing">{have.released ? d.released : x.testing}</p>
@@ -924,10 +975,14 @@ function DecoSettings({
         <DecoPreview id={id} label={d.preview} />
         <label className="lt-switch">
           <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
-          <span>{hanging ? x.hang : x.place}</span>
+          <span>{hanging ? x.hang : scenery ? x.sceneryOn : x.place}</span>
         </label>
         <p className="lt-hint">{d.hint}</p>
-        {hanging ? other && !on && <p className="lt-hint lt-one">{x.oneDeco(other)}</p> : <p className="lt-hint lt-one">{x.landAny}</p>}
+        {hanging ? (
+          other && !on && <p className="lt-hint lt-one">{x.oneDeco(other)}</p>
+        ) : (
+          <p className="lt-hint lt-one">{scenery ? x.sceneryAny : x.landAny}</p>
+        )}
       </div>
     </>
   );
@@ -990,7 +1045,8 @@ export default function DecorationsPanel({
   const many = avail.length > 1;
   const groups = [
     { key: 'tree', label: x.groupTree, list: avail.filter(hangs) },
-    { key: 'land', label: x.groupLand, list: avail.filter((id) => !hangs(id)) },
+    { key: 'land', label: x.groupLand, list: avail.filter((id) => !hangs(id) && !isScenery(id)) },
+    { key: 'scenery', label: x.groupScenery, list: avail.filter((id) => isScenery(id)) },
   ].filter((g) => g.list.length);
   return (
     <section className="side-profile decor" aria-labelledby="decor-title">
@@ -1031,7 +1087,7 @@ export default function DecorationsPanel({
                     <span className="decor-tab-text">
                       <span className="decor-tab-name">{nameOf(id)}</span>
                       <span className={`decor-rarity is-${rarity}`}>{x[rarity]}</span>
-                      {isOn(id) && <span className="decor-on">✓ {hangs(id) ? x.onTree : x.onLand}</span>}
+                      {isOn(id) && <span className="decor-on">✓ {hangs(id) ? x.onTree : isScenery(id) ? x.onScene : x.onLand}</span>}
                     </span>
                   </button>
                 );

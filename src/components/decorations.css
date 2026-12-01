@@ -524,6 +524,22 @@
 .dc-ground-top {
   fill: #eef4fc;
 }
+/* the snowy plain's preview: far hills, the snow and its shade, a little pine */
+.dc-far {
+  fill: #4a5a86;
+}
+.dc-snow {
+  fill: #f4f8fc;
+}
+.dc-snow-shade {
+  fill: #c4d4e6;
+}
+.dc-pine {
+  fill: #2f6a4a;
+}
+.dc-pine-trunk {
+  fill: #5a3b28;
+}
 @media (prefers-reduced-motion: no-preference) {
   /* the stars breathe, slowly; the lanterns' flames flicker */
   .dc-star .dc-glow {

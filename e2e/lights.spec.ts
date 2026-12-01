@@ -9,7 +9,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
-import { duringTheEvent, faithNotes } from './event';
+import { duringTheEvent, faithNotes, owns } from './event';
 
 const SHOTS = 'e2e/screenshots/lights';
 
@@ -281,8 +281,10 @@ test('the admin’s switch: only the admin has them, or everyone does', async ({
     { name: 'Joy', streak: 2, lastNoteDaysAgo: 0, session: false },
   ]);
   // a member needs to win an item too (src/lib/event.ts): Joy has written 7 faith notes on each
-  // of the last 2 days of the Christmas event, which wins the lights (hers once they're released)
+  // of the last 2 days of the Christmas event, which wins the lights, and she has claimed them
+  // (hers once they're released)
   await faithNotes(page, 1, 6, 2);
+  await owns(page, 1, ['christmas_lights']);
   await page.goto('/?hour=21');
   await openLights(page);
   const p = panel(page);

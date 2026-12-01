@@ -131,6 +131,27 @@
   color: var(--xm-dim);
 }
 
+/* a finished task waiting to be claimed: a red mark, and its Claim button */
+.xev-task.is-ready {
+  box-shadow:
+    0 0 0 2px #e8453c,
+    inset 3px 0 0 #e8453c;
+}
+.xev-task.is-ready .xev-task-state {
+  color: #ffb4a8;
+}
+.xev-claim-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.xev-claim-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 /* ---------- the items each task wins: they light up one after another ---------- */
 .xev-items {
   list-style: none;

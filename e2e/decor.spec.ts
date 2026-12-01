@@ -6,7 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
-import { duringTheEvent, faithNotes } from './event';
+import { duringTheEvent, faithNotes, owns } from './event';
 
 const SHOTS = 'e2e/screenshots/decor';
 
@@ -200,8 +200,10 @@ test('nobody else has them yet, and the admin’s switch gives one to everyone',
     { name: 'Joy', streak: 2, lastNoteDaysAgo: 0, session: false },
   ]);
   // a member needs to win an item too (src/lib/event.ts): Joy has written 3 faith notes today,
-  // during the Christmas event, which wins the snowman (it's hers once it's released)
+  // during the Christmas event, which wins the snowman, and she has claimed it (it's hers once
+  // it's released)
   await faithNotes(page, 1, 2);
+  await owns(page, 1, ['christmas_snowman']);
   // even with them left in this browser, a member's tree has none
   await page.addInitScript(() =>
     localStorage.setItem('rooted.decor.v1.e2e-user-1', JSON.stringify({ star: true, canes: false, lanterns: false, snowman: true, gifts: true })),

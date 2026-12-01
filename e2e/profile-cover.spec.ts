@@ -80,7 +80,7 @@ test('your cover is behind your icon and name on My profile, and friends see it 
 
   // the other covers too, after dark
   await mine.getByRole('button', { name: /Back/ }).click();
-  await pickCover(page, 'Cat in a Santa hat');
+  await pickCover(page, 'Cat with a gift');
   await page.goto('/?hour=21');
   await nav(page).getByRole('button', { name: /My profile/ }).click();
   await expect(head.locator('canvas.cover')).toHaveAttribute('data-cover', 'cat');

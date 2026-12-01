@@ -1,16 +1,19 @@
 // The Christmas event (src/lib/event.ts): the teaser's items revealed, each under the task that
-// wins it, with how far you've got. Once the admin releases the event it takes the teaser's place:
+// wins it, with how far you've got. A finished task has a Claim button: its items are yours once
+// you press it (the tasks button beside the tree has the same, src/components/EventButtons.tsx). Once the admin releases the event it takes the teaser's place:
 // it opens by itself once for each member (src/lib/christmas.ts) and from Menu → More. The admin
 // can open it before that (to try it out) and has the "Release everything" button here: one press
 // gives every member the event, all the Christmas decorations, the profile covers and the update
 // notice at once (src/lib/releases.ts EVENT_RELEASES). Nothing is released until they press it.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { isScenery } from '../lib/decor';
 import { COVERS, type CoverId } from '../lib/covers';
-import { taskProgress, type DecoItem, type EventItem, type EventProgress, type EventTask, type TaskRarity } from '../lib/event';
+import { claimedTask, taskProgress, type DecoItem, type EventItem, type EventProgress, type EventTask, type TaskRarity } from '../lib/event';
 import { useLang, useT, type Lang } from '../lib/i18n';
 import { EVENT_RELEASES, type Release } from '../lib/releases';
 import { CANE_BIG, CANE_PAL, GIFTS, GIFTS_PAL, LANTERN_BIG, LANTERN_PAL, SNOWMAN, SNOWMAN_PAL, STAR_BIG, STAR_PAL, artSize, type Art, type ArtPal } from '../scene/decor-art';
+import { SNOWFIELD, SNOWFIELD_PAL } from '../scene/snowfield-art';
 import { Snow } from './ChristmasTeaser';
 import { Cover } from './Cover';
 import './christmas-event.css';
@@ -24,7 +27,7 @@ const WORDS = {
     testing: 'Testing · only you can see this',
     startsOn: (d: string) => `It starts on ${d}. Your days count from then.`,
     tasksTitle: 'Christmas tasks',
-    tasksLead: 'Each item unlocks by itself the moment its task is done, and stays yours.',
+    tasksLead: 'When a task is done, press Claim to get its items. They stay yours.',
     yourDays: (n: number) => `Days you’ve logged in: ${n}`,
     today: (n: number) => `Faith notes today: ${n}`,
     adminHas: 'As the admin, you already have every item. Your own days still count here.',
@@ -40,7 +43,13 @@ const WORDS = {
     days: (have: number, need: number) => `${have} of ${need} ${need === 1 ? 'day' : 'days'}`,
     todayNotes: (k: number, n: number) => `Today: ${Math.min(k, n)} of ${n} notes`,
     won: 'Won',
+    claim: 'Claim',
+    claiming: 'Claiming…',
+    claimed: 'Claimed',
+    claimName: (task: string) => `Claim: ${task}`,
+    ready: 'Done · ready to claim',
     deco: 'Decoration',
+    scenery: 'Scenery',
     cover: 'Profile cover',
     moves: 'Moves',
     items: {
@@ -51,22 +60,24 @@ const WORDS = {
       christmas_lanterns: 'Lanterns',
       christmas_snowman: 'Snowman',
       christmas_gifts: 'Gifts',
+      christmas_snowfield: 'Snowy plain',
     } satisfies Record<DecoItem, string>,
     covers: {
       gifts: 'Gifts',
       snowman: 'Snowman',
       tree: 'Christmas tree',
-      cat: 'Cat in a Santa hat',
+      cat: 'Cat with a gift',
       star: 'Shooting star',
       waving: 'Waving snowman',
       david: 'David and Goliath',
+      jesus: 'Jesus and the candy canes',
     } satisfies Record<CoverId, string>,
     rulesTitle: 'How it counts',
     rules: [
       'A day you open Rooted counts as a day logged in, and so does a day you write a note.',
       'A faith note is one Rooted gives more than 2 points, so a quick hello doesn’t count.',
       'The days don’t need to be in a row. A day runs from midnight to midnight.',
-      'What you win stays yours, even after Christmas.',
+      'Claim what you’ve won by December 26. What you claim stays yours, even after Christmas.',
     ],
     admin: 'Admin',
     releaseTitle: 'Release the Christmas event',
@@ -92,7 +103,7 @@ const WORDS = {
     testing: 'Sinusubukan · ikaw lang ang nakakakita nito',
     startsOn: (d: string) => `Magsisimula ito sa ${d}. Mula noon bibilangin ang iyong mga araw.`,
     tasksTitle: 'Mga pamaskong gawain',
-    tasksLead: 'Kusang nabubuksan ang bawat item sa sandaling matapos ang gawain nito, at sa iyo na ito.',
+    tasksLead: 'Kapag tapos na ang isang gawain, pindutin ang Kunin para makuha ang mga item nito. Sa iyo na ang mga ito.',
     yourDays: (n: number) => `Mga araw na nag-log in ka: ${n}`,
     today: (n: number) => `Mga tala ng pananampalataya ngayon: ${n}`,
     adminHas: 'Bilang admin, nasa iyo na ang bawat item. Binibilang pa rin dito ang sarili mong mga araw.',
@@ -108,7 +119,13 @@ const WORDS = {
     days: (have: number, need: number) => `${have} sa ${need} araw`,
     todayNotes: (k: number, n: number) => `Ngayon: ${Math.min(k, n)} sa ${n} tala`,
     won: 'Napanalunan',
+    claim: 'Kunin',
+    claiming: 'Kinukuha…',
+    claimed: 'Nakuha na',
+    claimName: (task: string) => `Kunin: ${task}`,
+    ready: 'Tapos na · puwede nang kunin',
     deco: 'Dekorasyon',
+    scenery: 'Tanawin',
     cover: 'Profile cover',
     moves: 'Gumagalaw',
     items: {
@@ -119,22 +136,24 @@ const WORDS = {
       christmas_lanterns: 'Mga lampara',
       christmas_snowman: 'Snowman',
       christmas_gifts: 'Mga regalo',
+      christmas_snowfield: 'Maniyebeng kapatagan',
     } satisfies Record<DecoItem, string>,
     covers: {
       gifts: 'Mga regalo',
       snowman: 'Snowman',
       tree: 'Christmas tree',
-      cat: 'Pusang may sombrero ni Santa',
+      cat: 'Pusang may dalang regalo',
       star: 'Bulalakaw',
       waving: 'Kumakaway na snowman',
       david: 'David at Goliath',
+      jesus: 'Si Hesus at ang mga candy cane',
     } satisfies Record<CoverId, string>,
     rulesTitle: 'Paano ito binibilang',
     rules: [
       'Ang araw na binuksan mo ang Rooted ay bilang na araw na nag-log in ka, pati ang araw na sumulat ka ng tala.',
       'Ang tala ng pananampalataya ay ang binibigyan ng Rooted ng higit sa 2 puntos, kaya hindi bilang ang mabilis na “hello”.',
       'Hindi kailangang magkakasunod ang mga araw. Mula hatinggabi hanggang hatinggabi ang isang araw.',
-      'Sa iyo na ang mapanalunan mo, kahit lumipas na ang Pasko.',
+      'Kunin ang mga napanalunan mo hanggang Disyembre 26. Sa iyo na ang makuha mo, kahit lumipas na ang Pasko.',
     ],
     admin: 'Admin',
     releaseTitle: 'Ilabas ang Pamaskong event',
@@ -173,6 +192,7 @@ const DECO_ART: Record<DecoItem, [Art, ArtPal]> = {
   christmas_lanterns: [LANTERN_BIG, LANTERN_PAL],
   christmas_snowman: [SNOWMAN, SNOWMAN_PAL],
   christmas_gifts: [GIFTS, GIFTS_PAL],
+  christmas_snowfield: [SNOWFIELD, SNOWFIELD_PAL],
 };
 
 function ArtSvg({ art, pal }: { art: Art; pal: ArtPal }) {
@@ -205,19 +225,60 @@ export function itemName(x: (typeof WORDS)[Lang], item: EventItem) {
   return cover ? x.covers[cover] : x.items[item as DecoItem];
 }
 
+/** An item's picture: a decoration's pixel art, or the cover itself. */
+export function ItemArt({ item }: { item: EventItem }) {
+  const cover = coverOf(item);
+  if (cover) return <Cover id={cover} />;
+  const art = DECO_ART[item as DecoItem];
+  return art ? <ArtSvg art={art[0]} pal={art[1]} /> : null;
+}
+
 function Item({ item, at }: { item: EventItem; at: number }) {
   const x = WORDS[useLang()];
   const cover = coverOf(item);
   const moving = cover ? COVERS.find((c) => c.id === cover)?.moving : false;
+  const scenery = !cover && isScenery(item.replace(/^christmas_/, ''));
   return (
     <li className={`xev-item ${cover ? 'is-cover' : 'is-deco'}`} style={{ '--at': at } as CSSProperties}>
-      <span className="xev-art">{cover ? <Cover id={cover} /> : <ArtSvg art={DECO_ART[item as DecoItem][0]} pal={DECO_ART[item as DecoItem][1]} />}</span>
+      <span className="xev-art">
+        <ItemArt item={item} />
+      </span>
       <span className="xev-item-name">{itemName(x, item)}</span>
       <span className="xev-item-kind">
-        {cover ? x.cover : x.deco}
+        {cover ? x.cover : scenery ? x.scenery : x.deco}
         {moving && <b> · {x.moves}</b>}
       </span>
     </li>
+  );
+}
+
+/**
+ * A finished task's Claim button. `onClaim` returns why it couldn't, or null; once claimed, the
+ * task's items are in the progress and the button goes (the task says "Claimed").
+ */
+export function ClaimButton({ task, onClaim, className = '' }: { task: EventTask; onClaim(id: string): Promise<string | null>; className?: string }) {
+  const x = WORDS[useLang()];
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const err = await onClaim(task.id);
+    setBusy(false);
+    setError(err);
+  };
+  return (
+    <>
+      <button type="button" className={`btn btn-primary xev-claim ${className}`} disabled={busy} aria-label={x.claimName(x.task(task))} onClick={() => void go()}>
+        {busy ? x.claiming : x.claim}
+      </button>
+      {error && (
+        <p className="form-error xev-claim-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -290,6 +351,7 @@ export default function ChristmasEvent({
   isAdmin,
   released,
   onRelease,
+  onClaim,
   onClose,
 }: {
   /** null while it's being counted */
@@ -300,6 +362,8 @@ export default function ChristmasEvent({
   released: readonly Release[];
   /** the admin's button: releases everything (`on`) or takes it all back; returns why it couldn't, or null */
   onRelease?: (on: boolean) => Promise<string | null>;
+  /** claims a finished task's items; returns why it couldn't, or null */
+  onClaim?: (task: string) => Promise<string | null>;
   onClose(): void;
 }) {
   const t = useT();
@@ -365,13 +429,20 @@ export default function ChristmasEvent({
             <ol className="xev-tasks">
               {(progress?.tasks ?? []).map((task) => {
                 const p = taskProgress(task, days, progress?.from, progress?.until);
+                const got = !!progress && claimedTask(task, progress.owned);
+                const ready = p.done && !got;
                 return (
-                  <li key={task.id} className={`xev-task is-${task.rarity} ${p.done ? 'is-done' : ''}`}>
+                  <li key={task.id} className={`xev-task is-${task.rarity} ${p.done ? 'is-done' : ''} ${ready ? 'is-ready' : ''} ${got ? 'is-claimed' : ''}`}>
                     <div className="xev-task-top">
                       <span className={`xev-rarity is-${task.rarity}`}>{x.rarity[task.rarity]}</span>
                       <h4 className="xev-task-name">{x.task(task)}</h4>
-                      <span className="xev-task-state">{p.done ? `✓ ${x.won}` : x.days(p.have, p.need)}</span>
+                      <span className="xev-task-state">{got ? `✓ ${x.claimed}` : ready ? x.ready : x.days(p.have, p.need)}</span>
                     </div>
+                    {ready && onClaim && (
+                      <div className="xev-claim-row">
+                        <ClaimButton task={task} onClaim={onClaim} />
+                      </div>
+                    )}
                     <div className="xev-bar" role="progressbar" aria-label={x.task(task)} aria-valuemin={0} aria-valuemax={p.need} aria-valuenow={p.have}>
                       <span style={{ width: `${(100 * p.have) / p.need}%` }} />
                     </div>

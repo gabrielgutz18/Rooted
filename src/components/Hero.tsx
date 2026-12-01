@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { Scene, type FreeArea, type Period } from '../scene/engine';
 import { stageFor, VERSES } from '../lib/growth';
 import { useT } from '../lib/i18n';
@@ -85,12 +85,16 @@ interface Props {
   /** On the land beside the tree, with anything else. */
   snowman?: boolean;
   gifts?: boolean;
+  /** The snowy plain: snow over the land around the tree (scenery). */
+  snowfield?: boolean;
+  /** Small buttons beside the greeting in the top-left corner (the Christmas event's, src/components/EventButtons.tsx). */
+  corner?: ReactNode;
   onBack?: () => void;
   onPeriod(p: Period): void;
   ref?: Ref<HeroHandle>;
 }
 
-export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, visit = null, lights = null, balls = null, ornament = null, snowman = false, gifts = false, onBack, onPeriod, ref }: Props) {
+export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, visit = null, lights = null, balls = null, ornament = null, snowman = false, gifts = false, snowfield = false, corner, onBack, onPeriod, ref }: Props) {
   const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -119,7 +123,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }
 
   useEffect(() => {
-    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts });
+    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield });
     s.onPeriod = (p) => {
       setPeriod(p);
       onPeriod(p);
@@ -140,8 +144,8 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }, []);
 
   useEffect(() => {
-    if (scene.current) scene.current.state = { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts };
-  }, [points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts]);
+    if (scene.current) scene.current.state = { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield };
+  }, [points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield]);
 
   // the cards change: showing or hiding the streak card, visiting a friend
   useEffect(() => {
@@ -226,6 +230,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
         ) : (
           <div className="hero-chip">{t.greeting[period]}</div>
         )}
+        {corner}
       </div>
 
       <div className="hero-hud">

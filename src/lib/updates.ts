@@ -590,15 +590,15 @@ export const WAITING: Update[] = [
       {
         heading: { en: 'Christmas tasks', tl: 'Mga pamaskong gawain' },
         text: {
-          en: 'Open Menu → More → Christmas event to see every task and how far you have got. Coming back on 1, 2 and 5 days wins the common items. Writing 3, 5 or 7 faith notes in a day wins the rare and legendary ones. The days don’t need to be in a row, and what you win stays yours.',
-          tl: 'Buksan ang Menu → Iba pa → Pamaskong event para makita ang bawat gawain at kung gaano ka na kalayo. Ang pagbabalik sa 1, 2 at 5 araw ay nananalo ng mga karaniwang item. Ang pagsusulat ng 3, 5 o 7 tala ng pananampalataya sa isang araw ay nananalo ng mga bihira at maalamat. Hindi kailangang magkakasunod ang mga araw, at sa iyo na ang mapanalunan mo.',
+          en: 'Press the little list beside the greeting on your tree to see every task and how far you have got (the little tree beside it opens the whole event). Coming back on 1, 2 and 5 days wins the common items. Writing 3, 5 or 7 faith notes in a day wins the rare and legendary ones. When a task is done, a red dot shows on the list: press Claim, and its items are yours to keep. The days don’t need to be in a row.',
+          tl: 'Pindutin ang maliit na listahan sa tabi ng pagbati sa iyong puno para makita ang bawat gawain at kung gaano ka na kalayo (binubuksan ng maliit na puno sa tabi nito ang buong event). Ang pagbabalik sa 1, 2 at 5 araw ay nananalo ng mga karaniwang item. Ang pagsusulat ng 3, 5 o 7 tala ng pananampalataya sa isang araw ay nananalo ng mga bihira at maalamat. Kapag tapos na ang isang gawain, may pulang tuldok sa listahan: pindutin ang Kunin, at sa iyo na ang mga item nito. Hindi kailangang magkakasunod ang mga araw.',
         },
         pictures: [
           {
             src: xmasEvent,
             alt: {
-              en: 'The Christmas event: each task with a progress bar and the items it wins, the first ones marked Won',
-              tl: 'Ang Pamaskong event: bawat gawain na may progress bar at ang mga item na napapanalunan nito, may tatak na Napanalunan ang mga una',
+              en: 'The tasks beside the tree: a red dot on the list, finished tasks with a Claim button, the rest with a progress bar and the items they win',
+              tl: 'Ang mga gawain sa tabi ng puno: may pulang tuldok sa listahan, may button na Kunin ang mga tapos na, at may progress bar at mga item ang iba',
             },
           },
         ],
@@ -606,15 +606,15 @@ export const WAITING: Update[] = [
       {
         heading: { en: 'Decorations for your tree', tl: 'Mga dekorasyon para sa iyong puno' },
         text: {
-          en: 'Christmas lights, Christmas balls, a star, candy canes, lanterns, a snowman and gifts. One decoration hangs in your tree at a time; the snowman and the gifts stand beside it. Find them in Menu → Decorations.',
-          tl: 'Christmas lights, Christmas ball, bituin, candy cane, lampara, snowman at mga regalo. Isang dekorasyon lang ang nakasabit sa iyong puno sa isang pagkakataon; nakatayo sa tabi nito ang snowman at ang mga regalo. Makikita ang mga ito sa Menu → Mga dekorasyon.',
+          en: 'Christmas lights, Christmas balls, a star, candy canes, lanterns, a snowman and gifts, and a snowy plain that covers the land around your tree in snow, with snow on its leaves and branches. One decoration hangs in your tree at a time; the snowman and the gifts stand beside it. Find them in Menu → Decorations.',
+          tl: 'Christmas lights, Christmas ball, bituin, candy cane, lampara, snowman at mga regalo, at isang maniyebeng kapatagan na tumatakip ng niyebe sa lupain sa paligid ng iyong puno, may niyebe pa sa mga dahon at sanga nito. Isang dekorasyon lang ang nakasabit sa iyong puno sa isang pagkakataon; nakatayo sa tabi nito ang snowman at ang mga regalo. Makikita ang mga ito sa Menu → Mga dekorasyon.',
         },
         pictures: [
           {
             src: xmasDecorations,
             alt: {
-              en: 'A sakura at night with gold stars hung in it, a snowman and a pile of gifts beside it, under falling snow',
-              tl: 'Isang sakura sa gabi na may nakasabit na gintong mga bituin, may snowman at tumpok ng mga regalo sa tabi nito, sa ilalim ng bumabagsak na niyebe',
+              en: 'A sakura at night on a snowy plain, snow on its blossoms, with gold stars hung in it and a snowman and a pile of gifts beside it, under falling snow',
+              tl: 'Isang sakura sa gabi sa maniyebeng kapatagan, may niyebe sa mga bulaklak nito, may nakasabit na gintong mga bituin at may snowman at tumpok ng mga regalo sa tabi nito, sa ilalim ng bumabagsak na niyebe',
             },
           },
         ],
@@ -622,15 +622,15 @@ export const WAITING: Update[] = [
       {
         heading: { en: 'Profile covers', tl: 'Mga profile cover' },
         text: {
-          en: 'A picture behind your name in your friends’ Friends lists, on your profile card and at the top of your profile. The legendary ones move: a shooting star, a waving snowman, and David and Goliath. Pick yours in Menu → Profile customization.',
-          tl: 'Isang larawan sa likod ng iyong pangalan sa listahan ng Mga Kaibigan ng iyong mga kaibigan, sa iyong profile card at sa itaas ng iyong profile. Gumagalaw ang mga maalamat: isang bulalakaw, isang kumakaway na snowman, at si David at Goliath. Piliin ang sa iyo sa Menu → I-customize ang profile.',
+          en: 'A picture behind your name in your friends’ Friends lists, on your profile card and at the top of your profile. The legendary ones move: a shooting star, a waving snowman, David and Goliath, and Jesus throwing candy canes into the air. Pick yours in Menu → Profile customization.',
+          tl: 'Isang larawan sa likod ng iyong pangalan sa listahan ng Mga Kaibigan ng iyong mga kaibigan, sa iyong profile card at sa itaas ng iyong profile. Gumagalaw ang mga maalamat: isang bulalakaw, isang kumakaway na snowman, si David at Goliath, at si Hesus na naghahagis ng mga candy cane sa hangin. Piliin ang sa iyo sa Menu → I-customize ang profile.',
         },
         pictures: [
           {
             src: xmasCovers,
             alt: {
-              en: 'Three friends in the Friends list, each with a cover behind their name: a shooting star, a cat in a Santa hat, and gifts',
-              tl: 'Tatlong kaibigan sa listahan ng Mga Kaibigan, bawat isa may cover sa likod ng pangalan: bulalakaw, pusang may sombrero ni Santa, at mga regalo',
+              en: 'Three friends in the Friends list, each with a cover behind their name: a shooting star, a cat with a gift, and gifts',
+              tl: 'Tatlong kaibigan sa listahan ng Mga Kaibigan, bawat isa may cover sa likod ng pangalan: bulalakaw, pusang may dalang regalo, at mga regalo',
             },
           },
         ],

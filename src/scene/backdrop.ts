@@ -1,7 +1,10 @@
 // The still part of the world, baked once per size, time of day and kind of tree: a dithered
 // sky, then the tree's native land (src/scene/lands.ts): far mountains, water, hills with a
 // landmark and small trees of the same kind in the distance, the meadow and a cross-section
-// of soil.
+// of soil. With the snowy plain (scenery, src/lib/decor.ts) snow covers it all: the hills, the
+// meadow, the grass edge and the tops of the little trees, the mountains wear more of it, and a
+// lake freezes over. The soil underneath stays as it is. The snow on the tree itself is drawn by
+// snowOnTree and capClump in src/scene/engine.ts.
 
 import { landOf, type Land, type Landmark } from './lands';
 import { bayer, clamp, gradeAll, grade, h2, hex, mixc, noise1, noise2, type Grade, type PSprite } from './raster';
@@ -33,8 +36,16 @@ const FAR_COLORS: Record<string, { c: [string, string, string]; haze: number }> 
   spires: { c: ['#46585e', '#5c7076', '#7a8e90'], haze: 0.32 },
 };
 
-/** lxP: where the light comes from on the hills (-1 left … 1 right). */
-export function buildBackdrop(W: number, H: number, gy: number, stops: [string, string, string], G: Grade, lxP: number, sp: Species): Backdrop {
+/**
+ * The snowy plain's whites: never the snowman's own '#eef4fc' (the decoration tests count his
+ * pixels), and a little blue in the shade.
+ */
+const SNOW_HILLS: [string, string] = ['#e4ecf6', '#c6d4e6'];
+const SNOW_MEADOW: [string, string, string] = ['#e6eef8', '#f1f6fb', '#f6f9fd']; // the snow, wind-swept patches, its top line
+const SNOW_EDGE: [string, string, string] = ['#f6f9fd', '#dce6f1', '#c0cfe0'];
+
+/** lxP: where the light comes from on the hills (-1 left … 1 right); wintry: the snowy plain. */
+export function buildBackdrop(W: number, H: number, gy: number, stops: [string, string, string], G: Grade, lxP: number, sp: Species, wintry = false): Backdrop {
   const land: Land = landOf(sp.id);
   const px = new Uint32Array(W * H);
   const top = new Int16Array(W).fill(gy);
@@ -86,7 +97,8 @@ export function buildBackdrop(W: number, H: number, gy: number, stops: [string, 
         const k = Math.min(2, Math.max(0, Math.floor(light * 2.99 + (bayer(x, y) - 0.5) * 0.45)));
         const depth = (y - t0) / Math.max(1, gy - t0);
         let col = depth * 2 + (bayer(x, y) - 0.5) * 0.4 > 1 ? hazy[k] : cols[k];
-        if (snowy?.(x, y, t0)) col = k >= 1 ? snow : mixc(snow, cols[0], 0.4);
+        // the snowy plain: snow down the upper part of every range, with a ragged edge
+        if (snowy?.(x, y, t0) || (wintry && y - t0 < Math.max(2, (gy - t0) * 0.42) + (noise1(x * 0.35, 19) - 0.5) * 6)) col = k >= 1 ? snow : mixc(snow, cols[0], 0.4);
         px[y * W + x] = col;
       }
       top[x] = Math.min(top[x], t0);
@@ -232,12 +244,18 @@ export function buildBackdrop(W: number, H: number, gy: number, stops: [string, 
   // ----- a lake or river, reflecting the mountains -----
   const waterTop = gy - Math.round(H * 0.1);
   if (land.water) {
-    const tint = fade(grade(hex('#4a78a8'), G), 0.35);
-    const shine = fade(grade(hex('#dcecf6'), G), 0.3);
+    const tint = fade(grade(hex(wintry ? '#a8c4dc' : '#4a78a8'), G), 0.35);
+    const shine = fade(grade(hex(wintry ? '#f2f7fc' : '#dcecf6'), G), 0.3);
     for (let y = waterTop; y < gy; y++)
       for (let x = 0; x < W; x++) {
         const my = waterTop - (y - waterTop) - 1;
         const above = my >= 0 ? px[my * W + x] : horizon;
+        if (wintry) {
+          // frozen over: a faint reflection under the ice, and long flat streaks of light on it
+          const streak = noise2(x * 0.05, y * 1.6, 61) + (bayer(x, y) - 0.5) * 0.15;
+          px[y * W + x] = streak > 0.7 ? shine : mixc(above, tint, 0.8);
+          continue;
+        }
         const ripple = noise2(x * 0.18, y * 0.9, 61) + (bayer(x, y) - 0.5) * 0.2;
         px[y * W + x] = ripple > 0.72 ? mixc(shine, tint, 0.4) : mixc(above, tint, 0.55);
       }
@@ -250,8 +268,8 @@ export function buildBackdrop(W: number, H: number, gy: number, stops: [string, 
   const afloat = !!land.water && FLOATS.includes(land.landmark);
   const dip = (x: number) => (afloat ? clamp(Math.abs(x - markX) / (H * 0.14), 0, 1) ** 2 : 1);
   const midTop = (x: number) => gy - Math.round(H * (hl.base + hl.amp * fbm(U(x) * hl.freq + 90, 21)) * dip(x));
-  const [hA, hB] = gradeAll(hl.colors, G).map((c) => fade(c, 0.24));
-  const [tLip, tDark] = gradeAll(['#86c060', '#3f7a38'], G).map((c) => fade(c, 0.22));
+  const [hA, hB] = gradeAll(wintry ? SNOW_HILLS : hl.colors, G).map((c) => fade(c, wintry ? 0.16 : 0.24));
+  const [tLip, tDark] = gradeAll(wintry ? ['#f6f9fd', '#a6b6ca'] : ['#86c060', '#3f7a38'], G).map((c) => fade(c, 0.22));
   const step = Math.max(2, Math.round(2.2 * u)); // rice terrace height
   for (let x = 0; x < W && !land.beach; x++) {
     const t0 = midTop(x);
@@ -273,6 +291,7 @@ export function buildBackdrop(W: number, H: number, gy: number, stops: [string, 
   const trunkC = grade(hex(sp.birch ? '#e8e4dc' : sp.bark[1]), G);
   const fruitC = sp.fruit ? grade(hex(sp.fruit), G) : 0;
   const flowerC = sp.flower ? grade(hex(sp.flower), G) : 0;
+  const [snowTop, snowSide] = gradeAll(['#f6f9fd', '#d2deec'], G); // snow lying on the little trees
   const mini = (x0: number, cy: number, r: number, haze: number, evergreen: boolean) => {
     const shape = evergreen ? 'pine' : sp.foliage === 'pine' ? 'pine' : sp.birch ? 'birch' : sp.foliage;
     const [dk, md, lt] = (evergreen ? pineLeaf : leaf).map((c) => fade(c, haze));
@@ -317,6 +336,12 @@ export function buildBackdrop(W: number, H: number, gy: number, stops: [string, 
         if (shape === 'willow' && dy > 0 && (x & 1)) c = dk; // hanging strands
         if (!evergreen && fruitC && h2(x, y + 7) < 0.07) c = fade(fruitC, haze);
         if (!evergreen && flowerC && sp.foliage === 'blossom' && h2(x, y + 9) < 0.06) c = fade(flowerC, haze);
+        // the snowy plain: snow on the tops and the lit sides
+        if (wintry) {
+          const lie = v + (shape === 'pine' && (dy & 1) === 0 ? 0.35 : 0) - dy / r * 0.25;
+          if (lie > 0.45) c = fade(snowTop, haze);
+          else if (lie > 0.2 && bayer(x, y) < 0.5) c = fade(snowSide, haze);
+        }
         px[y * W + x] = c;
         if (y < top[x]) top[x] = y;
       }
@@ -363,7 +388,7 @@ export function buildBackdrop(W: number, H: number, gy: number, stops: [string, 
   }
 
   // ----- near meadow (on a beach: foam where the waves run up, damp sand, then dry sand) -----
-  const [mB, mA, mC] = gradeAll(land.meadow ?? ['#58963f', '#6aa84e', '#7cba58'], G);
+  const [mB, mA, mC] = gradeAll(wintry ? SNOW_MEADOW : (land.meadow ?? ['#58963f', '#6aa84e', '#7cba58']), G);
   const [foam, foamDk, wet] = gradeAll(['#f6fcfa', '#cfe8ea', '#b8995e'], G);
   for (let x = 0; x < W; x++) {
     const t0 = nearTop(x);
@@ -380,7 +405,7 @@ export function buildBackdrop(W: number, H: number, gy: number, stops: [string, 
   }
 
   // ----- grass edge and soil (on a beach, sand all the way down) -----
-  const [g0, g1, g2] = gradeAll(land.beach ? ['#f2dfb0', '#e2c890', '#cdb078'] : ['#86c85a', '#4f9a3c', '#2f6a2e'], G);
+  const [g0, g1, g2] = gradeAll(wintry ? SNOW_EDGE : land.beach ? ['#f2dfb0', '#e2c890', '#cdb078'] : ['#86c85a', '#4f9a3c', '#2f6a2e'], G);
   const soil = gradeAll(land.beach ? ['#d6b87e', '#c8a870', '#b89662', '#a48454', '#8c7046'] : ['#6a4630', '#5a3b28', '#4a3020', '#3a2418', '#2c1b12'], G);
   const soilH = H - gy;
   for (let y = gy; y < H; y++)

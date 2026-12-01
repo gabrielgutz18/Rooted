@@ -8,10 +8,13 @@
 //   Standing on the land beside the tree (src/scene/land-decor.ts):
 //   - the snowman (common)
 //   - gifts (common)
+//   Scenery, the land itself (src/scene/backdrop.ts draws it):
+//   - the snowy plain (common): snow over the hills, the meadow and the little trees far off
 //
 // The rule: ONE hanging decoration per tree (the lights, the balls, the star, the candy canes or the
 // lanterns: hanging one takes the others down), and as many land ones as you like with it, e.g. the
-// snowman, the gifts and the Christmas lights all at once (src/App.tsx keeps to it).
+// snowman, the gifts and the Christmas lights all at once (src/App.tsx keeps to it). The scenery
+// goes with all of them.
 //
 // Like the lights and balls, each is the admin's only until the admin releases it (src/lib/releases.ts),
 // kept on this device, and shown only on your own tree.
@@ -20,16 +23,19 @@ import type { Release } from './releases';
 
 export type Ornament = 'star' | 'canes' | 'lanterns';
 export type LandDeco = 'snowman' | 'gifts';
-export type Deco = Ornament | LandDeco;
+export type Scenery = 'snowfield';
+export type Deco = Ornament | LandDeco | Scenery;
 
 export const ORNAMENTS: Ornament[] = ['star', 'canes', 'lanterns'];
 export const LAND_DECOS: LandDeco[] = ['snowman', 'gifts'];
-export const DECOS: Deco[] = [...ORNAMENTS, ...LAND_DECOS];
+export const SCENERY: Scenery[] = ['snowfield'];
+export const DECOS: Deco[] = [...ORNAMENTS, ...LAND_DECOS, ...SCENERY];
 export const isOrnament = (d: string): d is Ornament => ORNAMENTS.includes(d as Ornament);
+export const isScenery = (d: string): d is Scenery => SCENERY.includes(d as Scenery);
 
 /** How rare each item is: shown on its tab and its frame. The lights are legendary, the balls common. */
 export type Rarity = 'common' | 'epic' | 'legendary';
-export const RARITY: Record<Deco, Rarity> = { star: 'epic', canes: 'common', lanterns: 'common', snowman: 'common', gifts: 'common' };
+export const RARITY: Record<Deco, Rarity> = { star: 'epic', canes: 'common', lanterns: 'common', snowman: 'common', gifts: 'common', snowfield: 'common' };
 
 /** Each item's own switch for the admin (Only me / Everyone). */
 export const RELEASE_OF: Record<Deco, Release> = {
@@ -38,12 +44,13 @@ export const RELEASE_OF: Record<Deco, Release> = {
   lanterns: 'christmas_lanterns',
   snowman: 'christmas_snowman',
   gifts: 'christmas_gifts',
+  snowfield: 'christmas_snowfield',
 };
 
 /** Which of them are up (hung on the tree, or standing beside it). */
 export type Decos = Record<Deco, boolean>;
 
-export const NO_DECOS: Decos = { star: false, canes: false, lanterns: false, snowman: false, gifts: false };
+export const NO_DECOS: Decos = { star: false, canes: false, lanterns: false, snowman: false, gifts: false, snowfield: false };
 
 /** Settings read back from storage, with anything malformed left out (put away). */
 export function readDecosValue(value: unknown): Decos {

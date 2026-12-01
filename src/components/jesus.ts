@@ -157,7 +157,7 @@ export const FRAMES = {
 };
 export type Frame = keyof typeof FRAMES;
 
-const PAL: Record<string, string> = {
+export const PAL: Record<string, string> = {
   o: '#120a18', // outline
   y: '#fff4c0', // halo
   Y: '#ffd866',

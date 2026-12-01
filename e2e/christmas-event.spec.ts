@@ -3,7 +3,8 @@
 // tries it out from Menu → More → Christmas event, where the "Release everything" button gives
 // every member the event, the decorations, the covers and the update notice at once (it asks
 // first). Once it's out, it replaces the teaser and opens by itself once for each member, then
-// the update notice about it. A member has an item once it's released AND they've won it.
+// the update notice about it. A member has an item once it's released AND they've won it AND
+// claimed it (the red dot on the tasks button beside the greeting, then Claim).
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
@@ -64,11 +65,12 @@ test('the admin tries the event out; nothing is released until they say so', asy
   await expect(ev.getByText('Testing · only you can see this')).toBeVisible();
   await expect(adminBox(page).getByRole('status')).toHaveText(/^Not released/);
   // every task, easiest first, each with the items it wins
-  await expect(ev.locator('.xev-task')).toHaveCount(10);
+  await expect(ev.locator('.xev-task')).toHaveCount(11);
   await expect(ev.locator('.xev-task-name').first()).toHaveText('Log in on 1 day');
-  await expect(ev.locator('.xev-task-name').last()).toHaveText('Write 7 faith notes a day on 5 days');
-  await expect(ev.locator('.xev-task').last()).toContainText('David and Goliath');
-  await expect(ev.locator('.xev-item')).toHaveCount(14);
+  await expect(ev.locator('.xev-task-name').last()).toHaveText('Write 7 faith notes a day on 7 days');
+  await expect(ev.locator('.xev-task').last()).toContainText('Jesus and the candy canes');
+  await expect(ev.locator('.xev-item')).toHaveCount(16);
+  await expect(ev.locator('.xev-task').first()).toContainText('Snowy plain');
   // Grace's notes on 3 days of the event count as 3 days logged in
   await expect(ev.locator('.xev-tally')).toContainText('Days you’ve logged in: 3');
   await expect(ev.locator('.xev-task', { hasText: 'Log in on 1 day' })).toHaveClass(/is-done/);
@@ -85,10 +87,11 @@ test('the admin tries the event out; nothing is released until they say so', asy
   await page.keyboard.press('Escape');
   await expect(board(page)).toHaveCount(0);
 
-  // Joy, a member, still has only the teaser
+  // Joy, a member, still has only the teaser (and no buttons beside the greeting)
   await signInAs(page, 'e2e-user-1');
   await page.waitForTimeout(800);
   await expect(board(page)).toHaveCount(0);
+  await expect(page.locator('.evb')).toHaveCount(0);
   await openMore(page);
   await expect(page.getByRole('button', { name: 'Christmas special' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Christmas event' })).toHaveCount(0);
@@ -131,6 +134,9 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(ev.locator('.xev-tally')).toContainText('Faith notes today: 3');
   await expect(ev.locator('.xev-task', { hasText: 'Log in on 2 days' })).toHaveClass(/is-done/);
   await expect(ev.locator('.xev-task', { hasText: 'Write 3 faith notes in one day' })).toHaveClass(/is-done/);
+  // done, but nothing is hers until she claims it
+  await expect(ev.locator('.xev-task', { hasText: 'Log in on 2 days' }).locator('.xev-task-state')).toHaveText('Done · ready to claim');
+  await expect(ev.getByRole('button', { name: 'Claim: Log in on 2 days' })).toBeVisible();
   await expect(ev.locator('.xev-task', { hasText: 'Write 5 faith notes in one day' }).locator('.xev-today')).toHaveText('Today: 3 of 5 notes');
   await page.waitForTimeout(1800); // the items light up
   await ev.screenshot({ path: `${SHOTS}/2-member-revealed.png` });
@@ -150,12 +156,34 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(page.getByRole('button', { name: 'Christmas special' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Christmas event' })).toBeVisible();
 
-  // her decorations: the ones she has won (balls, candy canes, the snowman), not the lights
+  // nothing claimed yet: no decorations
   await nav(page).getByRole('button', { name: /^Decorations/ }).click();
+  await expect(page.getByRole('button', { name: 'Christmas decorations' })).toHaveCount(0);
+
+  // her 3 finished tasks wait for her: a red dot on the tasks button beside the greeting
+  const tasksBtn = page.getByRole('button', { name: /^Your Christmas tasks/ });
+  await expect(tasksBtn).toHaveAccessibleName('Your Christmas tasks: 3 ready to claim');
+  await expect(page.locator('.evb-dot')).toHaveText('3');
+  await tasksBtn.click();
+  const tasks = page.getByRole('dialog', { name: 'Your Christmas tasks' });
+  await tasks.getByRole('button', { name: 'Claim: Log in on 1 day' }).click();
+  await expect(tasks.getByRole('status')).toContainText('Snowy plain and Christmas balls: yours now.');
+  await expect(page.locator('.evb-dot')).toHaveText('2');
+  await tasks.getByRole('button', { name: 'Claim: Log in on 2 days' }).click();
+  await tasks.getByRole('button', { name: 'Claim: Write 3 faith notes in one day' }).click();
+  await expect(page.locator('.evb-dot')).toHaveCount(0);
+  await expect(tasksBtn).toHaveAccessibleName('Your Christmas tasks');
+  await expect(tasks.locator('.evb-task.is-claimed')).toHaveCount(3);
+  await page.keyboard.press('Escape');
+  await expect(tasks).toHaveCount(0);
+
+  // her decorations: the ones she has claimed (balls, candy canes, the snowman, the snowy plain), not
+  // the lights (the Decorations note is still open from before)
   await page.getByRole('button', { name: 'Christmas decorations' }).click();
   const decor = page.getByRole('region', { name: 'Decorations' });
-  await expect(decor.getByRole('tab')).toHaveCount(3);
+  await expect(decor.getByRole('tab')).toHaveCount(4);
   await expect(decor.getByRole('tab', { name: /^Snowman/ })).toBeVisible();
+  await expect(decor.getByRole('tab', { name: /^Snowy plain/ })).toBeVisible();
   await expect(decor.getByRole('tab', { name: /^Christmas lights/ })).toHaveCount(0);
   await decor.getByRole('button', { name: /Back/ }).click();
 
@@ -168,7 +196,10 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(custom.locator('.custom-tile', { hasText: 'David and Goliath' }).locator('.custom-task')).toHaveText(
     'Locked: Write 7 faith notes a day on 5 days · 0 of 5 days',
   );
-  await expect(custom.locator('.custom-tile.is-locked')).toHaveCount(6);
+  await expect(custom.locator('.custom-tile', { hasText: 'Jesus and the candy canes' }).locator('.custom-task')).toHaveText(
+    'Locked: Write 7 faith notes a day on 7 days · 0 of 7 days',
+  );
+  await expect(custom.locator('.custom-tile.is-locked')).toHaveCount(7);
   await custom.locator('.custom-tile', { hasText: 'Gifts' }).click();
   await expect(custom.locator('.cover-card canvas')).toHaveAttribute('data-cover', 'gifts');
   await page.waitForTimeout(800);
@@ -190,6 +221,7 @@ test('released: each member sees the event once, then its update; items come by 
   await signInAs(page, 'e2e-user-1');
   await page.waitForTimeout(800);
   await expect(board(page)).toHaveCount(0);
+  await expect(page.locator('.evb')).toHaveCount(0);
   await openMore(page);
   await expect(page.getByRole('button', { name: 'Christmas special' })).toBeVisible();
   await nav(page).getByRole('button', { name: /^Decorations/ }).click();

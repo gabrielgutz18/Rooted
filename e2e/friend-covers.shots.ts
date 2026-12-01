@@ -9,7 +9,7 @@ import { seed } from './seed';
 const SHOTS = `e2e/screenshots/${process.env.DIR ?? 'friend-covers'}`;
 test.describe.configure({ timeout: 120_000 });
 
-const COVERS = ['gifts', 'snowman', 'tree', 'cat', 'star', 'waving', 'david'];
+const COVERS = ['gifts', 'snowman', 'tree', 'cat', 'star', 'waving', 'david', 'jesus'];
 
 async function open(page: Page, hour: number) {
   await seed(page, [

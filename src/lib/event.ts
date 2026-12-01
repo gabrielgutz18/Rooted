@@ -1,7 +1,9 @@
 // The Christmas event (December 2026): members win the Christmas items by doing tasks: coming back
 // on a few days for the common ones, many faith notes a day for the rare and legendary ones. There
-// are no points to spend and no shop. Each item unlocks by itself the moment its task is done, and
-// stays for good.
+// are no points to spend and no shop. Once a task is done, its items wait to be claimed: a red dot
+// on the tasks button beside the tree (src/components/EventButtons.tsx) says so, and Claim there
+// or on the event page makes them yours, for good. The database checks the task again before it
+// gives anything (claim_task, supabase/migrations/20261201000001_event_claims.sql).
 //
 // The database counts the days (supabase/migrations/20261201000000_christmas_event.sql): a day the
 // member opens the app (a check-in), and how many faith notes arrived that day. It never reads a
@@ -24,7 +26,8 @@ export type DecoItem =
   | 'christmas_canes'
   | 'christmas_lanterns'
   | 'christmas_snowman'
-  | 'christmas_gifts';
+  | 'christmas_gifts'
+  | 'christmas_snowfield';
 export type CoverItem = `cover_${CoverId}`;
 export type EventItem = DecoItem | CoverItem;
 export type TaskRarity = 'common' | 'rare' | 'legendary';
@@ -48,7 +51,7 @@ export const EVENT_UNTIL = CHRISTMAS_UNTIL;
  * shows the database's when it has them). The parol, when it's built, joins the 5-notes task.
  */
 export const TASKS: EventTask[] = [
-  { id: 'login_1', kind: 'login', days: 1, notes: 0, rarity: 'common', items: ['christmas_balls'] },
+  { id: 'login_1', kind: 'login', days: 1, notes: 0, rarity: 'common', items: ['christmas_snowfield', 'christmas_balls'] },
   { id: 'login_2', kind: 'login', days: 2, notes: 0, rarity: 'common', items: ['christmas_canes', 'cover_gifts'] },
   { id: 'login_5', kind: 'login', days: 5, notes: 0, rarity: 'common', items: ['christmas_lanterns', 'christmas_gifts', 'cover_snowman'] },
   { id: 'notes_3x1', kind: 'notes', days: 1, notes: 3, rarity: 'rare', items: ['christmas_snowman'] },
@@ -58,6 +61,7 @@ export const TASKS: EventTask[] = [
   { id: 'notes_7x3', kind: 'notes', days: 3, notes: 7, rarity: 'legendary', items: ['cover_star'] },
   { id: 'login_15', kind: 'login', days: 15, notes: 0, rarity: 'legendary', items: ['cover_waving'] },
   { id: 'notes_7x5', kind: 'notes', days: 5, notes: 7, rarity: 'legendary', items: ['cover_david'] },
+  { id: 'notes_7x7', kind: 'notes', days: 7, notes: 7, rarity: 'legendary', items: ['cover_jesus'] },
 ];
 
 const DECO_ITEMS: DecoItem[] = [
@@ -68,6 +72,7 @@ const DECO_ITEMS: DecoItem[] = [
   'christmas_lanterns',
   'christmas_snowman',
   'christmas_gifts',
+  'christmas_snowfield',
 ];
 export const isEventItem = (v: unknown): v is EventItem =>
   typeof v === 'string' && (DECO_ITEMS.includes(v as DecoItem) || /^cover_[a-z]+$/.test(v));
@@ -88,7 +93,7 @@ export interface EventDay {
 export interface EventProgress {
   tasks: EventTask[];
   days: EventDay[];
-  /** what they've won (kept even if a task's numbers change later) */
+  /** what they've claimed (kept even if a task's numbers change later) */
   owned: EventItem[];
   /** the event's first and last days, and today, by the counting clock */
   from: string;
@@ -105,10 +110,17 @@ export function taskProgress(t: EventTask, days: EventDay[], from = EVENT_FROM, 
   return { have: Math.min(have, t.days), need: t.days, done: have >= t.days };
 }
 
-/** What the tasks done so far have won. */
+/** What the tasks done so far have won (claimed or not). */
 export function wonBy(tasks: EventTask[], days: EventDay[], from = EVENT_FROM, until = EVENT_UNTIL): EventItem[] {
   return [...new Set(tasks.filter((t) => taskProgress(t, days, from, until).done).flatMap((t) => t.items))];
 }
+
+/** A task's items are all claimed (a task with no items counts as claimed). */
+export const claimedTask = (t: EventTask, owned: readonly EventItem[]) => t.items.every((i) => owned.includes(i));
+
+/** The tasks that are done but not claimed yet: each one waits for its Claim button. */
+export const claimable = (p: EventProgress | null): EventTask[] =>
+  p ? p.tasks.filter((t) => !claimedTask(t, p.owned) && taskProgress(t, p.days, p.from, p.until).done) : [];
 
 /** The task that wins an item (the first one, if several do). */
 export const taskFor = (tasks: EventTask[], item: EventItem) => tasks.find((t) => t.items.includes(item)) ?? null;

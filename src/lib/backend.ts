@@ -142,8 +142,10 @@ export interface Backend {
   setReleased(what: Release, on: boolean): Promise<void>;
   /** The Christmas event (src/lib/event.ts): today counts as a day logged in (during the event); returns the progress. Throws NEEDS_EVENT before that database update. */
   checkIn(): Promise<EventProgress>;
-  /** The Christmas event's tasks, your days and the items you've won. Throws NEEDS_EVENT before that database update. */
+  /** The Christmas event's tasks, your days and the items you've claimed. Throws NEEDS_EVENT before that database update. */
   eventProgress(): Promise<EventProgress>;
+  /** Claims a finished task's items (the database checks the task first); returns the progress. Throws NEEDS_CLAIMS before that database update. */
+  claimTask(task: string): Promise<EventProgress>;
   /** Waits for a sign-in that is still unlocking, then says whether notes can be read here. */
   noteLock(): Promise<NoteLock>;
   /** Unlocks notes with the password (setting up encryption the first time; then a recovery key is returned). */
@@ -174,6 +176,10 @@ const COVERS_NOT_OUT = "Profile covers aren't out yet.";
 const COVER_NOT_OWNED = "That cover isn't yours yet.";
 /** Thrown by checkIn and eventProgress until the Christmas event's migration has been run. */
 export const NEEDS_EVENT = 'The Christmas event needs the latest database update (supabase/migrations/20261201000000_christmas_event.sql). Run it in the SQL Editor.';
+
+/** Thrown by claimTask until the claims migration has been run. */
+export const NEEDS_CLAIMS = 'Claiming needs the latest database update (supabase/migrations/20261201000001_event_claims.sql). Run it in the SQL Editor.';
+const TASK_NOT_DONE = "That task isn't done yet.";
 
 /** The database's answer from event_progress / check_in, checked. */
 function readProgress(v: unknown): EventProgress {
@@ -698,6 +704,15 @@ function cloud(): Backend {
       if (error) throw missing(error) || error.code === 'PGRST202' || error.code === '42883' ? new Error(NEEDS_EVENT) : error;
       return readProgress(data);
     },
+    async claimTask(task) {
+      const { data, error } = await sb.rpc('claim_task', { task });
+      if (error) {
+        if (missing(error) || error.code === 'PGRST202' || error.code === '42883') throw new Error(NEEDS_CLAIMS);
+        if (error.hint === 'task_not_done') throw new Error(TASK_NOT_DONE);
+        throw error;
+      }
+      return readProgress(data);
+    },
     async noteLock() {
       await vault.unlockSettled();
       const user = await currentUser();
@@ -763,14 +778,16 @@ interface LocalDB {
   released?: Release[];
   /** the Christmas event: each person's days logged in (YYYY-MM-DD), by user id */
   checkIns?: Record<string, string[]>;
+  /** the Christmas event: the items each person has claimed, by user id */
+  owned?: Record<string, string[]>;
 }
 
 const KEY = 'rooted.v2';
 
-/** Trial mode's Christmas event progress, from the device's notes and check-ins. */
+/** Trial mode's Christmas event progress, from the device's notes, check-ins and claims. */
 function localProgress(db: LocalDB, id: string): EventProgress {
   const days = daysFrom(db.entries.filter((e) => e.user_id === id), db.checkIns?.[id] ?? []);
-  return { ...noProgress(), days, owned: wonBy(TASKS, days) };
+  return { ...noProgress(), days, owned: (db.owned?.[id] ?? []).filter(isEventItem) };
 }
 
 function local(): Backend {
@@ -1027,6 +1044,17 @@ function local(): Backend {
     async eventProgress() {
       const db = read();
       return localProgress(db, me(db));
+    },
+    async claimTask(task) {
+      const db = read();
+      const id = me(db);
+      const t = TASKS.find((x) => x.id === task);
+      if (!t) throw new Error("There's no such task.");
+      const p = localProgress(db, id);
+      if (!wonBy([t], p.days).length) throw new Error(TASK_NOT_DONE);
+      db.owned = { ...db.owned, [id]: [...new Set([...p.owned, ...t.items])] };
+      write(db);
+      return localProgress(read(), id);
     },
     // Trial mode never sends notes anywhere, so there is nothing to lock.
     async noteLock() {

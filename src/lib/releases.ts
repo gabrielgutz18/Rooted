@@ -1,6 +1,6 @@
 // Releasing what's being tried out. A new item (the Christmas lights, src/lib/lights.ts, the
-// Christmas balls, src/lib/balls.ts, and the star, candy canes, lanterns, snowman and gifts,
-// src/lib/decor.ts) is the admin's only while it's tried out. The admin's switch in its panel
+// Christmas balls, src/lib/balls.ts, and the star, candy canes, lanterns, snowman, gifts and the
+// snowy plain, src/lib/decor.ts) is the admin's only while it's tried out. The admin's switch in its panel
 // (Only me / Everyone) releases it to every member, or takes it back.
 //
 // The database keeps what's released (app_releases, supabase/migrations/20261124000000_releases.sql):
@@ -16,6 +16,7 @@ export type Release =
   | 'christmas_lanterns'
   | 'christmas_snowman'
   | 'christmas_gifts'
+  | 'christmas_snowfield' // the snowy plain: scenery, snow over the land around the tree (src/lib/decor.ts)
   | 'profile_covers' // every profile cover at once (src/lib/covers.ts), not a decoration
   | 'christmas_event'; // the Christmas event itself: its tasks (src/lib/event.ts), its update notice, the revealed teaser
 export const RELEASES: Release[] = [
@@ -26,6 +27,7 @@ export const RELEASES: Release[] = [
   'christmas_lanterns',
   'christmas_snowman',
   'christmas_gifts',
+  'christmas_snowfield',
   'profile_covers',
   'christmas_event',
 ];

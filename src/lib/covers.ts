@@ -1,13 +1,13 @@
 // Profile covers (Menu → Profile customization): a picture across the top of your card. Friends
 // see it behind your name in their Friends list, on your profile card (hover over you, or hold a
 // finger on you) and across the top of your profile page (src/components/ProfilePanel.tsx). The
-// Christmas edition: four plain ones and three legendary ones that move.
+// Christmas edition: four plain ones and four legendary ones that move.
 // The pictures are drawn in src/components/cover-art.ts.
 //
 // Like the decorations, they're the admin's only while they're tried out: the admin's switch
 // (Only me / Everyone, the release 'profile_covers' in src/lib/releases.ts) gives them to every
-// member. Until then nobody else sees a cover either, the admin's included. How members will earn
-// each one comes later; for now everyone who has covers has all of them.
+// member. Until then nobody else sees a cover either, the admin's included. Members win them with
+// the Christmas event's tasks (src/lib/event.ts).
 //
 // Which cover you chose is kept on your profile in the database (profiles.cover,
 // supabase/migrations/20261130000000_profile_covers.sql), so friends can see it. Until that update
@@ -33,6 +33,7 @@ export const COVERS: CoverInfo[] = [
   { id: 'star', rarity: 'legendary', moving: true },
   { id: 'waving', rarity: 'legendary', moving: true },
   { id: 'david', rarity: 'legendary', moving: true },
+  { id: 'jesus', rarity: 'legendary', moving: true },
 ];
 
 export const isCoverId = (v: unknown): v is CoverId => COVERS.some((c) => c.id === v);

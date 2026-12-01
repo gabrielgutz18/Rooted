@@ -1,21 +1,24 @@
 // Profile covers, drawn as pixel art (src/lib/covers.ts lists them, src/components/Cover.tsx shows
 // them). Each cover is a small scene, COVER_W × COVER_H art pixels, painted fresh for a moment in
-// time: the four plain ones never change, the three legendary ones move.
+// time: the four plain ones never change, the four legendary ones move.
 //
-// The people are drawn by hand like Jesus (src/components/jesus.ts): rows of letters, each letter
-// a colour from a palette, '.' empty, a dark outline round everything. Skies, hills, snow and the
+// The people and the cat are drawn by hand like Jesus (src/components/jesus.ts): rows of letters,
+// each letter a colour from a palette, '.' empty, a dark outline round everything. The Jesus cover
+// uses that very figure. Skies, hills, snow and the
 // like are worked out in code. Only fillRect and globalAlpha are used, so the same code can draw
 // into a canvas or (for a quick look while drawing) into a plain pixel buffer.
 
-export type CoverArt = 'gifts' | 'snowman' | 'tree' | 'cat' | 'star' | 'waving' | 'david';
+import { FRAMES as JESUS_FRAMES, PAL as JESUS_PAL } from './jesus';
+
+export type CoverArt = 'gifts' | 'snowman' | 'tree' | 'cat' | 'star' | 'waving' | 'david' | 'jesus';
 
 export const COVER_W = 128;
 export const COVER_H = 32;
 
 /** How long one turn of a moving cover lasts (ms); it starts over after that. */
-export const LOOP_MS: Partial<Record<CoverArt, number>> = { star: 4200, waving: 2800, david: 6400 };
+export const LOOP_MS: Partial<Record<CoverArt, number>> = { star: 4200, waving: 2800, david: 6400, jesus: 5600 };
 /** The moment shown when moving pictures are turned off (reduced motion). */
-export const STILL_MS: Record<CoverArt, number> = { gifts: 0, snowman: 0, tree: 0, cat: 0, star: 700, waving: 300, david: 900 };
+export const STILL_MS: Record<CoverArt, number> = { gifts: 0, snowman: 0, tree: 0, cat: 0, star: 700, waving: 300, david: 900, jesus: 400 };
 
 /** What a cover is painted on: a canvas's 2D context, or anything with the same two members. */
 export interface Pen {
@@ -829,6 +832,184 @@ function wavingSnowman(c: Pen, t: number) {
   snowfall(c, t, 8, 90, [9, 13], '#ffffff', 2);
 }
 
+// ---------- Jesus and the candy canes ----------
+
+// Jesus, the same figure as when He visits a tree (src/components/jesus.ts). The arms that hang
+// at His sides are taken off and drawn on again for each pose (limb), so He can hold the candy
+// canes up, throw them high into the air and catch them as they come down.
+const JX = 6; // where His body sits in each grid (room for His arms either side)
+const J_PAL: Pal = { ...JESUS_PAL, P: '#5a1e1e' };
+const J_BODY = JESUS_FRAMES.idle.map((row, y) => {
+  const r = row.slice(0, 20);
+  if (y === 16) return '..' + r.slice(2, 18) + '..';
+  if (y >= 17 && y <= 24) return '...' + r.slice(3, 17) + '...';
+  return r;
+});
+type JesusPose = 'hold' | 'up' | 'catch';
+type JesusFace = 'open' | 'shut' | 'joy';
+/**
+ * His right arm (on the left of the picture) in each pose, in His body's columns: shoulder, elbow
+ * and wrist, then the hand. His left arm is its mirror image.
+ */
+const J_ARMS: Record<JesusPose, { arm: [number, number][]; hand: [number, number] }> = {
+  hold: { arm: [[1, 17], [0, 20], [-2, 18]], hand: [-3, 16] },
+  up: { arm: [[1, 17], [-1, 13], [-3, 9]], hand: [-3, 7] },
+  catch: { arm: [[1, 17], [-1, 16], [-3, 14]], hand: [-4, 12] },
+};
+const jMirror = (x: number) => 18 - x; // a limb point on the other side (a limb is 2 pixels wide)
+
+function jesusGrid(pose: JesusPose, face: JesusFace): Grid {
+  const g = grid(JX * 2 + 20, 30);
+  const put = (r: string, x: number, s: string) => r.slice(0, x) + s + r.slice(x + s.length);
+  const body = J_BODY.map((r, y) => {
+    // eyes closed (a blink, or laughing), and His mouth open in a laugh
+    if (face !== 'open' && y === 9) return put(put(r, 8, 's'), 11, 's');
+    if (face !== 'open' && y === 10) return put(put(r, 8, 'p'), 11, 'p');
+    if (face === 'joy' && y === 13) return put(r, 8, 'pPPp');
+    return r;
+  });
+  stamp(g, body, J_PAL, JX, 0);
+  const { arm, hand } = J_ARMS[pose];
+  for (const side of [1, -1]) {
+    const at = ([x, y]: [number, number]): [number, number] => [JX + (side === 1 ? x : jMirror(x)), y];
+    limb(g, arm.map(at), J_PAL.w, J_PAL.g); // His sleeve
+    const h = at(hand);
+    limb(g, [h, h], J_PAL.s, J_PAL.S);
+  }
+  return g;
+}
+const JESUS = {
+  hold: jesusGrid('hold', 'open'),
+  blink: jesusGrid('hold', 'shut'),
+  up: jesusGrid('up', 'joy'),
+  catch: jesusGrid('catch', 'open'),
+  caught: jesusGrid('catch', 'joy'),
+};
+
+/**
+ * A candy cane, its stick 2 pixels wide, held at (x, y) a little below the middle, turned `ang`
+ * from upright, its hook curling towards `dir` (1 right, -1 left). Red and white stripes along it.
+ */
+function cane(c: Pen, x: number, y: number, ang: number, dir: number) {
+  const pts: [number, number, number][] = []; // x, y, how far along
+  for (let k = 0; k <= 10; k += 0.5) pts.push([0, 3 - k, k]);
+  const R = 2.3;
+  for (let a = 0.15; a <= Math.PI * 1.15; a += 0.15) pts.push([dir * R * (1 - Math.cos(a)), -7 - R * Math.sin(a), 10 + a * R]);
+  const cos = Math.cos(ang);
+  const sin = Math.sin(ang);
+  const at = pts.map(([px, py, d]) => [Math.round(x + px * cos - py * sin), Math.round(y + px * sin + py * cos), d] as const);
+  const red = (d: number) => Math.floor(d / 1.5) % 2 === 0;
+  for (const [X, Y] of at) box(c, X - 1, Y - 1, 4, 4, OUT);
+  for (const [X, Y, d] of at) box(c, X, Y, 2, 2, red(d) ? '#b01e2a' : '#cfd2e6');
+  for (const [X, Y, d] of at) dot(c, X, Y, red(d) ? '#f03c34' : '#ffffff');
+}
+
+/** A little four-pointed sparkle, `r` pixels from its middle to each point. */
+function sparkle(c: Pen, x: number, y: number, r: number, col: string) {
+  dot(c, x, y, '#ffffff');
+  for (let k = 1; k <= r; k++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(c, x + dx * k, y + dy * k, k === r ? col : '#fff8d8');
+}
+
+function jesusCanes(c: Pen, t: number) {
+  // a winter evening: the sky deep blue going to rose, the first stars out over a village in the snow
+  sky(c, ['#121844', '#1a2054', '#262a66', '#3a3476', '#564284', '#7e568e', '#a86a8e'], 0, 25);
+  stars(c, t, 46, 111, 15, '#7a84cc', '#ffffff');
+  ridge(c, 22, 2.2, 0.055, 2.4, '#433f80', '#5e5a9c'); // far hills
+  for (let i = 0; i < 10; i++) {
+    const x = Math.round(rand(i, 112) * W);
+    if (x > 36 && x < 92) continue; // the middle is His
+    pine(c, x, 26, 8 + Math.round(rand(i, 113) * 5), '#1c2a4a', '#24385a', '#c8d4f0');
+  }
+  // little houses with warm windows, snow on their roofs
+  for (const [x, w] of [
+    [8, 9],
+    [21, 7],
+    [99, 8],
+    [112, 10],
+  ]) {
+    const top = 20;
+    box(c, x, top + 2, w, 6, '#2a2648');
+    box(c, x + w - 2, top + 2, 2, 6, '#221e3c');
+    for (let k = 0; k < Math.ceil(w / 2) + 1; k++) box(c, x - 1 + k, top + 2 - k, w + 2 - k * 2, 1, k === 0 ? '#c8d0ec' : '#eef2fc');
+    const lit = 0.8 + 0.2 * Math.sin(t / 600 + x);
+    faint(c, lit, () => {
+      box(c, x + 2, top + 4, 2, 2, '#ffd27a');
+      if (w > 8) box(c, x + w - 4, top + 4, 2, 2, '#ffb85a');
+    });
+  }
+  // the snow
+  box(c, 0, 26, W, H - 26, '#e4e8f6');
+  for (let x = 0; x < W; x++) {
+    dot(c, x, 26, '#f6f8ff');
+    if (rand(x, 114) > 0.7) dot(c, x, 27 + Math.floor(rand(x, 115) * 5), '#c2c8e4');
+  }
+  snowfall(c, t * 0.6, 22, 116, [3, 6], '#9aa6d8'); // far snow, slower
+
+  const T = LOOP_MS.jesus!;
+  const u = ((t % T) + T) % T;
+  const DIP = 1300; // He bobs down to get ready...
+  const RELEASE = 1600; // ...and throws them
+  const WAIT = 2500; // His hands come down to catch them
+  const CATCH = 3500;
+  const DOWN = 4400; // and He holds them as before
+  const x0 = 48; // His grid on the cover
+  const y0 = 1;
+
+  // the light from His halo, on the snow too
+  glow(c, x0 + JX + 9.5, y0 + 2, 12, '#fff0b0', 0.42 + 0.08 * Math.sin(t / 500));
+  glow(c, x0 + JX + 9.5, 28, 18, '#ffe6a0', 0.22);
+  faint(c, 0.3, () => box(c, x0 + JX + 1, y0 + 29, 18, 1, '#8e96c4')); // His shadow
+
+  const pose: JesusPose = u < RELEASE ? 'hold' : u < WAIT ? 'up' : u < DOWN ? 'catch' : 'hold';
+  const bob = u >= DIP && u < RELEASE ? 1 : 0;
+  const blink = (u > 700 && u < 820) || (u > 5000 && u < 5120);
+  const g =
+    pose === 'up' ? JESUS.up : pose === 'catch' ? (u < 3000 || (u >= CATCH && u < 4100) ? JESUS.caught : JESUS.catch) : blink ? JESUS.blink : JESUS.hold;
+  const grip = (p: JesusPose, side: number) => {
+    const [hx, hy] = J_ARMS[p].hand;
+    return [x0 + JX + (side === 1 ? hx : jMirror(hx)), y0 + bob + hy] as const;
+  };
+  const held = u < RELEASE || u >= CATCH;
+  // canes in His hands are behind His fingers, so they go first
+  if (held) for (const side of [1, -1]) cane(c, ...grip(pose, side), 0, -side);
+  paint(c, g, x0, y0 + bob);
+
+  // up they go, turning over and over, and down again into His hands
+  if (!held) {
+    const k = (u - RELEASE) / (CATCH - RELEASE);
+    for (const side of [1, -1]) {
+      const [sx, sy] = grip('up', side);
+      const [ex, ey] = grip('catch', side);
+      const at = (kk: number) => [lerp(sx, ex, kk) - side * Math.sin(kk * Math.PI) * 15, lerp(sy, ey, kk) - 4 * 11 * kk * (1 - kk)] as const;
+      for (let j = 1; j <= 5; j++) {
+        const [tx, ty] = at(Math.max(0, k - j * 0.035));
+        faint(c, 0.6 - j * 0.1, () => dot(c, Math.round(tx + 1), Math.round(ty), j % 2 ? '#fff4c0' : '#ffffff'));
+      }
+      const [x, y] = at(k);
+      cane(c, x, y, -side * k * Math.PI * 6, -side); // three turns: hook down at the top, so it stays in sight
+    }
+  }
+  // sparkles as they leave His hands, and as He catches them
+  for (const [when, p] of [
+    [RELEASE, 'up'],
+    [CATCH, 'catch'],
+  ] as const) {
+    const k = (u - when) / 420;
+    if (k < 0 || k >= 1) continue;
+    for (const side of [1, -1]) {
+      const [hx, hy] = grip(p, side);
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + (i - 1) * 0.9 - side * 0.5;
+        const d = 2 + k * 6;
+        faint(c, 1 - k, () => sparkle(c, Math.round(hx + 1 + Math.cos(a) * d), Math.round(hy + Math.sin(a) * d), k < 0.5 ? 2 : 1, '#ffd84a'));
+      }
+    }
+  }
+
+  snowfall(c, t, 30, 117, [6, 11], '#ffffff'); // near snow, in front of everything
+  snowfall(c, t, 6, 118, [9, 13], '#ffffff', 2);
+}
+
 // ---------- the four plain covers ----------
 
 function gifts(c: Pen) {
@@ -974,40 +1155,100 @@ function tree(c: Pen) {
   present(c, cx + 7, 25, 8, 5, '#3a7beb', '#2a58b0', '#f2f2f2', '#c8d0d8');
 }
 
+// a ginger tabby sitting up, a present held in both front paws, its tail curled up behind it
 const CAT = [
-  '........o......oo..',
-  '.......omo....oWWo.',
-  '......omMMo...oWo..',
-  '.....omMMMMoooo....',
-  '....oWWWWWWWWo.....',
-  '...oWWWWWWWWWWo....',
-  '...ooyyyyyyyyoo....',
-  '..oyyoyyyyyyoyyo...',
-  '..oyyyyyyyyyyyyo...',
-  '..oyyggyyyyggyyo...',
-  '..oyyGgyyyyGgyyo...',
-  '..ozyyyyppyyyyzo...',
-  '...oyyyywwyyyyo....',
-  '....oowwwwwwoo.....',
-  '...oyywwwwwwyyo....',
-  '..oyyyywwwwyyyyo...',
-  '..oyzyywwwwyyzyo..o',
-  '..oyyyywwwwyyyyo.oyo',
-  '..oyyzyywwyyzyyooyyo',
-  '...owwoyyyyowwoyyyo.',
+  '.....o..............o.....',
+  '....oYo............ozo....',
+  '...oYkyo..........oykzo...',
+  '...oYkkyooooooooooykkzo...',
+  '..oYYkkyyyZyZZyZyyykkzzo..',
+  '.oYYyyyyyyZyZZyZyyyyyzzzo.',
+  '.oYyyyyyyyyyZZyyyyyyyyzzo.',
+  '.oYyyyyoooyyyyyyoooyyzzzo.',
+  '.oYyyyyxegyyyyyyxegyyzzzo.',
+  '.oYyyyyeegyyyyyyeegyyzzzo.',
+  '.oZZyyygGGyyyyyygGGyyzZZo.',
+  '.oyyyyyyywwwnnwwwyyyyzzzo.',
+  '.oyyyyyywwwwmmwwwwyyyzzzo.',
+  '..oyyyyywwwmwwmwwwyyzzzo..',
+  '...ooyyywwwwwwwwwwyzzoo...',
+  '..oYyyywwwwwwwwwwwwyyyzo..',
+  '.oYyyyywwwwwwwwwwwwyyyzzo.',
+  '.oYyyyyyyyyyyyyyyyyyyyzzo.',
+  '.oYZZyyyyyyyyyyyyyyyyZZzo.',
+  '.oYyyyyyyyyyyyyyyyyyyyzzo.',
+  '.oYyZZyyyyyyyyyyyyyyZZyzo.',
+  '.oYyyyyyyyyyyyyyyyyyyyzzo.',
+  '.oYZZyyyyyyyyyyyyyyyyZZzo.',
+  '.oyyyyyyyyyyyyyyyyyyyyzzo.',
+  '.owwwoyyyyyyyyyyyyyyowwwo.',
+  '..ooo.oooooooooooooo.ooo..',
+];
+const CAT_GIFT = [
+  '..ooo....ooo..',
+  '.obcbo..obcbo.',
+  '.obbBboobBbbo.',
+  'oooooobBoooooo',
+  'oqqqqqbBqqqqRo',
+  'oqrrrrbBrrrrRo',
+  'obbbbbbBbbbbBo',
+  'oBBBBBBBBBBBBo',
+  'orrrrrbBrrrrRo',
+  'oRRRRRbBRRRRRo',
+  'oooooooooooooo',
+];
+const CAT_PAW = [
+  '.oooo.',
+  'owwwwo',
+  'owWwWo',
+  '.oooo.',
 ];
 const CAT_PAL: Pal = {
   o: OUT,
-  y: '#f0a040', // ginger fur
-  z: '#c46a1e', // stripes
-  w: '#fff4e6', // white chest and paws
-  g: '#6ad06a', // eyes
-  G: '#1a3a1a',
-  p: '#ff8ea0', // nose
-  m: '#e8342e', // the Santa hat
-  M: '#b02028',
-  W: '#ffffff',
+  Y: '#ffc870', // ginger fur, light → dark
+  y: '#f0a040',
+  z: '#cc7428',
+  Z: '#a2521c', // its stripes
+  k: '#f4a2aa', // inside the ears
+  w: '#fff4e6', // white chest, muzzle and paws
+  W: '#e2ccb6',
+  x: '#ffffff', // eyes: a glint, the pupil, green
+  e: '#1a1424',
+  g: '#8ad85a',
+  G: '#4a9a3a',
+  n: '#ff8ea0', // nose
+  m: '#7a3a3a', // mouth
+  q: '#ff7466', // the present: red, light → dark
+  r: '#e0403a',
+  R: '#a82a30',
+  b: '#ffd84e', // its gold ribbon
+  B: '#c8962a',
+  c: '#fff4b0',
 };
+
+function catGrid(): Grid {
+  const g = grid(30, 26);
+  // the tail first, so the body sits in front of where it starts
+  limb(g, [
+    [22, 22],
+    [26, 20],
+    [27, 16],
+    [26, 12],
+  ], CAT_PAL.y, CAT_PAL.z);
+  for (const [x, y] of [
+    [26, 12],
+    [27, 12],
+    [26, 13],
+    [27, 13],
+  ])
+    gset(g, x, y, CAT_PAL.Z); // its tip, darker
+  stamp(g, CAT, CAT_PAL, 0, 0);
+  stamp(g, CAT_GIFT, CAT_PAL, 6, 14);
+  stamp(g, CAT_PAW, CAT_PAL, 4, 16);
+  stamp(g, CAT_PAW.map((r) => [...r].reverse().join('')), CAT_PAL, 16, 16);
+  return g;
+}
+const CAT_SITTING = catGrid();
 
 function cat(c: Pen) {
   // a warm room: red wallpaper with gold diamonds, a wooden floor
@@ -1049,17 +1290,24 @@ function cat(c: Pen) {
   box(c, 96, 8, 4, 6, '#e8342e');
   box(c, 96, 8, 4, 1, '#ffffff');
   box(c, 94, 12, 3, 2, '#e8342e');
-  // the cushion and the cat on it
-  box(c, 50, 26, 30, 4, OUT);
-  box(c, 51, 26, 28, 3, '#c02c34');
-  box(c, 51, 26, 28, 1, '#e84a52');
-  dot(c, 50, 30, '#f7c12e');
-  dot(c, 79, 30, '#f7c12e');
-  const g = grid(20, 20);
-  stamp(g, CAT, CAT_PAL, 0, 0);
-  paint(c, g, 54, 7);
-  // a little present beside it
-  present(c, 82, 22, 8, 7, '#3a7beb', '#2a58b0', '#f7d14e', '#c49a2a');
+  // the firelight on the floor
+  glow(c, 108, 27, 16, '#ff9a3a', 0.25);
+  // the cushion, and the cat sitting on it with its present
+  box(c, 47, 26, 34, 4, OUT);
+  box(c, 48, 26, 32, 3, '#c02c34');
+  box(c, 48, 26, 32, 1, '#e84a52');
+  dot(c, 47, 30, '#f7c12e');
+  dot(c, 80, 30, '#f7c12e');
+  const x0 = 50;
+  const y0 = 2;
+  paint(c, CAT_SITTING, x0, y0);
+  // its whiskers
+  faint(c, 0.85, () => {
+    line(c, x0 + 2, y0 + 11, x0 - 3, y0 + 10, '#fff4e6');
+    line(c, x0 + 2, y0 + 12, x0 - 3, y0 + 13, '#fff4e6');
+    line(c, x0 + 23, y0 + 11, x0 + 28, y0 + 10, '#fff4e6');
+    line(c, x0 + 23, y0 + 12, x0 + 28, y0 + 13, '#fff4e6');
+  });
 }
 
 // ---------- painting ----------
@@ -1072,6 +1320,7 @@ const PAINTERS: Record<CoverArt, (c: Pen, t: number) => void> = {
   star: shootingStar,
   waving: wavingSnowman,
   david: davidAndGoliath,
+  jesus: jesusCanes,
 };
 
 /** Paints a cover as it looks at time `t` (ms; any number, it loops). */

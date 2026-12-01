@@ -7,7 +7,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
-import { duringTheEvent, faithNotes } from './event';
+import { duringTheEvent, faithNotes, owns } from './event';
 
 const SHOTS = 'e2e/screenshots/covers';
 test.describe.configure({ timeout: 90_000 }); // several reloads and moving pictures
@@ -64,7 +64,7 @@ test('the admin picks a cover: it shows on their card in the panel and on their 
 
   // nothing yet: None is picked, and the card has no cover
   const covers = p.getByRole('radiogroup', { name: /Profile covers/ });
-  await expect(covers.getByRole('radio')).toHaveCount(8);
+  await expect(covers.getByRole('radio')).toHaveCount(9);
   await expect(covers.getByRole('radio', { name: 'None' })).toBeChecked();
   await expect(p.locator('.cover-card')).not.toHaveClass(/has-cover/);
   await expect(p.locator('.cover-card-meta')).toHaveText('No cover yet');
@@ -74,8 +74,12 @@ test('the admin picks a cover: it shows on their card in the panel and on their 
   await expect(david.locator('.custom-rarity')).toHaveText('Legendary');
   await expect(david.locator('.custom-moves')).toHaveText('Moves');
   await expect(p.locator('.custom-tile', { hasText: 'Gifts' }).locator('.custom-rarity')).toHaveText('Common');
-  await expect(p.locator('.custom-tile', { hasText: 'Cat in a Santa hat' }).locator('.custom-rarity')).toHaveText('Rare');
-  await expect(p.locator('.custom-tile.is-legendary')).toHaveCount(3);
+  await expect(p.locator('.custom-tile', { hasText: 'Cat with a gift' }).locator('.custom-rarity')).toHaveText('Rare');
+  await expect(p.locator('.custom-tile.is-legendary')).toHaveCount(4);
+  const jesus = p.locator('.custom-tile', { hasText: 'Jesus and the candy canes' });
+  await expect(jesus.locator('.custom-rarity')).toHaveText('Legendary');
+  await expect(jesus.locator('.custom-moves')).toHaveText('Moves');
+  expect(await painted(page, '.custom-tile canvas[data-cover="jesus"]')).toBeGreaterThan(0.95);
   expect(await painted(page, '.custom-tile canvas[data-cover="david"]')).toBeGreaterThan(0.95);
 
   await david.click();
@@ -138,13 +142,14 @@ test('nobody else has them yet: a member sees Profile customization as Soon, and
 test('the admin’s switch: released to everyone, friends see each other’s covers; taken back, they’re gone', async ({ page }) => {
   failOnErrors(page);
   // a member wears only covers she has won (src/lib/event.ts): Joy has written 5 faith notes on
-  // each of the last 2 days of the Christmas event, which wins the cat
+  // each of the last 2 days of the Christmas event, which wins the cat, and she has claimed it
   await duringTheEvent(page);
   await seed(page, [
     { name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }, // the admin, signed in
     { name: 'Joy', streak: 2, lastNoteDaysAgo: 0, session: false },
   ]);
   await faithNotes(page, 1, 4, 2);
+  await owns(page, 1, ['cover_cat']);
   await page.goto('/?hour=21');
   await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
   await openCovers(page);
@@ -170,7 +175,7 @@ test('the admin’s switch: released to everyone, friends see each other’s cov
   await side(page).screenshot({ path: `${SHOTS}/3-friends-list.png` });
   await openCovers(page, 'New');
   await expect(p.getByRole('radiogroup', { name: /Who has/ })).toHaveCount(0);
-  await p.locator('.custom-tile', { hasText: 'Cat in a Santa hat' }).click();
+  await p.locator('.custom-tile', { hasText: 'Cat with a gift' }).click();
   await expect(p.locator('.cover-card canvas')).toHaveAttribute('data-cover', 'cat');
 
   // the admin sees Joy's

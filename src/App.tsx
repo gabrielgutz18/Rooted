@@ -15,6 +15,7 @@ import UpdateNotice from './components/UpdateNotice';
 import { hasUnseenUpdate, markUpdatesSeen } from './lib/updates';
 import ChristmasTeaser, { useChristmasMenuLabel } from './components/ChristmasTeaser';
 import ChristmasEvent, { useEventWords } from './components/ChristmasEvent';
+import EventButtons, { type ShowWhere } from './components/EventButtons';
 import { christmasOn, markRevealSeen, markTeaserSeen, revealDue, teaserDue } from './lib/christmas';
 import { TASKS, coverItem, taskFor, taskProgress, type EventItem, type EventProgress } from './lib/event';
 import Letter, { useLetterMenuLabel } from './components/Letter';
@@ -236,6 +237,16 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   }, []);
   const savedNotes = entries.filter((e) => !e.pending).length;
   useEffect(countEvent, [savedNotes, eventOpen, countEvent]);
+  // Claim on a finished task (the tasks button beside the tree, or the event page): the database
+  // checks the task, then its items are yours. Returns why it couldn't, or null.
+  const claimTask = useCallback(async (task: string): Promise<string | null> => {
+    try {
+      setEvent(await backend.claimTask(task));
+      return null;
+    } catch (err) {
+      return message(err);
+    }
+  }, []);
 
   const loadNotes = useCallback(
     () =>
@@ -678,6 +689,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const showOrnament = showLights || showBalls ? null : (ORNAMENTS.find((o) => hasDeco[o] && decos[o]) ?? null);
   const showSnowman = hasDeco.snowman && decos.snowman;
   const showGifts = hasDeco.gifts && decos.gifts;
+  const showSnowfield = hasDeco.snowfield && decos.snowfield; // the snowy plain (scenery)
   // the first time it's opened, the first decoration goes straight up on the tree, so you see it as you choose
   function openDecor() {
     setProfileOf(null);
@@ -689,6 +701,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       const first = DECOS.find((d) => hasDeco[d]);
       if (first) changeDecos({ ...decos, [first]: true });
     }
+  }
+  // from the tasks panel beside the tree: where the items just claimed are put to use
+  function showClaimed(where: ShowWhere) {
+    setMenuOpen(true); // on a phone the menu is a drawer
+    if (where === 'covers' && hasCovers) openCustom();
+    else if (where === 'decor' && hasDecor) openDecor();
   }
   // an older email account that hasn't picked a username yet (see needsName)
   const canAddName = !!me && !me.is_admin && me.username === null;
@@ -1138,6 +1156,13 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           ornament={!visiting ? showOrnament : null}
           snowman={!visiting && showSnowman}
           gifts={!visiting && showGifts}
+          snowfield={!visiting && showSnowfield}
+          // the Christmas event's buttons beside the greeting: for everyone once it's out, before that the admin tries them out
+          corner={
+            !visiting && christmasOn() && (eventOut || me?.is_admin) ? (
+              <EventButtons progress={event} missing={eventMissing} onOpenEvent={() => setEventOpen(true)} onClaim={claimTask} onShow={showClaimed} />
+            ) : null
+          }
           onBack={() => go({ kind: 'home' })}
           onPeriod={setPeriod}
         />
@@ -1229,6 +1254,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           isAdmin={!!me?.is_admin}
           released={released}
           onRelease={me?.is_admin ? releaseAll : undefined}
+          onClaim={claimTask}
           onClose={closeEvent}
         />
       )}
