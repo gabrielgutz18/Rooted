@@ -33,6 +33,12 @@
   color: var(--ink-dim);
   transition: transform 0.15s;
 }
+/* released: a plain link, its "New" tag in place of "Soon" */
+.soon-btn.is-out .soon-new {
+  flex: none;
+  margin-left: 0;
+  vertical-align: 0;
+}
 .soon.is-open .soon-chev {
   transform: rotate(90deg);
 }

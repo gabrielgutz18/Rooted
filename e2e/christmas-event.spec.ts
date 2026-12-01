@@ -156,9 +156,15 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(page.getByRole('button', { name: 'Christmas special' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Christmas event' })).toBeVisible();
 
-  // nothing claimed yet: no decorations
-  await nav(page).getByRole('button', { name: /^Decorations/ }).click();
-  await expect(page.getByRole('button', { name: 'Christmas decorations' })).toHaveCount(0);
+  // nothing claimed yet: Decorations and Profile customization aren't "Soon" any more, and
+  // Decorations takes her to the event, where they're won
+  await expect(nav(page).locator('.soon-tag')).toHaveCount(0);
+  const decoLink = nav(page).getByRole('button', { name: /^Decorations/ });
+  await expect(decoLink.locator('.soon-new')).toHaveText('New');
+  await decoLink.click();
+  await expect(board(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(board(page)).toHaveCount(0);
 
   // her 3 finished tasks wait for her: a red dot on the tasks button beside the greeting
   const tasksBtn = page.getByRole('button', { name: /^Your Christmas tasks/ });
@@ -178,8 +184,8 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(tasks).toHaveCount(0);
 
   // her decorations: the ones she has claimed (balls, candy canes, the snowman, the snowy plain), not
-  // the lights (the Decorations note is still open from before)
-  await page.getByRole('button', { name: 'Christmas decorations' }).click();
+  // the lights
+  await decoLink.click();
   const decor = page.getByRole('region', { name: 'Decorations' });
   await expect(decor.getByRole('tab')).toHaveCount(4);
   await expect(decor.getByRole('tab', { name: /^Snowman/ })).toBeVisible();
@@ -189,7 +195,6 @@ test('released: each member sees the event once, then its update; items come by 
 
   // her covers: Gifts is hers; the rest are locked, each with its task
   await nav(page).getByRole('button', { name: /^Profile customization/ }).click();
-  await page.getByRole('button', { name: 'Christmas covers' }).click();
   const custom = page.getByRole('region', { name: 'Profile customization' });
   await expect(custom.getByRole('radio', { name: /^Gifts/ })).toBeEnabled();
   await expect(custom.getByRole('radio', { name: /^David and Goliath/ })).toBeDisabled();

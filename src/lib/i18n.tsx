@@ -52,6 +52,7 @@ const en = {
   offlineKept: "You're offline — note kept on this device. It saves to your account when you're back online.",
   offlineSaved: (n: number) => `${n} ${n === 1 ? 'note' : 'notes'} written offline saved to your account.`,
   offlineUploadFailed: (m: string) => `A note written offline couldn't upload yet: ${m}`,
+  decorNotShared: (m: string) => `Your decorations show on your tree, but friends can't see them yet: ${m}`,
   showingCached: "Couldn't reach the server — showing your tree from last time.",
 
   // progress
@@ -573,6 +574,7 @@ const tl: Strings = {
   offlineKept: 'Offline ka — nakatago ang tala sa device na ito. Mase-save ito sa iyong account kapag online ka na ulit.',
   offlineSaved: (n) => `${n} talang isinulat offline ang na-save na sa iyong account.`,
   offlineUploadFailed: (m) => `Hindi pa ma-upload ang talang isinulat offline: ${m}`,
+  decorNotShared: (m) => `Nasa puno mo ang mga dekorasyon mo, pero hindi pa ito nakikita ng mga kaibigan mo: ${m}`,
   showingCached: 'Hindi maabot ang server — ipinapakita ang iyong puno mula noong huli.',
 
   progress: 'Pag-unlad',

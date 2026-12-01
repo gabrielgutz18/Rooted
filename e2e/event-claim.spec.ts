@@ -116,8 +116,7 @@ test('the red dot, Claim, and the snowy plain around the tree', async ({ page })
   await page.reload();
   await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
   await expect.poll(() => count(page, SNOW_TOP), { timeout: 8000, intervals: [250] }).toBeGreaterThan(400);
-  await nav(page).getByRole('button', { name: /^Decorations/ }).click();
-  await page.getByRole('button', { name: 'Christmas decorations' }).click();
+  await nav(page).getByRole('button', { name: /^Decorations/ }).click(); // released: straight to it
   await decor(page).getByRole('tab', { name: /^Snowy plain/ }).click();
   await decor(page).getByRole('switch', { name: 'Cover my land in snow' }).uncheck();
   await expect.poll(() => count(page, SNOW_TOP), { timeout: 8000, intervals: [250] }).toBeLessThan(5);

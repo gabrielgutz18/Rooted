@@ -709,10 +709,24 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   });
   const myDecorKey = JSON.stringify(myDecor);
   const decorReady = !!me && me.decor !== undefined && releasedReady && (me.is_admin || event !== null || eventMissing || !christmasOn());
-  const decorStopped = useRef(false); // the database turned it away: try again only after a change
+  const decorStopped = useRef(false); // the database turned it away: try again after a change, or on coming back
+  const [decorRetry, setDecorRetry] = useState(0);
   useEffect(() => {
     decorStopped.current = false;
   }, [myDecorKey]);
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== 'visible' || !decorStopped.current) return;
+      decorStopped.current = false;
+      setDecorRetry((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('online', again);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('online', again);
+    };
+  }, []);
   useEffect(() => {
     if (!decorReady || !me || decorStopped.current || sameDecor(myDecor, me.decor)) return;
     const id = me.id;
@@ -723,14 +737,16 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           setMe((m) => (m && m.id === id ? { ...m, decor: value } : m));
           setPeople((list) => list.map((p) => (p.id === id ? { ...p, decor: value } : p)));
         },
-        () => {
-          decorStopped.current = true; // offline, or not yours: it still shows on your own tree
+        (err: unknown) => {
+          decorStopped.current = true; // it still shows on your own tree
+          // said, so it's no mystery why friends don't see it (not while offline: it's tried again)
+          if (navigator.onLine) setNotice(strings().decorNotShared(err instanceof Error ? err.message : String(err)));
         },
       );
     }, 1200); // a moment after the last change, not on every click
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- myDecor is followed by its key
-  }, [decorReady, myDecorKey, me?.decor]);
+  }, [decorReady, myDecorKey, me?.decor, decorRetry]);
   // the first time it's opened, the first decoration goes straight up on the tree, so you see it as you choose
   function openDecor() {
     setProfileOf(null);
@@ -1061,6 +1077,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                 onPeek={peekChristmas}
                 onTry={hasCovers ? openCustom : undefined}
                 tried={!me?.is_admin ? 'new' : coversOut ? 'released' : 'testing'}
+                released={coversOut}
               />
               <button
                 className="side-link"
@@ -1076,6 +1093,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                 onPeek={peekChristmas}
                 onTry={hasDecor ? openDecor : undefined}
                 tried={!me?.is_admin ? 'new' : releasedCount === DECOR_RELEASES.length ? 'released' : releasedCount ? 'some' : 'testing'}
+                // the admin's still trying some out until every one is released; a member has a way in once any is
+                released={me?.is_admin ? releasedCount === DECOR_RELEASES.length : releasedCount > 0}
               />
               <MenuFolder
                 id="side-more"

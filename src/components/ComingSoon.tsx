@@ -1,6 +1,8 @@
 // Menu links for what isn't built yet: Decorations and Profile customization. Each has a "Soon"
 // tag and opens a short "Coming soon" note right under it, in the menu. While the Christmas
 // special's teaser is on, the note can open it (it shows the Christmas decorations and covers).
+// Once the admin has released it (`released`), it's a plain link with a "New" tag: it opens what
+// you have (`onTry`), or else the Christmas event where it's won (`onPeek`).
 
 import { useId, useState } from 'react';
 import { useLang, type Lang } from '../lib/i18n';
@@ -11,6 +13,7 @@ export type SoonKind = 'decorations' | 'customize';
 const TEXT = {
   en: {
     soon: 'Soon',
+    fresh: 'New',
     title: 'Coming soon',
     peek: 'Peek at the Christmas ones',
     tried: { testing: 'Testing · only you', some: 'Testing · some released', released: 'Released · everyone has them', new: 'New' },
@@ -21,6 +24,7 @@ const TEXT = {
   },
   tl: {
     soon: 'Malapit na',
+    fresh: 'Bago',
     title: 'Malapit na',
     peek: 'Silipin ang pamasko',
     tried: { testing: 'Sinusubukan · ikaw lang', some: 'Sinusubukan · may inilabas na', released: 'Inilabas · nasa lahat na', new: 'Bago' },
@@ -73,23 +77,34 @@ export type Tried = 'testing' | 'some' | 'released' | 'new';
 /**
  * `onTry`: what's being tried out (Decorations → the Christmas decorations, Profile customization
  * → the Christmas covers), for the admin, and for everyone once the admin releases it; left out,
- * the note is the same for everyone.
+ * the note is the same for everyone. `released`: it's out for everyone, so it isn't "Soon" any more.
  */
 export default function ComingSoon({
   kind,
   onPeek,
   onTry,
   tried = 'testing',
+  released = false,
 }: {
   kind: SoonKind;
   onPeek?: () => void;
   onTry?: () => void;
   tried?: Tried;
+  released?: boolean;
 }) {
   const text = TEXT[useLang()];
   const { label, note } = text[kind];
   const [open, setOpen] = useState(false);
   const id = useId();
+  const go = onTry ?? onPeek;
+  if (released && go)
+    return (
+      <button type="button" className="side-link soon-btn is-out" onClick={go}>
+        {kind === 'decorations' ? <BallIcon /> : <CardIcon />}
+        <span className="soon-label">{label}</span>
+        <span className="new-tag soon-new">{text.fresh}</span>
+      </button>
+    );
   return (
     <div className={`soon ${open ? 'is-open' : ''}`}>
       <button type="button" className="side-link soon-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>

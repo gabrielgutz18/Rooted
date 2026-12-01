@@ -17,9 +17,16 @@ const nav = (page: Page) => side(page).getByRole('navigation');
 const panel = (page: Page) => page.getByRole('region', { name: 'Profile customization' });
 
 async function openCovers(page: Page, tag = 'Testing · only you') {
-  await nav(page).getByRole('button', { name: /^Profile customization/ }).click();
-  await expect(page.locator('.soon-try-tag')).toHaveText(tag);
-  await page.getByRole('button', { name: 'Christmas covers' }).click();
+  const link = nav(page).getByRole('button', { name: /^Profile customization/ });
+  if (tag === 'New') {
+    // released to everyone: a plain link with a "New" tag, straight to the panel
+    await expect(link.locator('.soon-new')).toHaveText('New');
+    await link.click();
+  } else {
+    await link.click();
+    await expect(page.locator('.soon-try-tag')).toHaveText(tag);
+    await page.getByRole('button', { name: 'Christmas covers' }).click();
+  }
   await expect(panel(page)).toBeVisible();
 }
 
@@ -163,8 +170,9 @@ test('the admin’s switch: released to everyone, friends see each other’s cov
   await expect(who.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
   await expect(p.getByText('Testing · only you can see this')).toHaveCount(0);
   await p.getByRole('button', { name: /Back/ }).click();
-  await nav(page).getByRole('button', { name: /^Profile customization/ }).click();
-  await expect(page.locator('.soon-try-tag')).toHaveText('Released · everyone has them');
+  // out for everyone: no longer "Soon", a plain link with a "New" tag
+  await expect(nav(page).getByRole('button', { name: /^Profile customization/ }).locator('.soon-new')).toHaveText('New');
+  await expect(nav(page).locator('.soon-tag')).toHaveCount(1); // only Decorations is still "Soon"
 
   // Joy, a member: Grace's cover is behind her in the Friends list, and Joy can pick one too
   await signInAs(page, 'e2e-user-1');
@@ -183,7 +191,7 @@ test('the admin’s switch: released to everyone, friends see each other’s cov
   await expect(side(page).locator('.friend', { hasText: 'Joy' }).locator('canvas.cover')).toHaveAttribute('data-cover', 'cat');
 
   // back to only the admin: Joy no longer sees covers, Grace's included
-  await openCovers(page, 'Released · everyone has them');
+  await openCovers(page, 'New');
   await who.getByRole('radio', { name: /^Only me/ }).check();
   await expect(who.getByRole('radio', { name: /^Only me/ })).toBeChecked();
   await signInAs(page, 'e2e-user-1');

@@ -31,9 +31,16 @@ const magenta = (page: Page) =>
 const showsLights = (page: Page) => expect.poll(() => magenta(page), { timeout: 6000, intervals: [200] });
 
 async function openLights(page: Page, tag = 'Testing · only you') {
-  await nav(page).getByRole('button', { name: /^Decorations/ }).click();
-  await expect(page.locator('.soon-try-tag')).toHaveText(tag);
-  await page.getByRole('button', { name: 'Christmas decorations' }).click();
+  const link = nav(page).getByRole('button', { name: /^Decorations/ });
+  if (tag === 'New') {
+    // released to everyone: a plain link with a "New" tag, straight to the panel
+    await expect(link.locator('.soon-new')).toHaveText('New');
+    await link.click();
+  } else {
+    await link.click();
+    await expect(page.locator('.soon-try-tag')).toHaveText(tag);
+    await page.getByRole('button', { name: 'Christmas decorations' }).click();
+  }
   await expect(panel(page)).toBeVisible();
 }
 
