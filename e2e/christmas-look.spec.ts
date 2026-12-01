@@ -114,6 +114,74 @@ test.describe('the landing page', () => {
     await page.screenshot({ path: `${SHOTS}/8-phone-events.png` });
   });
 
+  test('once the event is released: every item in colour, and its update notice', async ({ page }) => {
+    // a visitor, on a browser where the database says the event and the covers are out
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('e2e.released')) return;
+      sessionStorage.setItem('e2e.released', '1');
+      localStorage.setItem('rooted.v2', JSON.stringify({ users: [], entries: [], session: null, released: ['christmas_event', 'profile_covers'] }));
+    });
+    await page.goto('/?tree=sakura&hour=11');
+    const card = page.locator('.landing-card');
+    const pill = card.getByRole('button', { name: /Christmas event until December 26/ });
+    await expect(pill).toBeVisible();
+    await expect(card.locator('.upd-pill-title')).toHaveText('Christmas in Rooted'); // the newest notice is the event's
+    await grown(page);
+
+    const events = page.locator('section#events');
+    const xmas = events.locator('.evt-card');
+    await expect(xmas.getByRole('heading', { name: 'Christmas event' })).toBeVisible();
+    await expect(xmas.locator('.evt-when')).toHaveText(/Now on\s*December 1 to 26/);
+    await expect(xmas.locator('.xmas-sil')).toHaveCount(0); // nothing in the dark any more
+    await expect(xmas.locator('.evt-thing-name')).toHaveText([
+      'Christmas lights', 'Christmas balls', 'Star', 'Candy canes', 'Lanterns', 'Snowman', 'Gifts', 'Snowy plain',
+      'Gifts', 'Snowman', 'Christmas tree', 'Cat with a gift',
+    ]);
+    // the legendary covers, moving
+    await expect(xmas.locator('.evt-legend canvas')).toHaveCount(4);
+    for (const [k, id] of ['star', 'waving', 'david', 'jesus'].entries()) await expect(xmas.locator('.evt-legend canvas').nth(k)).toHaveAttribute('data-cover', id);
+    await expect(xmas.locator('.evt-legend-name').last()).toHaveText('Jesus and the candy canes');
+
+    // the hero card's line takes you to it
+    await pill.click();
+    await expect(events.getByRole('heading', { name: 'Upcoming events' })).toBeInViewport();
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${SHOTS}/9-event-revealed.png` });
+    await xmas.screenshot({ path: `${SHOTS}/9b-event-revealed-close.png` });
+
+    // its update notice is with the others
+    await expect(page.locator('section#updates .upd-title').first()).toHaveText('Christmas in Rooted');
+
+    // and the way in
+    await xmas.getByRole('button', { name: /^Join and start winning/ }).click();
+    await expect(page).toHaveURL(/#start$/);
+  });
+
+  test('once the event is released, on a phone, in Tagalog', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      localStorage.setItem('rooted.lang', 'tl');
+      if (sessionStorage.getItem('e2e.released')) return;
+      sessionStorage.setItem('e2e.released', '1');
+      localStorage.setItem('rooted.v2', JSON.stringify({ users: [], entries: [], session: null, released: ['christmas_event', 'profile_covers'] }));
+    });
+    await page.goto('/?tree=sakura&hour=11');
+    await expect(page.locator('.landing-card').getByRole('button', { name: /Pamaskong event hanggang Disyembre 26/ })).toBeVisible();
+    const xmas = page.locator('section#events .evt-card');
+    await expect(xmas.locator('.evt-when')).toHaveText(/Ngayon na\s*Disyembre 1 hanggang 26/);
+    await expect(xmas.locator('.evt-legend-name').last()).toHaveText('Si Hesus at ang mga candy cane');
+    const box = (await xmas.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    for (const thing of await xmas.locator('.evt-thing').all()) {
+      const b = (await thing.boundingBox())!;
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+    }
+    await xmas.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(900);
+    await xmas.screenshot({ path: `${SHOTS}/10-phone-event-revealed.png` });
+  });
+
   test('?snow=0 turns the Christmas look off', async ({ page }) => {
     await page.goto('/?snow=0');
     await expect(page.getByRole('heading', { name: 'Rooted', level: 1 })).toBeVisible();

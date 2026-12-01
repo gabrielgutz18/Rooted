@@ -24,7 +24,7 @@ async function open(page: Page, hour: number, who = 0) {
   await owns(page, 1, ['christmas_snowfield', 'christmas_balls', 'christmas_canes', 'cover_gifts', 'christmas_snowman']); // claimed: the first 3 tasks
   await page.addInitScript((who) => {
     const db = JSON.parse(localStorage.getItem('rooted.v2')!);
-    const covers = [null, 'star', 'cat', 'gifts'];
+    const covers = [null, 'jesus', 'cat', 'gifts'];
     db.users.forEach((u: { cover?: string | null }, k: number) => (u.cover = covers[k]));
     db.released = ['christmas_lights', 'christmas_balls', 'christmas_star', 'christmas_canes', 'christmas_lanterns', 'christmas_snowman', 'christmas_gifts', 'christmas_snowfield', 'profile_covers', 'christmas_event'];
     db.session = `e2e-user-${who}`;

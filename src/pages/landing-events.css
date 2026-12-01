@@ -152,6 +152,114 @@
   margin-top: -6px;
 }
 
+/* ----- once the Christmas event is released: every item, in colour ----- */
+.evt-pill.is-now .evt-pill-tag {
+  background: #c8283a;
+}
+.evt-art.evt-legends {
+  align-items: stretch;
+  align-content: center;
+  gap: 10px;
+  padding: 18px;
+  line-height: 1.2;
+}
+.evt-legends-title {
+  position: relative; /* over the falling snow, like everything here */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-px);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffe08a;
+}
+.evt-legend-tag {
+  padding: 1px 7px;
+  color: #2a1a00;
+  background: #f2c14e;
+}
+.evt-legend-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.evt-legend {
+  position: relative;
+  aspect-ratio: 4 / 1;
+  line-height: 0;
+  box-shadow:
+    0 0 0 2px #f2c14e,
+    0 0 0 4px #120a18;
+}
+.evt-legend-name {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  font-family: var(--font-px);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+  text-shadow:
+    1px 1px 0 #120a18,
+    -1px 1px 0 #120a18,
+    1px -1px 0 #120a18,
+    -1px -1px 0 #120a18;
+}
+.evt-group {
+  margin: 4px 0 0;
+  font-family: var(--font-px);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+.evt-things {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 10px 8px;
+}
+.evt-thing {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+.evt-thing-art {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 46px;
+  line-height: 0;
+  background: radial-gradient(circle at 50% 55%, #26306a 0%, #121842 70%);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.evt-thing-art .xev-art-svg {
+  width: 36px;
+  height: 32px;
+}
+.evt-things.evt-covers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.evt-thing.is-cover .evt-thing-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 1;
+  overflow: hidden;
+  background: #0d1028;
+}
+
 @media (max-width: 760px) {
   .px-panel.evt-card {
     grid-template-columns: minmax(0, 1fr);

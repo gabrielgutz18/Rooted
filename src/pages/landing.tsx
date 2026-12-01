@@ -4,8 +4,9 @@ import { SPECIES } from '../scene/species';
 import { stageFor } from '../lib/growth';
 import { useInstall } from '../lib/install';
 import { useLang, useT } from '../lib/i18n';
-import type { Profile } from '../lib/backend';
+import { backend, type Profile } from '../lib/backend';
 import { christmasOn, markTeaserSeen } from '../lib/christmas';
+import { lastReleased, type Release } from '../lib/releases';
 import { navigate } from '../lib/route';
 import LangSwitch from '../components/LangSwitch';
 import InstallDialog from '../components/InstallDialog';
@@ -24,6 +25,27 @@ const SHOWN = ['sakura', 'jacaranda', 'poinciana', 'maple', 'oak', 'coconut'];
 const DEMO_POINTS = 1340;
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * What the admin has released (src/lib/releases.ts), for a visitor: what this browser saw the
+ * last time someone signed in on it, then what the database says (it lets visitors read it once
+ * supabase/migrations/20261201000003_public_releases.sql has been run; until then it keeps the
+ * first answer).
+ */
+function useReleased(): Release[] {
+  const [released, setReleased] = useState<Release[]>(lastReleased);
+  useEffect(() => {
+    let live = true;
+    backend.released().then(
+      (list) => live && setReleased(list),
+      () => {}, // can't ask: keep what this browser saw
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return released;
+}
 
 /**
  * Where the tree can stand clear of the card and the navigation bar: beside the card on a wide
@@ -46,8 +68,11 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
   const t = useT();
   const install = useInstall();
   const [installHelp, setInstallHelp] = useState(false);
+  // what's been released: the Christmas event's card, and the update notices about it
+  const released = useReleased();
+  const revealed = released.includes('christmas_event');
   // the update notices (src/pages/landing-updates.tsx) open the scroll from Menu → Updates
-  const updates = useUpdateScroll();
+  const updates = useUpdateScroll(released);
   const lang = useLang();
   const eventsLabel = useEventsLabel();
   const [species] = useState(() => tree ?? SHOWN[Math.floor(Math.random() * SHOWN.length)]);
@@ -202,8 +227,11 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
       <section ref={heroRef} className="landing-hero" aria-labelledby="landing-title">
         <canvas ref={canvasRef} className="landing-scene" aria-hidden="true" />
         <div ref={cardRef} className="px-panel snowcap landing-card">
-          <LatestUpdate onOpen={updates.open} />
-          <ChristmasPill onOpen={openTeaser} />
+          <LatestUpdate onOpen={updates.open} released={released} />
+          <ChristmasPill
+            onOpen={revealed ? () => document.getElementById('events')?.scrollIntoView({ behavior }) : openTeaser}
+            revealed={revealed}
+          />
           <h1 id="landing-title" className="brand-title landing-title">
             Rooted
           </h1>
@@ -263,9 +291,9 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
           </ul>
         </section>
 
-        <LandingEvents onLook={openTeaser} />
+        <LandingEvents onLook={openTeaser} onJoin={() => onStart('signup')} revealed={revealed} />
 
-        <LandingUpdates onOpen={updates.open} />
+        <LandingUpdates onOpen={updates.open} released={released} />
 
         <section className="px-panel snowcap landing-cta" aria-labelledby="cta-title">
           <h2 id="cta-title" className="landing-h2">

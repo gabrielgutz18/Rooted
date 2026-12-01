@@ -629,8 +629,8 @@ export const WAITING: Update[] = [
           {
             src: xmasCovers,
             alt: {
-              en: 'Three friends in the Friends list, each with a cover behind their name: a shooting star, a cat with a gift, and gifts',
-              tl: 'Tatlong kaibigan sa listahan ng Mga Kaibigan, bawat isa may cover sa likod ng pangalan: bulalakaw, pusang may dalang regalo, at mga regalo',
+              en: 'Three friends in the Friends list, each with a cover behind their name: Jesus throwing candy canes, a cat with a gift, and gifts',
+              tl: 'Tatlong kaibigan sa listahan ng Mga Kaibigan, bawat isa may cover sa likod ng pangalan: si Hesus na naghahagis ng mga candy cane, pusang may dalang regalo, at mga regalo',
             },
           },
         ],
