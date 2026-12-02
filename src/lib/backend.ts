@@ -13,6 +13,8 @@ import { isOffline, withTimeout } from './outbox';
 import { BAD_USERNAME, USERNAME_DOMAIN, isValidUsername, loginEmail, normalizeUsername, usernameEmail } from './username';
 import { BAD_NAME, cleanName } from './names';
 import { isRelease, type Release } from './releases';
+import type { BlockedWord } from './profanity';
+import { FILE_WORDS } from './blocked-words-file';
 import { TASKS, daysFrom, dayOf, eventOn, isEventItem, noProgress, wonBy, type EventDay, type EventProgress, type EventTask } from './event';
 
 export interface Profile {
@@ -87,6 +89,48 @@ export interface KeepAs {
   created_at?: string;
 }
 
+/** Someone tried to save a note with blocked words (src/lib/profanity.ts). Only the admin sees these. */
+export interface WordReport {
+  id: string;
+  user_id: string;
+  display_name: string;
+  username: string | null;
+  subject: string;
+  note: string;
+  words: string[];
+  status: 'open' | 'banned' | 'dismissed';
+  created_at: string;
+  /** banned right now */
+  banned: boolean;
+}
+
+/** A banned member asking the admin to look again. */
+export interface BanAppeal {
+  id: string;
+  user_id: string;
+  display_name: string;
+  username: string | null;
+  message: string;
+  words: string[];
+  status: 'pending' | 'accepted' | 'rejected';
+  created_at: string;
+  decided_at: string | null;
+  /** still banned right now */
+  banned: boolean;
+}
+
+/** Your own ban: the words it was for, and your latest appeal since. */
+export interface MyBan {
+  words: string[];
+  banned_at: string;
+  appeal: Pick<BanAppeal, 'message' | 'status' | 'created_at' | 'decided_at'> | null;
+  /** how many more appeals this ban takes */
+  appealsLeft: number;
+}
+
+/** Appeals one ban takes (the database holds the same number: 20261202000000_moderation.sql). */
+export const APPEALS_PER_BAN = 3;
+
 export interface Backend {
   mode: 'cloud' | 'local';
   getUserId(): Promise<string | null>;
@@ -160,6 +204,36 @@ export interface Backend {
   startOver(password: string): Promise<{ recoveryKey: string }>;
   /** A new recovery key (the old one stops working). */
   newRecoveryKey(password: string): Promise<string>;
+  /** Tell the admin someone tried to save blocked words. Best effort: never throws. */
+  reportWords(report: { subject: string; note: string; words: string[] }): Promise<void>;
+  /** Whether you're banned. null: not banned (or the update isn't run yet). */
+  myBan(): Promise<MyBan | null>;
+  sendAppeal(message: string): Promise<void>;
+  /** Admin only, like the rest below. */
+  adminReports(): Promise<WordReport[]>;
+  adminAppeals(): Promise<BanAppeal[]>;
+  adminBan(userId: string, words: string[]): Promise<void>;
+  adminUnban(userId: string): Promise<void>;
+  dismissReport(id: string): Promise<void>;
+  /** accept: lift the ban. Otherwise it stays. */
+  decideAppeal(id: string, accept: boolean): Promise<void>;
+  /** The words notes can't hold (src/lib/profanity.ts). Every member reads them; the admin changes them. */
+  blockedWords(): Promise<BlockedWord[]>;
+  addBlockedWord(word: BlockedWord): Promise<void>;
+  removeBlockedWord(word: string): Promise<void>;
+}
+
+export const NEEDS_MODERATION = 'Reports and bans need the latest database update (supabase/migrations/20261202000000_moderation.sql). Run it in the SQL Editor.';
+/** What saving says for a banned account (the app shows the banned screen instead). */
+export const BANNED = 'This account is banned.';
+const NOT_BANNED = 'You are not banned.';
+const ADMIN_UNBANNABLE = "The admin can't be banned.";
+const BAD_BLOCKED_WORD = 'A blocked word is 2–40 letters (a to z), with no spaces.';
+/** A word for the blocked list: lowercase letters only, as the database holds them. */
+function cleanWord(word: string): string {
+  const w = word.trim().toLowerCase();
+  if (!/^[a-z]{2,40}$/.test(w)) throw new Error(BAD_BLOCKED_WORD);
+  return w;
 }
 
 const NEEDS_UPDATE =
@@ -778,6 +852,75 @@ function cloud(): Backend {
       await saveResetCheck(id, made.recoveryKey); // the old key stops resetting the password too
       return made.recoveryKey;
     },
+    async reportWords({ subject, note, words }) {
+      try {
+        await sb.from('word_reports').insert({ subject: subject.slice(0, 200), note: note.slice(0, 20000), words: words.slice(0, 20) });
+      } catch {
+        /* offline, or the update isn't run: the note is refused anyway */
+      }
+    },
+    async myBan() {
+      const { id } = await me();
+      const { data, error } = await sb.from('bans').select('words, banned_at').eq('user_id', id).maybeSingle();
+      if (error) {
+        if (missing(error)) return null;
+        throw error;
+      }
+      if (!data) return null;
+      const ban = data as { words: string[]; banned_at: string };
+      const { data: rows } = await sb
+        .from('ban_appeals')
+        .select('message, status, created_at, decided_at')
+        .eq('user_id', id)
+        .gte('created_at', ban.banned_at)
+        .order('created_at', { ascending: false });
+      const appeals = (rows ?? []) as MyBan['appeal'][];
+      return { ...ban, appeal: appeals[0] ?? null, appealsLeft: Math.max(0, APPEALS_PER_BAN - appeals.length) };
+    },
+    async sendAppeal(message) {
+      const { error } = await sb.from('ban_appeals').insert({ message: message.trim() });
+      if (error) throw missing(error) ? new Error(NEEDS_MODERATION) : error;
+    },
+    async adminReports() {
+      const { data, error } = await sb.rpc('admin_word_reports');
+      if (error) throw error.code === 'PGRST202' || error.code === '42883' || missing(error) ? new Error(NEEDS_MODERATION) : error;
+      return (data ?? []) as WordReport[];
+    },
+    async adminAppeals() {
+      const { data, error } = await sb.rpc('admin_ban_appeals');
+      if (error) throw error.code === 'PGRST202' || error.code === '42883' || missing(error) ? new Error(NEEDS_MODERATION) : error;
+      return (data ?? []) as BanAppeal[];
+    },
+    async adminBan(userId, words) {
+      const { error } = await sb.rpc('admin_ban', { target: userId, banned_words: words });
+      if (error) throw error.code === 'PGRST202' || error.code === '42883' ? new Error(NEEDS_MODERATION) : error;
+    },
+    async adminUnban(userId) {
+      const { error } = await sb.rpc('admin_unban', { target: userId });
+      if (error) throw error.code === 'PGRST202' || error.code === '42883' ? new Error(NEEDS_MODERATION) : error;
+    },
+    async dismissReport(id) {
+      const { error } = await sb.rpc('admin_dismiss_report', { report: id });
+      if (error) throw error.code === 'PGRST202' || error.code === '42883' ? new Error(NEEDS_MODERATION) : error;
+    },
+    async decideAppeal(id, accept) {
+      const { error } = await sb.rpc('admin_decide_appeal', { appeal: id, accept });
+      if (error) throw error.code === 'PGRST202' || error.code === '42883' ? new Error(NEEDS_MODERATION) : error;
+    },
+    async blockedWords() {
+      const { data, error } = await sb.from('blocked_words').select('word, anywhere').order('word');
+      if (error) throw missing(error) ? new Error(NEEDS_MODERATION) : error;
+      return (data ?? []) as BlockedWord[];
+    },
+    async addBlockedWord({ word, anywhere }) {
+      const w = cleanWord(word);
+      const { error } = await sb.from('blocked_words').upsert({ word: w, anywhere }, { onConflict: 'word' });
+      if (error) throw missing(error) ? new Error(NEEDS_MODERATION) : error;
+    },
+    async removeBlockedWord(word) {
+      const { error } = await sb.from('blocked_words').delete().eq('word', word);
+      if (error) throw missing(error) ? new Error(NEEDS_MODERATION) : error;
+    },
   };
 }
 
@@ -797,6 +940,13 @@ interface LocalDB {
   checkIns?: Record<string, string[]>;
   /** the Christmas event: the items each person has claimed, by user id */
   owned?: Record<string, string[]>;
+  /** blocked words someone tried to save, for the admin */
+  reports?: Omit<WordReport, 'display_name' | 'username' | 'banned'>[];
+  /** who is banned, by user id */
+  bans?: Record<string, { words: string[]; banned_at: string }>;
+  appeals?: Omit<BanAppeal, 'display_name' | 'username' | 'banned'>[];
+  /** the admin's changes to the blocked words (until then, src/lib/blocked-words.local.json) */
+  blockedWords?: BlockedWord[];
 }
 
 const KEY = 'rooted.v2';
@@ -842,6 +992,19 @@ function local(): Backend {
     db.session = id;
     write(db);
     listeners.forEach((l) => l(id));
+  };
+  /** Signed in and not banned: who it is. */
+  const writer = (db: LocalDB) => {
+    const id = me(db);
+    if (db.bans?.[id]) throw new Error(BANNED);
+    return id;
+  };
+  const admin = (db: LocalDB) => {
+    if (!db.users.find((u) => u.id === db.session)?.is_admin) throw new Error('Admins only');
+  };
+  const who = (db: LocalDB, id: string) => {
+    const u = db.users.find((x) => x.id === id);
+    return { display_name: u?.name ?? '—', username: u?.username ?? null, banned: !!db.bans?.[id] };
   };
   return {
     mode: 'local',
@@ -975,13 +1138,13 @@ function local(): Backend {
     async addEntry(input, keep) {
       const db = read();
       const entry = { ...input, id: keep?.id ?? uid(), created_at: keep?.created_at ?? new Date().toISOString() };
-      db.entries.push({ ...entry, user_id: me(db) });
+      db.entries.push({ ...entry, user_id: writer(db) });
       write(db);
       return entry;
     },
     async editEntry(id, edit) {
       const db = read();
-      const owner = me(db);
+      const owner = writer(db);
       const entry = db.entries.find((e) => e.id === id && e.user_id === owner);
       if (!entry) throw new Error('That note is gone.');
       Object.assign(entry, { subject: edit.subject, note: edit.note, tags: edit.tags });
@@ -1006,7 +1169,7 @@ function local(): Backend {
     },
     async shareNote(entry) {
       const db = read();
-      const owner = me(db);
+      const owner = writer(db);
       const saved = db.entries.find((e) => e.id === entry.id && e.user_id === owner);
       if (!saved) throw new Error('You can only pin your own notes.');
       const before = db.shared?.[owner];
@@ -1035,7 +1198,7 @@ function local(): Backend {
     },
     async saveDesk(desk) {
       const db = read();
-      db.desks = { ...db.desks, [me(db)]: desk };
+      db.desks = { ...db.desks, [writer(db)]: desk };
       write(db);
     },
     async adminUsers() {
@@ -1093,6 +1256,104 @@ function local(): Backend {
     },
     async newRecoveryKey() {
       throw new Error('Trial mode keeps notes in this browser only.');
+    },
+    async reportWords({ subject, note, words }) {
+      try {
+        const db = read();
+        const user_id = me(db);
+        db.reports = [
+          { id: uid(), user_id, subject: subject.slice(0, 200), note: note.slice(0, 20000), words: words.slice(0, 20), status: 'open' as const, created_at: new Date().toISOString() },
+          ...(db.reports ?? []),
+        ].slice(0, 300);
+        write(db);
+      } catch {
+        /* the note is refused anyway */
+      }
+    },
+    async myBan() {
+      const db = read();
+      const id = me(db);
+      const ban = db.bans?.[id];
+      if (!ban) return null;
+      const mine = (db.appeals ?? []).filter((a) => a.user_id === id && a.created_at >= ban.banned_at);
+      const last = mine[0];
+      return {
+        ...ban,
+        appeal: last ? { message: last.message, status: last.status, created_at: last.created_at, decided_at: last.decided_at } : null,
+        appealsLeft: Math.max(0, APPEALS_PER_BAN - mine.length),
+      };
+    },
+    async sendAppeal(message) {
+      const db = read();
+      const id = me(db);
+      const ban = db.bans?.[id];
+      if (!ban) throw new Error(NOT_BANNED);
+      const mine = (db.appeals ?? []).filter((a) => a.user_id === id && a.created_at >= ban.banned_at);
+      if (mine.some((a) => a.status === 'pending')) throw new Error('Your appeal is already waiting for the admin.');
+      if (mine.length >= APPEALS_PER_BAN) throw new Error('You have sent the most appeals for this ban.');
+      const text = message.trim().slice(0, 1000);
+      if (!text) throw new Error('Write your appeal first.');
+      db.appeals = [{ id: uid(), user_id: id, message: text, words: ban.words, status: 'pending' as const, created_at: new Date().toISOString(), decided_at: null }, ...(db.appeals ?? [])];
+      write(db);
+    },
+    async adminReports() {
+      const db = read();
+      admin(db);
+      return (db.reports ?? []).map((r) => ({ ...r, ...who(db, r.user_id) }));
+    },
+    async adminAppeals() {
+      const db = read();
+      admin(db);
+      const all = (db.appeals ?? []).map((a) => ({ ...a, ...who(db, a.user_id) }));
+      return [...all.filter((a) => a.status === 'pending'), ...all.filter((a) => a.status !== 'pending')];
+    },
+    async adminBan(userId, words) {
+      const db = read();
+      admin(db);
+      if (db.users.find((u) => u.id === userId)?.is_admin) throw new Error(ADMIN_UNBANNABLE);
+      db.bans = { ...db.bans, [userId]: { words: words.slice(0, 20), banned_at: new Date().toISOString() } };
+      for (const r of db.reports ?? []) if (r.user_id === userId && r.status === 'open') r.status = 'banned';
+      write(db);
+    },
+    async adminUnban(userId) {
+      const db = read();
+      admin(db);
+      if (db.bans) delete db.bans[userId];
+      for (const a of db.appeals ?? [])
+        if (a.user_id === userId && a.status === 'pending') Object.assign(a, { status: 'accepted', decided_at: new Date().toISOString() });
+      write(db);
+    },
+    async dismissReport(id) {
+      const db = read();
+      admin(db);
+      const r = (db.reports ?? []).find((x) => x.id === id && x.status === 'open');
+      if (r) r.status = 'dismissed';
+      write(db);
+    },
+    async blockedWords() {
+      return read().blockedWords ?? FILE_WORDS;
+    },
+    async addBlockedWord({ word, anywhere }) {
+      const db = read();
+      admin(db);
+      const w = cleanWord(word);
+      db.blockedWords = [...(db.blockedWords ?? FILE_WORDS).filter((b) => b.word !== w), { word: w, anywhere }].sort((a, b) => a.word.localeCompare(b.word));
+      write(db);
+    },
+    async removeBlockedWord(word) {
+      const db = read();
+      admin(db);
+      db.blockedWords = (db.blockedWords ?? FILE_WORDS).filter((b) => b.word !== word);
+      write(db);
+    },
+    async decideAppeal(id, accept) {
+      const db = read();
+      admin(db);
+      const a = (db.appeals ?? []).find((x) => x.id === id && x.status === 'pending');
+      if (!a) return;
+      Object.assign(a, { status: accept ? 'accepted' : 'rejected', decided_at: new Date().toISOString() });
+      if (accept && db.bans) delete db.bans[a.user_id];
+      write(db);
     },
   };
 }

@@ -51,6 +51,9 @@ import { previewVisit, useVisit, VISIT_MULTIPLIER } from './lib/visit';
 import { useVisitText } from './components/Visitor';
 import { applyOp, applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
 import { useProfileCard } from './components/ProfileCard';
+import { Banned, Moderation, ModerationAlert, useModerationCount } from './components/Moderation';
+import { checkBan, forgetBan, useBan } from './lib/ban';
+import { loadBlockedWords } from './lib/blocked-words';
 
 const cloud = backend.mode === 'cloud';
 
@@ -84,6 +87,21 @@ export default function App() {
     backend.getUserId().then(setUserId);
     return backend.onAuth(setUserId);
   }, []);
+
+  // Signed in: the blocked words (src/lib/profanity.ts), and whether this account is banned,
+  // checked again each time the app comes back to the front.
+  const ban = useBan();
+  useEffect(() => {
+    if (!userId) {
+      if (userId === null) forgetBan();
+      return;
+    }
+    void loadBlockedWords();
+    void checkBan();
+    const back = () => document.visibilityState === 'visible' && void checkBan();
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [userId]);
 
   useEffect(() => {
     const follow = () => setDoor(doorFromHash());
@@ -121,6 +139,17 @@ export default function App() {
     if (landing && door === 'landing') return <Landing onStart={openDoor} tree={treeParam} hour={hourParam} />;
     return <AuthScreen key={door} start={door === 'signin' ? 'signin' : 'signup'} onBack={landing ? backToLanding : undefined} />;
   }
+  if (ban) {
+    return (
+      <Banned
+        ban={ban}
+        onSignOut={() => {
+          clearSnapshots();
+          void backend.signOut();
+        }}
+      />
+    );
+  }
   // Signed in, the garden stays open (just hidden) behind other pages, so coming back
   // keeps the tree where it was and any note being written.
   return (
@@ -131,7 +160,7 @@ export default function App() {
   );
 }
 
-type View = { kind: 'home' } | { kind: 'visit'; profile: Profile } | { kind: 'admin' };
+type View = { kind: 'home' } | { kind: 'visit'; profile: Profile } | { kind: 'admin' } | { kind: 'moderation' };
 
 function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const t = useT();
@@ -156,6 +185,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [visitPin, setVisitPin] = useState<SharedNote | null | undefined>(undefined);
   const [shareFocus, setShareFocus] = useState(0); // "Change" on your pinned note opens it in your profile
   const [menuOpen, setMenuOpen] = useState(false);
+  const moderation = useModerationCount(!!me?.is_admin);
   const [picking, setPicking] = useState(false);
   const [installHelp, setInstallHelp] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
@@ -950,7 +980,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   }, [visitingId]);
   const theirDecor = visiting ? releasedDecor(readTreeDecor(visitDecor?.id === visiting.id ? visitDecor.decor : visiting.decor), released) : null;
   // Menu → More: the links used now and then, in a folder (open while the admin page shows)
-  const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin');
+  const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin' || view.kind === 'moderation');
   // Decorations / Profile customization (coming soon): until Christmas, a peek at the Christmas ones
   const peekChristmas = christmasOn()
     ? () => {
@@ -1168,6 +1198,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                     {t.adminUsers}
                   </button>
                 )}
+                {me?.is_admin && (
+                  <button className={`side-sub ${view.kind === 'moderation' ? 'is-on' : ''}`} onClick={() => go({ kind: 'moderation' })}>
+                    {t.moderationMenu}
+                    {moderation.reports + moderation.appeals > 0 && <span className="mod-count">{moderation.reports + moderation.appeals}</span>}
+                  </button>
+                )}
                 <button
                   className="side-sub"
                   onClick={() => {
@@ -1261,6 +1297,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           )}
           {visiting && visitPin && <PinnedNote key={visiting.id} pin={visitPin} owner={visiting} mine={false} />}
 
+          {view.kind === 'home' && me?.is_admin && (
+            <ModerationAlert reports={moderation.reports} appeals={moderation.appeals} onReview={() => go({ kind: 'moderation' })} />
+          )}
           {view.kind === 'home' && (
             <>
               {lock && !lock.open ? <UnlockPanel hasKey={lock.hasKey} problem={lock.problem} onOpen={unlocked} /> : <Composer userId={userId} entries={entries} bonus={visit ? VISIT_MULTIPLIER : 1} onSave={save} />}
@@ -1316,6 +1355,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           )}
 
           {view.kind === 'admin' && <Admin selfId={userId} onError={setError} />}
+          {view.kind === 'moderation' && <Moderation onError={setError} onChange={moderation.refresh} />}
         </div>
       </div>
 

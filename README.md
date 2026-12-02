@@ -75,6 +75,38 @@ the API directly. Limits are in `src/lib/spam.ts`.
 All text people read lives in `src/lib/i18n.tsx`. Any new text needs both an `en` and a
 `tl` entry (TypeScript enforces it).
 
+## Bad words, bans and appeals
+
+Notes can't hold cursing, slurs or sexual words, in English or Tagalog. A warning shows
+under the subject or note as soon as one is typed, and the note can't be saved. Disguised
+spellings are caught too: look-alike numbers and symbols, held-down letters, letters
+split up with spaces, dots or dashes, and starred-out letters. Trying to save anyway sends
+the admin a report with the account, the blocked words, and the note they tried to save.
+
+**Admin · reports** (in the More folder, and a notice on the admin's home page when
+something is waiting) has three tabs:
+
+- **Reports**: ban the account, or dismiss the report.
+- **Appeals**: a banned member sees a screen saying why, with a form to appeal (one waiting
+  at a time, three per ban). Lift the ban, or keep it, and they see the answer in the app.
+- **Blocked words**: add or remove words.
+
+A banned account can't write, edit or pin notes, or change folders. The database refuses
+it too, not only the app.
+
+**The words aren't in the code**, because the repository is public. They live in the
+database (`blocked_words`), and each member's app downloads them to check notes on the
+device, since notes are encrypted before they leave it. To set it up:
+
+1. Run `supabase/migrations/20261202000000_moderation.sql` in the SQL Editor.
+2. Run `supabase/blocked-words.seed.sql` for the first list.
+
+`supabase/blocked-words.seed.sql` and `src/lib/blocked-words.local.json` (the same list,
+for trial mode and the tests) are in `.gitignore` and stay on the admin's computer. Without
+them, trial mode blocks nothing and `e2e/profanity.spec.ts` and `e2e/moderation.spec.ts`
+skip. Matching rules are in `src/lib/profanity.ts`. Before blocking a new word, check it
+isn't an everyday or Bible word in English or Tagalog.
+
 ## Signing in: usernames
 
 Members sign up and sign in with a **username and password**, with no email needed. Only the

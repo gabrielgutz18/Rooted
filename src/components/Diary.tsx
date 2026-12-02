@@ -3,6 +3,8 @@ import { analyze, type Part } from '../lib/analyze';
 import { errorText, tagName, useT, type Strings } from '../lib/i18n';
 import { backend, type Entry, type EntryEdit, type EntryInput } from '../lib/backend';
 import { checkNote, noteLimit, NOTES_PER_DAY, type LimitIssue, type NoteIssue } from '../lib/spam';
+import { BadWordWarning, useBadWords } from './Moderation';
+import { checkBan } from '../lib/ban';
 import { BlessedTag } from './Visitor';
 import { MAX_FOLDERS, newFolderId, type Desk, type DeskOp } from '../lib/folders';
 import { useHoldDrag } from '../lib/drag';
@@ -20,11 +22,12 @@ const partLabel = (t: Strings, p: Part) =>
           ? t.partOffTopic
           : tagName(t, p.label);
 
-type Problem = { empty: true } | { save: string } | { issue: NoteIssue | LimitIssue };
+type Problem = { empty: true } | { save: string } | { issue: NoteIssue | LimitIssue } | { bad: string[] };
 
 function problemText(t: Strings, p: Problem): string {
   if ('empty' in p) return t.writeFirst;
   if ('save' in p) return t.couldNotSave(p.save && errorText(t, p.save));
+  if ('bad' in p) return t.badWordSave(p.bad);
   const i = p.issue;
   switch (i.kind) {
     case 'junk':
@@ -40,6 +43,20 @@ function problemText(t: Strings, p: Problem): string {
     case 'many':
       return t.tooMany(NOTES_PER_DAY, t.inTime(i.wait));
   }
+}
+
+/**
+ * Blocked words can't be saved (src/lib/profanity.ts). Trying anyway tells the admin, with
+ * what they tried to save. The note itself is never saved.
+ */
+function refuseBadWords(subject: string, note: string, words: string[]): Problem {
+  void backend.reportWords({ subject, note, words });
+  return { bad: words };
+}
+
+/** Saving was refused: it may be because the account was just banned (App.tsx then shows why). */
+function afterSaveError() {
+  void checkBan();
 }
 
 /**
@@ -90,10 +107,12 @@ export function Composer({
   }, []);
 
   const result = useMemo(() => analyze(subject, note), [subject, note]);
+  const bad = useBadWords(subject, note);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!subject.trim() && !note.trim()) return setError({ empty: true });
+    if (bad.all.length) return setError(refuseBadWords(subject, note, bad.all));
     const next = { subject: subject.trim() || t.prompts[prompt], note: note.trim() };
     const issue = checkNote(subject, note) ?? noteLimit(entries, next);
     if (issue) return setError({ issue });
@@ -109,6 +128,7 @@ export function Composer({
       // Supabase errors are plain objects, not Error instances; show their message too.
       const m = err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : '';
       setError({ save: m });
+      afterSaveError();
     } finally {
       setBusy(false);
     }
@@ -133,6 +153,7 @@ export function Composer({
           }}
         />
       </label>
+      <BadWordWarning words={bad.inSubject} />
       <label className="field">
         <span className="field-label">{t.note}</span>
         <textarea
@@ -146,6 +167,7 @@ export function Composer({
           }}
         />
       </label>
+      <BadWordWarning words={bad.inNote} />
 
       <div className="analysis" aria-live="polite">
         <strong className="analysis-points">{t.plusGrowth(result.points * bonus)}</strong>
@@ -192,6 +214,7 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
   const body = useRef<HTMLTextAreaElement>(null);
+  const bad = useBadWords(subject, note);
 
   useEffect(() => {
     const el = body.current;
@@ -203,6 +226,7 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!subject.trim() && !note.trim()) return setError({ empty: true });
+    if (bad.all.length) return setError(refuseBadWords(subject, note, bad.all));
     const issue = checkNote(subject, note);
     if (issue) return setError({ issue });
     const next = { subject: subject.trim() || entry.subject, note: note.trim() };
@@ -214,6 +238,7 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
     } catch (err) {
       setError(saveError(err));
       setBusy(false);
+      afterSaveError();
     }
   }
 
@@ -239,6 +264,7 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
           }}
         />
       </label>
+      <BadWordWarning words={bad.inSubject} />
       <label className="field">
         <span className="field-label">{t.note}</span>
         <textarea
@@ -253,6 +279,7 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
           }}
         />
       </label>
+      <BadWordWarning words={bad.inNote} />
       {error && (
         <p className="form-error" role="alert">
           {problemText(t, error)}

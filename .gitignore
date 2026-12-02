@@ -36,3 +36,8 @@ supabase/sqleditor.md
 facebook post/
 # security and speed reviews (kept on this computer only)
 docs/review-*.md
+
+# the blocked-words list (cursing, slurs, sexual words): it lives in the database, not the
+# public repository. These local copies are for trial mode, the tests and seeding the database.
+src/lib/blocked-words.local.json
+supabase/blocked-words.seed.sql

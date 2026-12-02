@@ -11,7 +11,7 @@ async function open(page: Page, trial = /^Trial mode · (this browser only|sa br
   page.on('pageerror', (err) => {
     throw err;
   });
-  // Grace is the admin (the first account), so Admin · users is in the folder too
+  // Grace is the admin (the first account), so Admin · users and Admin · reports are in the folder too
   await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
   await page.goto('/');
   await expect(page.getByText(trial)).toBeAttached();
@@ -39,7 +39,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // open: the rest, as a light list under it
   await folder(page).click();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveText(['Updates', 'A letter for you', ...xmas('Christmas special'), ...xmas('Christmas event'), 'Install app', 'Admin · users', 'About the developer']);
+  await expect(inside(page)).toHaveText(['Updates', 'A letter for you', ...xmas('Christmas special'), ...xmas('Christmas event'), 'Install app', 'Admin · users', 'Admin · reports', 'About the developer']);
   // the folder's links are lighter than the big ones: no box around them until hovered
   const shadow = await inside(page).first().evaluate((el) => getComputedStyle(el).boxShadow);
   expect(shadow).toBe('none');
@@ -49,7 +49,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // remembered after a reload
   await page.reload();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveCount(christmasOn() ? 7 : 5);
+  await expect(inside(page)).toHaveCount(christmasOn() ? 8 : 6);
 
   // and shut again
   await folder(page).click();
@@ -78,7 +78,7 @@ test('in the phone menu, and in Tagalog', async ({ page }) => {
   const more = nav(page).getByRole('button', { name: /^Iba pa/ });
   await expect(more).toBeVisible();
   await more.click();
-  await expect(inside(page)).toHaveText([/^Mga update/, 'Isang liham para sa iyo', ...xmas('Pamaskong espesyal'), ...xmas('Pamaskong event'), 'I-install ang app', 'Admin · mga user', 'Tungkol sa developer']);
+  await expect(inside(page)).toHaveText([/^Mga update/, 'Isang liham para sa iyo', ...xmas('Pamaskong espesyal'), ...xmas('Pamaskong event'), 'I-install ang app', 'Admin · mga user', 'Admin · mga ulat', 'Tungkol sa developer']);
   // everything fits the drawer
   const drawer = (await side(page).boundingBox())!;
   for (const b of await inside(page).all()) {
