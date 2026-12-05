@@ -5,7 +5,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
-import { duringTheEvent } from './event';
+import { duringTheEvent, EVENT_DAY } from './event';
 
 const starButton = (page: Page) => page.getByRole('button', { name: /^Starlight: / });
 const period = (page: Page) => page.evaluate(() => document.documentElement.dataset.period);
@@ -159,3 +159,28 @@ test('it ends with the Christmas event', async ({ page }) => {
   await expect(page.locator('.starb')).toHaveCount(0);
   expect(await period(page)).toBe('day');
 });
+
+// on a phone its panel is all on the screen, wherever the button sits
+for (const [size, shining] of [
+  [{ width: 360, height: 740 }, false], // waiting: the button sits after the Christmas buttons
+  [{ width: 390, height: 844 }, false],
+  [{ width: 320, height: 568 }, true], // shining: first on the line, on a small, short phone
+  [{ width: 320, height: 568 }, false],
+] as const)
+  test(`on a ${size.width}×${size.height} phone, ${shining ? 'shining' : 'waiting'}: its panel is all on the screen`, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: size, isMobile: true, hasTouch: true });
+    await page.clock.setFixedTime(shining ? EVENT_DAY : new Date(Date.UTC(2026, 11, 1, 0, 30)));
+    await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
+    await page.goto(`/?hour=14&star=${shining ? 'now' : 'clock'}`);
+    await starButton(page).click();
+    const panel = page.getByRole('dialog', { name: 'Starlight' });
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    // all of it shows, with nothing to scroll to inside it: down to the admin's last choice
+    expect(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    await expect(panel.getByRole('radio', { name: /^Everyone/ })).toBeInViewport({ ratio: 1 });
+    await page.close();
+  });

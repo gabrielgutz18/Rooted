@@ -178,3 +178,60 @@ test.describe('update pictures', () => {
     await section.screenshot({ path: `${UPDATE}/event-section.png` });
   });
 });
+
+// ---------- on phones: the corner button, its panel, its section in the event, its notice ----------
+
+const PHONE = 'e2e/screenshots/starlight-phone';
+
+test.describe('phones', () => {
+  test.beforeEach(({ page }) => duringTheEvent(page));
+  for (const [name, size] of [
+    ['390', { width: 390, height: 844 }],
+    ['360', { width: 360, height: 740 }],
+    ['375', { width: 375, height: 667 }],
+    ['320', { width: 320, height: 568 }],
+  ] as const) {
+    for (const shining of [false, true])
+      test(`${name}: corner and panel, ${shining ? 'shining' : 'waiting'}`, async ({ browser }) => {
+        const page = await browser.newPage({ viewport: size, isMobile: true, hasTouch: true });
+        await page.clock.setFixedTime(shining ? new Date(2026, 11, 5, 12, 0) : new Date(Date.UTC(2026, 11, 1, 0, 30)));
+        await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
+        await page.goto(`/?hour=14&star=${shining ? 'now' : 'clock'}`);
+        const btn = page.getByRole('button', { name: /^Starlight: / });
+        await expect(btn).toBeVisible();
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: `${PHONE}/${name}-${shining ? 'shining' : 'waiting'}-corner.png` });
+        await btn.click();
+        await expect(page.getByRole('dialog', { name: 'Starlight' })).toBeVisible();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${PHONE}/${name}-${shining ? 'shining' : 'waiting'}-panel.png` });
+        await page.close();
+      });
+
+    test(`${name}: event section and update notice`, async ({ browser }) => {
+      const page = await browser.newPage({ viewport: size, isMobile: true, hasTouch: true });
+      await page.clock.setFixedTime(new Date(2026, 11, 5, 12, 0));
+      await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
+      await page.goto('/?hour=14&star=now');
+      await page.getByRole('button', { name: 'All Christmas items and tasks' }).click();
+      const section = page.getByRole('region', { name: 'Starlight' });
+      await section.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${PHONE}/${name}-event-section.png` });
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+        db.released = ['starlight'];
+        localStorage.setItem('rooted.v2', JSON.stringify(db));
+        localStorage.removeItem('rooted.updatesSeen');
+      });
+      await page.reload();
+      const notice = page.getByRole('dialog', { name: 'What’s new in Rooted' });
+      await expect(notice).toBeVisible();
+      await page.waitForTimeout(1800);
+      await page.screenshot({ path: `${PHONE}/${name}-notice.png` });
+      await page.close();
+    });
+  }
+});
+

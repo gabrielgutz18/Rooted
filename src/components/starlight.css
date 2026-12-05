@@ -2,8 +2,9 @@
    panel, and the tag in the note box. Night colours, whatever the time of day: it's about the
    night sky. */
 
+/* not positioned: like the Christmas tasks panel (event-buttons.css), the panel opens from the
+   corner's left edge (.hero-top), so on a phone it stays on the screen wherever the button sits */
 .starb {
-  position: relative;
   display: inline-flex;
   margin-left: 8px;
   vertical-align: middle;
@@ -112,6 +113,31 @@
 }
 .starb-panel:focus {
   outline: none;
+}
+/* on a phone it can be taller than the tree's picture (which cuts off what spills out of it), so it
+   takes the screen's height instead, just under the corner's buttons, a little more compact */
+@media (max-width: 560px) {
+  .starb-panel {
+    position: fixed;
+    top: 58px;
+    left: 12px;
+    right: 12px;
+    z-index: 40;
+    width: auto;
+    max-height: calc(100vh - 70px);
+    max-height: calc(100dvh - 70px);
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+  .starb-admin {
+    gap: 5px;
+    padding: 7px;
+  }
+  .starb-choice {
+    padding: 5px 7px;
+  }
 }
 .starb-head {
   display: flex;
