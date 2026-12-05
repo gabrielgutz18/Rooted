@@ -10,6 +10,8 @@ import { MAX_FOLDERS, newFolderId, type Desk, type DeskOp } from '../lib/folders
 import { useHoldDrag } from '../lib/drag';
 import { clearDraft, keepDraft, readDraft } from '../lib/draft';
 import { FolderBar, FolderChip, FolderForm, FolderGrid, MoveChooser, NoteGhost } from './Folders';
+import ExportNotes from './ExportNotes';
+import { StarTag } from './Starlight';
 
 const partLabel = (t: Strings, p: Part) =>
   p.kind === 'show'
@@ -70,11 +72,14 @@ export function Composer({
   userId,
   entries,
   bonus = 1,
+  bonusKind = 'visit',
   onSave,
 }: {
   userId: string;
   entries: Entry[];
   bonus?: number;
+  /** what the bonus is: Jesus visiting, or Starlight (src/lib/starlight.ts) */
+  bonusKind?: 'visit' | 'star';
   onSave(input: EntryInput): Promise<void>;
 }) {
   const t = useT();
@@ -170,8 +175,8 @@ export function Composer({
       <BadWordWarning words={bad.inNote} />
 
       <div className="analysis" aria-live="polite">
-        <strong className="analysis-points">{t.plusGrowth(result.points * bonus)}</strong>
-        {bonus > 1 && <BlessedTag points={result.points} />}
+        <strong className="analysis-points">{t.plusGrowth(Math.round(result.points * bonus))}</strong>
+        {bonus > 1 && (bonusKind === 'star' ? <StarTag points={result.points} /> : <BlessedTag points={result.points} />)}
         {result.parts.length === 0 ? (
           <span className="muted">{t.startWriting}</span>
         ) : (
@@ -310,6 +315,7 @@ export function Notes({
   onUnpin,
   desk,
   onDesk,
+  owner = '',
 }: {
   entries: Entry[];
   loading: boolean;
@@ -322,9 +328,12 @@ export function Notes({
   /** your folders (src/lib/folders.ts); without them the notes are one plain list */
   desk?: Desk;
   onDesk?(op: DeskOp): void;
+  /** your name, for the heading of an exported PDF */
+  owner?: string;
 }) {
   const t = useT();
   const [query, setQuery] = useState('');
+  const [exporting, setExporting] = useState<string[] | null>(null); // the Export PDF window, and the notes ticked in it
   // folders: the one open (its notes show in a window), the make/edit form, "move to…" on a note
   const [folderOpen, setFolderOpen] = useState<string | null>(null);
   const [form, setForm] = useState<{ edit: string | null } | null>(null);
@@ -392,11 +401,27 @@ export function Notes({
         <h2 id="notes-title" className="panel-title">
           {t.myNotes}
         </h2>
-        <span className="muted">
-          {t.noteCount(entries.length)}
-          {waiting > 0 && ` · ${t.waitingCount(waiting)}`}
+        <span className="notes-head-side">
+          <span className="muted">
+            {t.noteCount(entries.length)}
+            {waiting > 0 && ` · ${t.waitingCount(waiting)}`}
+          </span>
+          {!loading && entries.some((e) => !e.locked) && (
+            <button className="btn btn-small" onClick={() => setExporting([])}>
+              {t.exportPdf}
+            </button>
+          )}
         </span>
       </div>
+      {exporting && (
+        <ExportNotes
+          entries={entries}
+          desk={desk}
+          picked={exporting}
+          owner={owner}
+          onClose={() => setExporting(null)}
+        />
+      )}
       {entries.length > 3 && (
         <input className="search" type="search" placeholder={t.searchNotes} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t.searchLabel} />
       )}
@@ -574,6 +599,11 @@ export function Notes({
                         aria-expanded={moveAsk === e.id}
                       >
                         {t.move}
+                      </button>
+                    )}
+                    {!e.locked && confirm !== e.id && (
+                      <button className="link" onClick={() => setExporting([e.id])} aria-label={t.exportNoteLabel(e.subject)}>
+                        {t.exportNote}
                       </button>
                     )}
                     {!e.locked && confirm !== e.id && (

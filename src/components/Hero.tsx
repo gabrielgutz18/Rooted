@@ -9,6 +9,7 @@ import { fireColors } from './lantern';
 import Visitor, { VisitChip, type ChipKind } from './Visitor';
 import Garland from './Garland';
 import { VISIT_MULTIPLIER } from '../lib/visit';
+import { STAR_MULTIPLIER } from '../lib/starlight';
 import type { Balls } from '../lib/balls';
 import type { Ornament } from '../lib/decor';
 import type { Lights } from '../lib/lights';
@@ -57,9 +58,10 @@ export interface HeroHandle {
   /**
    * stage: the stage just reached, if any; arrivals: the stages whose animals just moved in;
    * streakFrom: the streak before this note, when the note made it longer;
-   * blessed: the note was written while Jesus was visiting (its points are already ×3).
+   * blessed: the note was written while Jesus was visiting (its points are already ×3);
+   * starred: under Starlight (already ×1.5).
    */
-  celebrate(o: { points: number; stage?: number; arrivals?: number[]; streakFrom?: number; blessed?: boolean }): void;
+  celebrate(o: { points: number; stage?: number; arrivals?: number[]; streakFrom?: number; blessed?: boolean; starred?: boolean }): void;
   sparkle(): void;
 }
 
@@ -87,6 +89,8 @@ interface Props {
   gifts?: boolean;
   /** The snowy plain: snow over the land around the tree (scenery). */
   snowfield?: boolean;
+  /** Starlight is shining (src/lib/starlight.ts): a dark sky, the big star, the Milky Way, shooting stars. */
+  starlight?: boolean;
   /** Small buttons beside the greeting in the top-left corner (the Christmas event's, src/components/EventButtons.tsx). */
   corner?: ReactNode;
   onBack?: () => void;
@@ -94,7 +98,7 @@ interface Props {
   ref?: Ref<HeroHandle>;
 }
 
-export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, visit = null, lights = null, balls = null, ornament = null, snowman = false, gifts = false, snowfield = false, corner, onBack, onPeriod, ref }: Props) {
+export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, visit = null, lights = null, balls = null, ornament = null, snowman = false, gifts = false, snowfield = false, starlight = false, corner, onBack, onPeriod, ref }: Props) {
   const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -102,7 +106,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   const uid = useRef(0);
   const verseIdx = useRef(Math.floor(Math.random() * VERSES.length));
   const [period, setPeriod] = useState<Period>('day');
-  const [floaters, setFloaters] = useState<{ id: number; text: string; blessed?: boolean }[]>([]);
+  const [floaters, setFloaters] = useState<{ id: number; text: string; blessed?: boolean; starred?: boolean }[]>([]);
   const [blessings, setBlessings] = useState(0); // notes blessed while Jesus visited
   const [visitChip, setVisitChip] = useState<ChipKind | null>(null); // said in the corner while He's here
   // Kept as numbers so they show in whichever language is chosen.
@@ -123,7 +127,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }
 
   useEffect(() => {
-    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield });
+    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield, starlight });
     s.onPeriod = (p) => {
       setPeriod(p);
       onPeriod(p);
@@ -144,8 +148,8 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }, []);
 
   useEffect(() => {
-    if (scene.current) scene.current.state = { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield };
-  }, [points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield]);
+    if (scene.current) scene.current.state = { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield, starlight };
+  }, [points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield, starlight]);
 
   // the cards change: showing or hiding the streak card, visiting a friend
   useEffect(() => {
@@ -153,15 +157,15 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }, [cardHidden, owner, streak]);
 
   useImperativeHandle(ref, () => ({
-    celebrate({ points: p, stage, arrivals, streakFrom, blessed }) {
-      scene.current?.burst(stage != null || blessed ? 80 : 30);
+    celebrate({ points: p, stage, arrivals, streakFrom, blessed, starred }) {
+      scene.current?.burst(stage != null || blessed || starred ? 80 : 30);
       if (blessed) setBlessings((n) => n + 1);
       const id = ++uid.current;
       if (streakFrom != null) {
         setFire({ key: id, from: streakFrom });
         setTimeout(() => setFire((f) => (f?.key === id ? null : f)), 4500); // don't replay it when the lamp remounts
       }
-      setFloaters((f) => [...f, { id, text: `+${p}`, blessed }]);
+      setFloaters((f) => [...f, { id, text: `+${p}`, blessed, starred }]);
       setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 1800);
       if (stage != null) {
         setBanner({ key: id, stage, arrivals: arrivals ?? [] });
@@ -227,7 +231,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
           </div>
         ) : visitChip ? (
           <VisitChip kind={visitChip} />
-        ) : (
+        ) : starlight ? null /* Starlight's gold button (in the corner) takes the greeting's place */ : (
           <div className="hero-chip">{t.greeting[period]}</div>
         )}
         {corner}
@@ -274,9 +278,10 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
         ))}
 
       {floaters.map((f) => (
-        <div key={f.id} className={`float-points ${f.blessed ? 'is-blessed' : ''}`}>
+        <div key={f.id} className={`float-points ${f.blessed ? 'is-blessed' : ''} ${f.starred ? 'is-starred' : ''}`}>
           {f.text}
           {f.blessed && <small>×{VISIT_MULTIPLIER}</small>}
+          {f.starred && <small>×{STAR_MULTIPLIER}</small>}
         </div>
       ))}
       {banner && (

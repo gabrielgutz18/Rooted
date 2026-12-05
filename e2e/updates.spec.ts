@@ -34,7 +34,10 @@ test('a new update opens by itself, with pictures, once', async ({ page }) => {
   await expect(scroll).toBeVisible(); // nothing clicked
   await expect(scroll.locator('.scroll-update').first().locator('.scroll-new')).toHaveText('New');
   expect(await seen(page)).toBe(LATEST_UPDATE);
-  // the newest: the bombax; before it, folders for notes, Jesus visiting your tree, and the coconut palm
+  // the newest: notes as a PDF; before it the bombax, folders for notes, Jesus visiting your tree, and the coconut palm
+  await expect(scroll.locator('.scroll-update-title').first()).toHaveText('Save your notes as a PDF');
+  await expect(scroll.getByRole('heading', { name: 'Choose the notes' })).toBeVisible();
+  await expect(scroll.getByRole('heading', { name: 'Made on your device' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'A new tree: the bombax', exact: true })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'Red flowers over the rice fields of Vietnam' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'Folders for your notes', exact: true })).toBeVisible();
@@ -52,7 +55,7 @@ test('a new update opens by itself, with pictures, once', async ({ page }) => {
 
   // every screenshot actually loads
   const imgs = scroll.locator('img');
-  expect(await imgs.count()).toBeGreaterThanOrEqual(38);
+  expect(await imgs.count()).toBeGreaterThanOrEqual(39);
   for (const img of await imgs.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);

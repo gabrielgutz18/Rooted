@@ -18,10 +18,12 @@ import { buildTree, speciesOf, type Species, type Tree } from './species';
 import { getSprites, type Sprite } from './sprites';
 import { TreeBalls, type BallsNow } from './balls';
 import { drawLand } from './land-decor';
-import { TreeOrnaments, type OrnamentsNow } from './ornaments';
+import { givesLight, TreeOrnaments, type OrnamentsNow } from './ornaments';
 import { TreeLights, type LightsNow, type TreeNow } from './xmas';
+import { drawBigStar, drawMeteors, drawMilkyWay, lightGround, makeMilkyWay, starRoom, starUnit, type MilkyWay } from './starlight';
+import { TreeGlow } from './relight';
 import {
-  Pix, TAU, bayer, blit, clamp, grade, gradeAll, gradeSprite, h2, hashStr, hex, leafMask, limb, mixc, mulberry32, noise1,
+  Pix, TAU, bayer, blit, clamp, grade, gradeAll, gradeSprite, h2, hashStr, hex, leafMask, lerpc, limb, mixc, mulberry32, noise1,
   norm3, scalec, stamp, type Grade, type Light, type PSprite,
 } from './raster';
 
@@ -48,6 +50,10 @@ const GRADE: Record<Period, Grade> = {
   night: { r: 0.34, g: 0.42, b: 0.66, ar: 4, ag: 6, ab: 18 },
 };
 const HILL_LIGHT: Record<Period, number> = { dawn: -0.8, day: -0.35, dusk: 0.8, night: 0.4 };
+/** After dark, how much the Christmas lights light the whole tree softly (besides round each light). */
+const LIGHTS_FILL = 0.2;
+/** …and the hanging star's or the lanterns' (fewer of them, but warm and bright). */
+const LAMPS_FILL = 0.16;
 
 const GREEN = ['#0c2216', '#174026', '#215a2e', '#2f7436', '#43903c', '#64ac46', '#8cc652', '#bce06c'];
 const STEM = ['#1f4a22', '#2e6a2c', '#46893a', '#64a845', '#8cc457', '#b4dc70'];
@@ -135,6 +141,7 @@ export interface SceneState {
   snowman?: boolean; // standing on the land beside the tree, with anything else (src/scene/land-decor.ts)
   gifts?: boolean; // the same
   snowfield?: boolean; // the snowy plain: snow over the whole land around the tree (scenery, src/lib/decor.ts)
+  starlight?: boolean; // Starlight (src/lib/starlight.ts): a dark sky, a big star shining on the tree, the Milky Way, shooting stars
 }
 
 export interface SceneOptions {
@@ -241,6 +248,17 @@ export class Scene {
   private period: Period | null = null;
   private clumps: ClumpAt[] = [];
   private trunkNow: Trunk | null = null;
+  // Starlight (src/scene/starlight.ts): how far it has come in (0…1), the Milky Way for this sky,
+  // and the picture before the tree, so the star can light the tree's own pixels
+  private starK = 0;
+  private milky: MilkyWay | null = null;
+  private milkyKey = '';
+  private litSnap = new Uint32Array(0);
+  // light falling on the tree in the dark: the star's, and the Christmas lights' (src/scene/relight.ts)
+  private treeGlow = new TreeGlow();
+  // when the sky changes (the star comes or goes, dawn, dusk…), the last picture fades into the new one
+  private fadeFrom: Uint32Array | null = null;
+  private fadeAt = 0;
 
   /** Where the trunk stands and how thick it is, last frame (CSS px), for things that stand beside it. */
   trunk(): Trunk | null {
@@ -480,24 +498,45 @@ export class Scene {
     // previews leave room around the tree to show its native land
     // the main view frames the tree by its real crown, so tall birches and wide sakuras fit
     let wantView: number;
-    if (this.opts.tight) wantView = clamp(tree.S * 1.5 + 22, 46, 400);
+    const starOn = !!this.state.starlight && !this.opts.tight;
+    const crown = this.opts.tight ? null : crownOf(tree);
+    if (!crown) wantView = clamp(tree.S * 1.5 + 22, 46, 400);
     else {
-      const { top, half } = crownOf(tree);
       // the crown's top sits about a tenth below the top edge, and below any card up there
-      // and it never spills past the sides of the free space (a few pixels spare for the wind)
-      wantView = clamp(fitView(top, half, H, gy, freeL, freeR, freeT, fa ? 6 : -1), 40, 4000);
+      // and it never spills past the sides of the free space (a few pixels spare for the wind);
+      // under Starlight the camera leaves room above the crown for the big star
+      const room = starOn ? starRoom(H) : 0;
+      wantView = clamp(fitView(crown.top, crown.half, H, gy, freeL, freeR, freeT + room, fa ? 6 : -1), 40, 4000);
     }
     if (!this.viewH) this.viewH = wantView;
     this.viewH += (wantView - this.viewH) * Math.min(1, dt * 1.4);
     const z = H / this.viewH;
     this.treeH = tree.S * z;
 
-    // ----- time of day -----
+    // ----- time of day (under Starlight, night) -----
     const hour = this.hour();
-    const period = periodForHour(hour);
+    const period = starOn ? 'night' : periodForHour(hour);
     if (period !== this.period) {
+      // the last picture fades into the new sky (the buffer still holds it)
+      if (this.period && !this.reduced && p.d.length) {
+        if (this.fadeFrom?.length !== p.d.length) this.fadeFrom = new Uint32Array(p.d.length);
+        this.fadeFrom.set(p.d);
+        this.fadeAt = t;
+      }
       this.period = period;
       this.onPeriod?.(period);
+    }
+    // Starlight comes in over a few seconds and goes a little faster
+    this.starK += ((starOn ? 1 : 0) - this.starK) * Math.min(1, dt * (starOn ? 0.9 : 2.2));
+    if (Math.abs((starOn ? 1 : 0) - this.starK) < 0.003) this.starK = starOn ? 1 : 0;
+    const sk = this.starK;
+    // the big star: above the crown, under any card up there
+    let star: { x: number; y: number; u: number } | null = null;
+    if (sk > 0 && crown) {
+      const u = starUnit(H);
+      const crownTop = gy - crown.top * z;
+      const y = Math.round(clamp(Math.max(freeT + u * 6, u * 6 + 3), 0, Math.max(u * 6 + 3, crownTop - u * 4)));
+      star = { x: cx, y, u };
     }
     const sky = SKY[period];
     const dry = this.dryLevel();
@@ -523,10 +562,20 @@ export class Scene {
     const f = isNight ? ((hour + 24 - 19.5) % 24) / 9.5 : (hour - 5) / 14.5;
     const bx = Math.round(W * (0.12 + 0.76 * f));
     const by = Math.round(gy * 0.92 - Math.sin(clamp(f, 0, 1) * Math.PI) * gy * 0.75);
-    const lxq = Math.round(clamp((bx - cx) / (W * 0.42), -1, 1) * 2) / 2;
+    // (under Starlight the light comes from the big star, straight above)
+    const lxq = starOn ? 0 : Math.round(clamp((bx - cx) / (W * 0.42), -1, 1) * 2) / 2;
     const L = norm3(lxq * 0.85, -0.72, 0.55);
     const lxs = lxq < -0.3 ? -1 : lxq > 0.3 ? 1 : 0;
-    this.drawSky(period, t, bx, by, gy);
+    this.drawSky(period, t, bx, by, gy, starOn);
+    if (star) {
+      if (bgKey !== this.milkyKey || !this.milky) {
+        this.milkyKey = bgKey;
+        this.milky = makeMilkyWay(W, gy, this.skyTop);
+      }
+      drawMilkyWay(p, this.milky, sk, ft);
+      if (!this.reduced) drawMeteors(p, t, gy, this.skyTop, sk);
+      drawBigStar(p, star.x, star.y, star.u, sk, ft, this.skyTop);
+    }
     if (this.opts.snow) this.drawSnow(false, ft); // the far flakes, behind the tree
 
     // ----- wind: a steady breeze with gusts that sweep across from the left -----
@@ -614,6 +663,20 @@ export class Scene {
       if (this.snowSnap.length !== p.d.length) this.snowSnap = new Uint32Array(p.d.length);
       this.snowSnap.set(p.d);
     }
+    // the same for the light falling on the tree: the star's, and after dark the Christmas lights',
+    // or the hanging star's or the lanterns' (one hanging decoration: lights, then balls, then an ornament)
+    const strung = !!(this.state.lights?.on && this.state.lights.colors.length);
+    const balled = !!(this.state.balls?.on && this.state.balls.colors.length);
+    const lamps = !strung && !balled && !!this.state.ornament && givesLight(this.state.ornament);
+    const lampK = clumps.length && (strung || lamps) ? (period === 'night' ? 1 : period === 'dusk' ? 0.75 : period === 'dawn' ? 0.35 : 0) : 0;
+    const relit = !!star || lampK > 0;
+    if (relit) {
+      if (this.litSnap.length !== p.d.length) this.litSnap = new Uint32Array(p.d.length);
+      this.litSnap.set(p.d);
+      this.treeGlow.begin(W, H);
+    }
+    this.xmas.glow = lampK > 0 && strung ? { buf: this.treeGlow, k: lampK } : null;
+    this.ornaments.glow = lampK > 0 && lamps ? { buf: this.treeGlow, k: lampK } : null;
 
     // ----- the tree -----
     const leafLen = pine ? clamp(1.2 + z, 2, 4.5) : clamp(1.4 + z * 1.25, 2.4, 6.5);
@@ -661,7 +724,8 @@ export class Scene {
     };
     const ballsNow: BallsNow | null = balls && { balls, ft, still: this.reduced, gust, grade: GRADE[period], big: leafLen > 4 };
     const ornNow: OrnamentsNow | null = orn && { kind: orn, t, ft, still: this.reduced, gust, grade: GRADE[period], glow, big: leafLen > 4 };
-    const lightsBehind = () => treeNow && lightsNow && this.xmas.behind(p, treeNow, lightsNow);
+    // (drawn with a pen that remembers them when the tree is lit, so they aren't lit again)
+    const lightsBehind = () => treeNow && lightsNow && this.xmas.behind(relit ? this.treeGlow.pen(p) : p, treeNow, lightsNow);
     let capped = false; // the snowy plain's snow is already on the tree
 
     if (palm) {
@@ -730,9 +794,34 @@ export class Scene {
     // snow lying on a palm's fronds, a sprout or a seed (a tree with clumps has it already), under
     // the lights, balls and ornaments
     if (wintry && !capped) this.snowOnTree(gy, pal.snowCap);
-    if (treeNow && lightsNow) this.xmas.front(p, treeNow, lightsNow);
-    if (treeNow && ballsNow) this.balls.draw(p, treeNow, ballsNow);
-    if (treeNow && ornNow) this.ornaments.draw(p, treeNow, ornNow);
+    // the tree lit by the big star (brightest on the edges that face it) and after dark by its
+    // Christmas lights: round each one, and softly all over
+    const lightTree = () => {
+      if (relit) this.treeGlow.apply(p, this.litSnap, GRADE[period], gy + 1, star && { x: star.x, y: star.y, k: sk }, lampK * (strung ? LIGHTS_FILL : LAMPS_FILL));
+    };
+    if (treeNow && lightsNow) {
+      // first only their light (drawn nowhere), then the tree lit, then the lights over it, so their
+      // own glow isn't lit a second time
+      const gather = this.xmas.glow;
+      if (gather) this.xmas.front(this.treeGlow.dry, treeNow, lightsNow);
+      lightTree();
+      this.xmas.glow = null;
+      this.xmas.front(p, treeNow, lightsNow);
+      this.xmas.glow = gather;
+    } else if (treeNow && ornNow && givesLight(ornNow.kind)) {
+      // the hanging star and the lanterns the same way
+      const gather = this.ornaments.glow;
+      if (gather) this.ornaments.draw(this.treeGlow.dry, treeNow, ornNow);
+      lightTree();
+      this.ornaments.glow = null;
+      this.ornaments.draw(p, treeNow, ornNow);
+      this.ornaments.glow = gather;
+    } else {
+      // the balls and the canes are things, lit with the tree
+      if (treeNow && ballsNow) this.balls.draw(p, treeNow, ballsNow);
+      if (treeNow && ornNow) this.ornaments.draw(p, treeNow, ornNow);
+      lightTree();
+    }
     // birds resting on top of the leaves (or a palm's fronds)
     if (animals && stage >= 3) {
       const front = clumps.filter((c) => !c.back);
@@ -745,6 +834,7 @@ export class Scene {
 
     for (const a of this.walkers) if (a.kind === 'squirrel') drawWalker(a);
     if (!beach) this.drawGrass(W, gy, cx, t, windOn, gust, pal, wintry); // sand has no grass
+    if (star && crown) lightGround(p, cx, gy, Math.max(8, crown.half * z * 1.15), sk);
     // the snowman and the gifts, beside the tree (src/scene/land-decor.ts)
     if (this.state.snowman || this.state.gifts)
       drawLand(p, {
@@ -843,6 +933,16 @@ export class Scene {
         p.add(sx + 1, sy, q.ramp[0], a * 0.6);
         p.add(sx, sy - 1, q.ramp[0], a * 0.6);
         p.add(sx, sy + 1, q.ramp[0], a * 0.6);
+      }
+    }
+
+    // the old sky fading into the new one
+    if (this.fadeFrom) {
+      const k = (t - this.fadeAt) / 1.6;
+      if (k >= 1 || this.fadeFrom.length !== p.d.length) this.fadeFrom = null;
+      else {
+        const e = k * k * (3 - 2 * k), d = p.d, f = this.fadeFrom;
+        for (let i = 0; i < d.length; i++) d[i] = lerpc(f[i], d[i], e);
       }
     }
 
@@ -949,7 +1049,7 @@ export class Scene {
 
   // ---------- sky ----------
 
-  private drawSky(period: Period, t: number, bx: number, by: number, gy: number) {
+  private drawSky(period: Period, t: number, bx: number, by: number, gy: number, starOn = false) {
     const p = this.pix, W = p.w, H = p.h, mask = this.skyTop;
     if (period === 'night' || period === 'dusk') {
       const star = hex('#fffbe0');
@@ -966,6 +1066,7 @@ export class Scene {
         }
       }
     }
+    if (starOn) return; // under Starlight the big star takes the moon's place, in a clear sky
     const br = Math.max(3, Math.round(H * 0.035));
     const isNight = period === 'night';
     const glowCol = hex(isNight ? '#8a96d0' : period === 'day' ? '#fff4b0' : '#ffb070');

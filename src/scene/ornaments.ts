@@ -8,8 +8,9 @@
 //   - candy canes: red and white, hung by their hooks over the leaves and branches
 //   - lanterns: mini lanterns with a warm, flickering light in each
 //
-// The canes are things, so the time of day tints them; the star and the lanterns' glass give light.
-// With reduced motion they don't swing, flicker or twinkle.
+// The canes are things, so the time of day tints them; the star and the lanterns' glass give light,
+// glowing brighter as it gets dark, and after dark lighting the leaves round them
+// (src/scene/relight.ts). With reduced motion they don't swing, flicker or twinkle.
 
 import type { Ornament } from '../lib/decor';
 import { hangSpots, type Ball } from './balls';
@@ -18,6 +19,7 @@ import {
   STAR_XL, artSize, type Art,
 } from './decor-art';
 import { grade, hex, mixc, scalec, type Grade, type Pix } from './raster';
+import type { TreeGlow } from './relight';
 import { pinAt, type TreeNow } from './xmas';
 
 /** What the ornaments are doing this frame. */
@@ -45,6 +47,9 @@ const CANE = Object.fromEntries(Object.entries(CANE_PAL).map(([k, v]) => [k, hex
 const LANTERN = Object.fromEntries(Object.entries(LANTERN_PAL).map(([k, v]) => [k, hex(v)]));
 const STAR_HALO = hex(STAR_GLOW), LANTERN_HALO = hex(LANTERN_GLOW), DIM = hex(LANTERN_DIM);
 
+/** Whether a kind gives light (so it's drawn over the lit tree, not lit itself). */
+export const givesLight = (kind: Ornament) => kind !== 'canes';
+
 /** Which of the spots each kind takes. */
 const TAKES: Record<Ornament, (k: number) => boolean> = {
   star: (k) => k % 3 !== 1,
@@ -56,6 +61,8 @@ export class TreeOrnaments {
   private key = '';
   private plan: Ball[] = [];
   private xy = { x: 0, y: 0 };
+  /** After dark, the engine sets this: the star and the lanterns then light the tree round them, `k` (0…1) as strongly. */
+  glow: { buf: TreeGlow; k: number } | null = null;
 
   draw(p: Pix, tr: TreeNow, on: OrnamentsNow) {
     const key = `${tr.shape}|${tr.clumps.length}|${tr.tree.nodes.length}|${on.big}`;
@@ -94,14 +101,21 @@ export class TreeOrnaments {
 
       if (on.kind === 'star') {
         const breath = on.still ? 0.9 : 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(on.t * 1.7 + b.k * 1.37));
-        halo(p, mx, my, STAR_HALO, (0.25 + 0.4 * on.glow) * breath, on.big ? 7 : 6);
+        // a wide soft glow, and a brighter one close round it
+        halo(p, mx, my, STAR_HALO, (0.25 + 0.55 * on.glow) * breath, on.big ? 10 : 8);
+        halo(p, mx, my, STAR_HALO, (0.1 + 0.5 * on.glow) * breath, on.big ? 5 : 4);
+        this.glow?.buf.point(mx, my, STAR_HALO, breath * this.glow.k * 1.1, on.big ? 18 : 15);
         paint(p, art, x0, y0, false, h, 0, (ch) => STAR[ch]);
         if (!on.still) twinkle(p, Math.round(mx), Math.round(my - 0.5), on.t, b.k, on.big ? 6 : 5);
       } else {
         // a little flame, flickering, each lantern in its own time
         const f = on.still ? 0.9 : 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(on.t * 9.1 + b.k * 2.3) * Math.sin(on.t * 3.7 + b.k));
-        halo(p, mx, my + 1, LANTERN_HALO, (0.15 + 0.6 * on.glow) * f, on.big ? 6 : 5);
-        const glass = mixc(DIM, LANTERN.L, f);
+        // a wide warm glow, and a brighter one close round it
+        halo(p, mx, my + 1, LANTERN_HALO, (0.2 + 0.85 * on.glow) * f, on.big ? 11 : 9);
+        halo(p, mx, my + 1, LANTERN_HALO, (0.1 + 0.6 * on.glow) * f, on.big ? 5 : 4);
+        this.glow?.buf.point(mx, my + 1, LANTERN_HALO, f * this.glow.k * 1.35, on.big ? 19 : 16);
+        // the glass brighter as it gets dark, toward the flame's colour
+        const glass = mixc(mixc(DIM, LANTERN.L, f), LANTERN.F, 0.3 * on.glow * f);
         paint(p, art, x0, y0, false, h, 0, (ch) => (ch === 'k' ? frame : ch === 'F' ? LANTERN.F : glass));
       }
     }

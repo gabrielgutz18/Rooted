@@ -1,0 +1,241 @@
+/* Starlight (src/components/Starlight.tsx): the button beside the greeting with its countdown, its
+   panel, and the tag in the note box. Night colours, whatever the time of day: it's about the
+   night sky. */
+
+.starb {
+  position: relative;
+  display: inline-flex;
+  margin-left: 8px;
+  vertical-align: middle;
+  pointer-events: auto; /* the corner itself lets clicks through to the tree */
+}
+.starb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  cursor: pointer;
+  font-family: var(--font-px);
+  font-size: 14px;
+  color: #fff6dc;
+  background: rgb(22 12 28 / 0.78);
+  box-shadow: 0 0 0 2px rgb(22 12 28 / 0.9);
+  white-space: nowrap;
+}
+.starb-btn:hover,
+.starb-btn.is-on {
+  background: rgb(36 30 78 / 0.94);
+}
+.starb-btn:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: 2px;
+}
+/* while it shines: gold, softly glowing */
+.starb-btn.is-shining {
+  color: #2a1e04;
+  background: #ffd23f;
+  box-shadow:
+    0 0 0 2px #6b4a08,
+    0 0 14px 2px rgb(255 214 90 / 0.55);
+}
+.starb-btn.is-shining:hover,
+.starb-btn.is-shining.is-on {
+  background: #ffe070;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .starb-btn.is-shining {
+    animation: starb-glow 2.4s steps(6) infinite;
+  }
+}
+@keyframes starb-glow {
+  50% {
+    box-shadow:
+      0 0 0 2px #6b4a08,
+      0 0 22px 5px rgb(255 214 90 / 0.75);
+  }
+}
+.starb-icon {
+  display: block;
+  flex: none;
+  image-rendering: pixelated;
+}
+.starb-text {
+  font-variant-numeric: tabular-nums;
+}
+/* while it shines it takes the greeting's place (first on the line) */
+.hero-top > .starb:first-child {
+  margin-left: 0;
+}
+/* on a phone it keeps short, so it stays on the greeting's line, clear of the menu button:
+   just the star until it shines, then the star, 1.5× and the time left */
+@media (max-width: 560px) {
+  .starb-long {
+    display: none;
+  }
+  .starb-btn {
+    padding: 0 8px 0 6px;
+    gap: 4px;
+  }
+  .starb-btn:not(.is-shining) {
+    justify-content: center;
+    width: 34px;
+    padding: 0;
+  }
+  .starb-btn:not(.is-shining) .starb-text {
+    display: none;
+  }
+}
+
+.starb-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 6;
+  display: grid;
+  gap: 10px;
+  width: min(330px, calc(100vw - 32px));
+  max-height: calc(clamp(380px, 74vh, 780px) - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #eef0ff;
+  background: rgb(12 16 44 / 0.96);
+  box-shadow:
+    0 0 0 2px #05061a,
+    inset 0 0 0 1px rgb(255 210 63 / 0.4),
+    0 6px 0 0 rgb(0 0 0 / 0.3);
+  overflow-wrap: anywhere;
+}
+.starb-panel:focus {
+  outline: none;
+}
+.starb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.starb-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  color: #ffe9a0;
+}
+.starb-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  font: 600 18px/1 var(--font-px);
+  color: #eef0ff;
+  background: rgb(255 255 255 / 0.1);
+}
+.starb-close:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.starb-when {
+  font-family: var(--font-px);
+  color: #ffe9a0;
+}
+
+/* the admin's switch */
+.starb-admin {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(170 178 224 / 0.35);
+}
+.starb-admin-title {
+  font-family: var(--font-px);
+  font-weight: 600;
+}
+.starb-admin-tag {
+  margin-right: 4px;
+  padding: 0 6px;
+  color: #12162e;
+  background: #aab2e0;
+}
+.starb-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(170 178 224 / 0.25);
+}
+.starb-choice.is-on {
+  background: rgb(255 210 63 / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(255 210 63 / 0.6);
+}
+.starb-choice input {
+  grid-row: span 2;
+  margin: 3px 0 0;
+  accent-color: #ffd23f;
+}
+.starb-choice-name {
+  font-weight: 700;
+}
+.starb-choice-note {
+  font-size: 12px;
+  color: #aab2e0;
+}
+.starb-error {
+  color: #ff9a8a;
+}
+
+/* its section in the Christmas event */
+.xev-star .xmas-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.xev-star .xmas-h::before {
+  content: none; /* the star takes the snowflake's place */
+}
+.xev-star-when {
+  width: fit-content;
+  margin: 0;
+  padding: 4px 10px;
+  font-family: var(--font-px);
+  color: #ffe9a0;
+  background: rgb(12 16 44 / 0.85);
+  box-shadow: 0 0 0 2px #05061a;
+}
+.xev-star-when.is-shining {
+  color: #2a1e04;
+  background: #ffd23f;
+  box-shadow:
+    0 0 0 2px #6b4a08,
+    0 0 14px 2px rgb(255 214 90 / 0.55);
+}
+
+/* in the note box (.tag. first: styles.css, with the plain .tag, loads after this file) */
+.tag.star-tag {
+  color: #2a1e04;
+  background: #ffe48a;
+  box-shadow:
+    0 0 0 2px #6b4a08,
+    0 0 10px rgb(255 214 90 / 0.45);
+}
+.tag.star-tag b {
+  color: #7a4a00;
+}
+.star-tag .starb-icon {
+  width: 13px;
+  height: 12px;
+}
+
+/* the points floating up from a note written under the star */
+.float-points.is-starred {
+  color: #ffe070;
+  text-shadow:
+    0 2px 0 #4a3206,
+    0 0 12px rgb(255 214 90 / 0.8);
+}

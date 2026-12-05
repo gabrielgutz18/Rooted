@@ -199,6 +199,9 @@ at the **top** of `UPDATES` with a new `id`:
   everything is new to them; they get the next one.
 - **Menu → Updates** opens it any time, marked **New** until it has been read.
 - The landing page shows the newest notices too.
+- An update about something still being tried out goes in `WAITING`, with the release it
+  `needs`: nobody sees it until that's released, and then it opens by itself as above (the app
+  looks again whenever the newest update someone can see changes).
 
 Changing an update that is already online, without a new `id`, doesn't open it again for
 anyone who has read it. The browser tests start with the newest update read
@@ -234,6 +237,8 @@ anyone who has read it. The browser tests start with the newest update read
 | Choosing or changing a username, password resets (server) | `supabase/functions/account/index.ts` |
 | Note folders: colours, icons, the pixel folder, saving changes | `src/lib/folders.ts` |
 | The desktop in My notes (folders, open folder window, Move) | `src/components/Folders.tsx`, `src/components/Diary.tsx` |
+| Export notes as a PDF: the page template (sizes, margins, colours, page breaks) | `src/lib/notes-pdf.ts` |
+| The Export PDF window: ticking the notes, the preview, Download and Print | `src/components/ExportNotes.tsx` |
 | Press-and-hold dragging (mouse and touch) | `src/lib/drag.ts` |
 | Christmas lights: styles, effects, colour sets, who has them, their timings | `src/lib/lights.ts` |
 | Christmas balls: their colours, kept on this device | `src/lib/balls.ts` |
@@ -245,6 +250,10 @@ anyone who has read it. The browser tests start with the newest update read
 | Drawing the star, candy canes and lanterns on the tree (in the balls' spots) | `src/scene/ornaments.ts` |
 | Drawing the snowman and gifts on the land beside the tree | `src/scene/land-decor.ts` |
 | What the admin has released to everyone (the Only me / Everyone switch) | `src/lib/releases.ts`, `supabase/migrations/20261124000000_releases.sql` |
+| Starlight: when the star comes, how long it shines, the 1.5× | `src/lib/starlight.ts` |
+| Starlight in the scene: the big star, the Milky Way, shooting stars, its light on the ground | `src/scene/starlight.ts` |
+| Light on the tree in the dark: Starlight's star, and after dark the Christmas lights', the hanging star's and the lanterns' | `src/scene/relight.ts` |
+| Starlight's corner button, its panel and switch, the note box's tag | `src/components/Starlight.tsx` |
 | Decorations friends see when they visit (saved on the profile, only what's released) | `src/lib/shared-decor.ts`, `supabase/migrations/20261201000004_shared_decorations.sql` |
 
 ## Christmas decorations (being tried out)
@@ -274,7 +283,9 @@ time, so new items need no new migration.
 brighter as it gets dark; now and then one twinkles with a cross of light. **Candy canes**: red and
 white, hung by their hooks, every other one facing the other way. **Lanterns**: mini lanterns with
 a warm, flickering light in each. All three hang in the balls' spots on each kind of tree (the star
-and lanterns take fewer of them), and swing in the wind. **Snowman**: stands to the right of the
+and lanterns take fewer of them), and swing in the wind. After dark the star and the lanterns glow
+brighter and light the tree up, as the Christmas lights do: the leaves round each one warm to their
+own colours, and the whole crown is lit softly (`src/scene/relight.ts`). **Snowman**: stands to the right of the
 trunk in a little drift of snow, turned to face the tree. **Gifts**: a red, a blue and a green one in
 a pile to the left of the trunk. Both stay inside the ground the cards and the lamp post leave clear.
 These five have no settings of their own: just up or put away.
@@ -308,6 +319,12 @@ on the bombax's twig tips. They're things, not lights, so the dark dims them.
   (`#FF3B30`, or the short `#F30`). A colour picker works too.
 - The first time the panel opens the lights go straight up on the tree. They sway with it, glow more
   as it gets dark, and shine steadily with reduced motion. A seed or sprout has none.
+- **After dark they light the tree up** (from dusk, most at night; `src/scene/relight.ts`): the
+  leaves and branches round each light get their own colours back, tinted by it (its light is half
+  white, as real bulbs' is), and the whole crown is lit softly. A hanging stick lights the leaves
+  all along it, and its star of light throws a bright pool round it (in fade it runs down the
+  stick, lighting the leaves as it passes). A fully lit leaf is about its daytime colour, so it
+  never washes out to white, and the lights' own glow isn't lit twice.
 
 **Friends see them.** Each person's settings are kept on their device, and what's showing on their
 tree is also saved on their profile (`profiles.decor`, `src/lib/shared-decor.ts`), so a friend
@@ -318,6 +335,45 @@ they don't have yet (released and won in the Christmas event). Needs
 `supabase/migrations/20261201000004_shared_decorations.sql`; until it is run, decorations stay on
 each person's own tree. In trial mode, where the first account in any browser is its "admin",
 they're only on the dev server, never on the public site.
+
+## Starlight (part of the Christmas event)
+
+Part of the Christmas event, so only while it's on (until December 26, `christmasOn` in
+`src/lib/christmas.ts`). Every 70 minutes the sky over the tree turns dark for **10 minutes**. A big, bright star shines
+over the tree, the Milky Way comes out and shooting stars cross the sky. While it shines, **a note
+grows the tree 1.5×** (in whole points: 7 × 1.5 = 10.5 gives 11). Then the sky goes back to the
+time of day for 60 minutes, and it comes again.
+
+- **The same moment for everyone**, worked out from the clock with no server: counted in steps of
+  70 minutes from Dec 1, 2026, 00:00 UTC. Friends see the star together, on any tree they visit
+  too. The numbers are at the top of `src/lib/starlight.ts`.
+- **The sky:** the scene turns to night, and so does the page, as it does after dark, then fades
+  back. The star takes the moon's place in a clear sky, straight above the crown (the camera
+  leaves room for it). It has a white core with a pale-gold rim, long rays that slowly breathe,
+  and a warm halo in dithered rings. It lights the tree up, so its real colours show in the dark,
+  brightest on the edges that face it, and falls in a pool on the ground. The Milky Way is a cloudy band with a dark rift and
+  thousands of tiny twinkling stars. With reduced motion nothing twinkles and no shooting stars
+  fly, but the star still shines.
+- **The corner button** beside the greeting counts down to the next star ("34 min", just a star on
+  a phone). While it shines it turns gold and takes the greeting's place: "The star is shining ·
+  1.5× · 7:42". It opens a panel that says what Starlight is and when it comes next. The note box
+  shows "Starlight · 1.5× growth" with the points, and the points float up with "×1.5".
+- **It doesn't stack with Jesus's visit.** During both, His 3× counts instead. That keeps every
+  note under the database's 180-point cap (a full note is 60: 60 × 1.5 = 90).
+- **In the Christmas event:** it has its own section in the event's page, saying what it is (like
+  the star that led the wise men to Jesus) and when the star shines next. The event's "Release
+  everything" releases it with the rest.
+- **Who has it:** only the admin to start with. Besides "Release everything", the panel's **Who
+  has Starlight?** switch (Only me / Everyone) releases it to every member, or takes it back
+  (`starlight` in `app_releases`, no new migration).
+- **Its update notice** waits in `WAITING` (`src/lib/updates.ts`, `needs: 'starlight'`): nobody
+  sees it until Starlight is released, then it opens by itself once for each member. It shows the
+  star, the Milky Way, the 1.5× in the note box and the decorations lighting the tree at night
+  (pictures from `e2e/starlight.shots.ts`, copied into `src/assets/updates/`).
+- **Trying it out:** in trial mode it only comes when asked, so the browser tests are the same at
+  any time of day (they set the browser's clock to a day in the event). `?star=now` makes it shine from when the page opens, and `?star=clock` follows
+  the real clock. `e2e/starlight.spec.ts` tests it, and `e2e/starlight.shots.ts` takes pictures
+  of it (run with a config that matches `*.shots.ts`).
 
 ## Sharing a note
 
@@ -366,6 +422,38 @@ folder's name. Changes wait on the device and are applied to a freshly loaded de
 (so two devices rarely overwrite each other), and offline they upload later with the notes.
 Needs `supabase/migrations/20261123000000_note_folders.sql`; until it is run the app works as
 before and making a folder asks for that update.
+
+## Export as a PDF
+
+Members choose which notes go into a PDF, to read or print. **Export** on a note opens the
+export window with just that note ticked. **Export PDF** at the top of My notes opens it with
+none ticked. The window has the notes on one side, with a tick box each (search finds them by
+subject, words, tag or folder name, then **Select all** or **Clear**), and a preview of every
+page on the other, exactly as the file will be. **Download PDF** saves it (one note is named
+after itself, `rooted-salvation-2026-12-05.pdf`, more are `rooted-my-notes-…`), and **Print**
+prints the same pages.
+
+- The ticked notes go in **oldest first**, so it reads like a journal.
+- **The look** is plain on purpose: black on white, one font (Helvetica), wide margins, A4. A
+  heading (My notes, your name, the dates, how many notes), then each note's
+  subject, date and time, its full text and its tags in small grey, and page numbers. Growth
+  points aren't in it, and a note's heading never sits alone at the bottom of a page.
+- **Made on the device.** Notes are encrypted, so the PDF is drawn in the browser (jsPDF) and
+  nothing is sent anywhere. Locked notes, which the app can't read, aren't in the list (the
+  window says how many).
+- **One layout, three ways.** `src/lib/notes-pdf.ts` lays the pages out once, and the preview
+  (SVG), the PDF file and the printout all draw that same layout, so they always match. To change
+  the template, change `STYLE`, `MARGIN` and `INK` there.
+- **The font only has Latin letters**, enough for English and Tagalog (ñ, é…). Curly quotes,
+  dashes and "…" become their plain forms, and emoji are left out. The preview shows it the
+  same way.
+- jsPDF is its own file, fetched the first time the window opens, so the app doesn't get
+  slower to load. The offline cache doesn't keep it, so with no connection the window says it
+  couldn't load and offers **Try again**.
+
+`e2e/export.spec.ts` tests it, and keeps the PDFs it downloaded in `e2e/screenshots/` (`export-one.pdf`,
+`export.pdf`). Its update notice ("Save your notes as a PDF") is out for everyone; its picture comes
+from `e2e/export.shots.ts`, copied into `src/assets/updates/export-pdf.png`.
 
 ## Privacy
 

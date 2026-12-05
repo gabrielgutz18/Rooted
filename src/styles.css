@@ -3056,3 +3056,170 @@ html.is-dragging-note * {
   border: 2px dashed var(--ink-dim);
   background: linear-gradient(to top right, transparent calc(50% - 1px), var(--ink-dim) calc(50% - 1px), var(--ink-dim) calc(50% + 1px), transparent calc(50% + 1px));
 }
+
+/* ---------- export notes as a PDF (src/components/ExportNotes.tsx, src/lib/notes-pdf.ts) ---------- */
+.notes-head-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.export-dialog {
+  width: min(1040px, calc(100% - 32px));
+  height: calc(100vh - 40px);
+  height: calc(100dvh - 40px);
+  max-height: 940px;
+  overflow: hidden;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+/* the notes to tick on the left, the pages on the right */
+.export-body {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+}
+.export-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.export-pick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+.export-pick-bar .link:disabled {
+  opacity: 0.5;
+  cursor: default;
+  text-decoration: none;
+}
+.export-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 2px;
+  padding: 0;
+  background: var(--input-bg);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.export-item + .export-item {
+  border-top: 1px solid color-mix(in srgb, var(--ink-dim) 25%, transparent);
+}
+.export-item label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.export-item input {
+  grid-row: span 2;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.export-item.is-on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.export-item-subject {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the pages, white sheets on a grey desk, like a PDF reader */
+.export-preview {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: #8d8b92;
+  box-shadow: 0 0 0 2px var(--line);
+  margin: 2px;
+}
+.export-sheet {
+  width: min(100%, 560px);
+  aspect-ratio: 595.28 / 841.89;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.28);
+}
+.export-sheet svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.export-status {
+  align-self: center;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: 340px;
+  padding: 16px;
+  text-align: center;
+  color: #ffffff;
+}
+.export-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+@media (max-width: 760px) {
+  .export-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+@media (max-width: 560px) {
+  .export-dialog {
+    width: calc(100% - 16px);
+    height: calc(100dvh - 16px);
+    padding: 14px;
+  }
+  .export-preview {
+    padding: 10px;
+    gap: 10px;
+  }
+}
+/* printing while the export window is open prints its pages, one sheet of A4 each */
+.print-sheets {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body.printing-notes {
+    background: #ffffff;
+    min-height: 0;
+  }
+  body.printing-notes > :not(.print-sheets) {
+    display: none !important;
+  }
+  body.printing-notes > .print-sheets {
+    display: block;
+  }
+  .print-sheets svg {
+    display: block;
+    width: 210mm;
+    height: 297mm;
+    break-after: page;
+  }
+  .print-sheets svg:last-child {
+    break-after: auto;
+  }
+}

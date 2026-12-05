@@ -56,6 +56,13 @@ import landBombax from '../assets/updates/land-bombax.png';
 import xmasEvent from '../assets/updates/xmas-event.png';
 import xmasDecorations from '../assets/updates/xmas-decorations.png';
 import xmasCovers from '../assets/updates/xmas-covers.png';
+import starlightTree from '../assets/updates/starlight-tree.png';
+import starlightSky from '../assets/updates/starlight-sky.png';
+import starlightNote from '../assets/updates/starlight-note.png';
+import xmasNightSticks from '../assets/updates/xmas-night-sticks.png';
+import xmasNightStar from '../assets/updates/xmas-night-star.png';
+import xmasNightLanterns from '../assets/updates/xmas-night-lanterns.png';
+import exportPdf from '../assets/updates/export-pdf.png';
 
 type Text = Record<Lang, string>;
 
@@ -88,6 +95,40 @@ const days = (n: number): Text => ({ en: `${n} ${n === 1 ? 'day' : 'days'}`, tl:
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
+  {
+    id: '2026-12-05-export-pdf',
+    date: '2026-12-05',
+    title: { en: 'Save your notes as a PDF', tl: 'I-save ang iyong mga tala bilang PDF' },
+    intro: {
+      en: 'Keep your notes, print them, or share them with someone you trust: export the ones you choose as a clean, simple PDF.',
+      tl: 'Itago ang iyong mga tala, i-print ang mga ito, o ibahagi sa taong pinagkakatiwalaan mo: i-export ang mga pipiliin mo bilang malinis at simpleng PDF.',
+    },
+    sections: [
+      {
+        heading: { en: 'Choose the notes', tl: 'Piliin ang mga tala' },
+        text: {
+          en: 'Press Export under a note to save just that one, or Export PDF at the top of My notes to choose several: search them, tick the ones you want, or Select all. The preview shows every page as it will be saved, black on white: each note with its date and tags, oldest first.',
+          tl: 'Pindutin ang I-export sa ilalim ng isang tala para iyon lang ang i-save, o ang I-export bilang PDF sa itaas ng Aking mga tala para pumili ng ilan: hanapin ang mga ito, lagyan ng tsek ang mga gusto mo, o Piliin lahat. Ipinapakita ng preview ang bawat pahina gaya ng pagkaka-save nito, itim sa puti: bawat tala kasama ang petsa at mga tag nito, mula sa pinakaluma.',
+        },
+        pictures: [
+          {
+            src: exportPdf,
+            alt: {
+              en: 'The Export notes window: two of three notes ticked, Salvation and Sunday service, and beside them a preview of the one-page PDF with both notes, under Print and Download PDF buttons',
+              tl: 'Ang window ng pag-export ng mga tala: may tsek ang dalawa sa tatlong tala, Salvation at Sunday service, at sa tabi nito ang preview ng isang-pahinang PDF na may parehong tala, sa ilalim ng mga button na I-print at I-download ang PDF',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Made on your device', tl: 'Ginagawa sa iyong device' },
+        text: {
+          en: 'Download PDF saves the file, and Print sends the same pages to your printer. The PDF is made right in your browser, so your private notes are never sent anywhere to make it.',
+          tl: 'Sine-save ng I-download ang PDF ang file, at ipinapadala ng I-print ang parehong mga pahina sa iyong printer. Ginagawa ang PDF mismo sa iyong browser, kaya hindi ipinapadala kahit saan ang iyong mga pribadong tala para gawin ito.',
+        },
+      },
+    ],
+  },
   {
     id: '2026-11-24-bombax',
     date: '2026-11-24',
@@ -577,6 +618,100 @@ export const UPDATES: Update[] = [
 
 /** Updates about what's being tried out, newest first: each shows once its release is out. */
 export const WAITING: Update[] = [
+  {
+    id: '2026-12-05-starlight',
+    date: '2026-12-05',
+    needs: 'starlight',
+    title: { en: 'Starlight: a Christmas star over your tree', tl: 'Liwanag ng Bituin: isang pamaskong bituin sa iyong puno' },
+    intro: {
+      en: 'New in the Christmas event: every 70 minutes the sky over your tree turns dark for 10 minutes, a big, bright star shines on it, and every note you write then grows your tree 1.5×. Until December 26.',
+      tl: 'Bago sa Pamaskong event: tuwing 70 minuto, didilim ang langit sa iyong puno nang 10 minuto, magniningning dito ang isang malaki at maliwanag na bituin, at lalago nang 1.5× ang iyong puno sa bawat talang isusulat mo habang ganoon. Hanggang Disyembre 26.',
+    },
+    sections: [
+      {
+        heading: { en: 'A big, bright star', tl: 'Isang malaki at maliwanag na bituin' },
+        text: {
+          en: 'Like the star that led the wise men to Jesus, it shines right over your tree and lights it up, brightest on the leaves that face it. Everyone sees it at the same moment, on every tree: yours, and your friends’ when you visit.',
+          tl: 'Gaya ng bituing gumabay sa mga pantas patungo kay Hesus, nagniningning ito mismo sa ibabaw ng iyong puno at pinaliliwanag ito, pinakamaliwanag sa mga dahong nakaharap dito. Sabay-sabay itong nakikita ng lahat, sa bawat puno: sa iyo, at sa mga kaibigan mo kapag bumisita ka.',
+        },
+        pictures: [
+          {
+            src: starlightTree,
+            alt: {
+              en: 'An oak under a dark, starry sky: a big, bright star with long rays shines right above it, the Milky Way crosses the sky, and the leaves are lit bright green',
+              tl: 'Isang roble sa ilalim ng madilim at mabituing langit: isang malaki at maliwanag na bituing may mahahabang sinag ang nagniningning mismo sa ibabaw nito, tumatawid sa langit ang Milky Way, at maliwanag na berde ang mga dahon',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'The Milky Way and shooting stars', tl: 'Ang Milky Way at mga bulalakaw' },
+        text: {
+          en: 'While it shines, the Milky Way comes out across the sky, a cloudy band of thousands of tiny twinkling stars, and shooting stars streak past. Then the sky goes back to the time of day, and an hour later the star comes again.',
+          tl: 'Habang nagniningning ito, lumalabas sa langit ang Milky Way, isang maulap na hanay ng libu-libong maliliit na kumikislap na bituin, at dumaraan ang mga bulalakaw. Pagkatapos, babalik ang langit sa oras ng araw, at makalipas ang isang oras, darating ulit ang bituin.',
+        },
+        pictures: [
+          {
+            src: starlightSky,
+            alt: {
+              en: 'A pine with the big star shining at its tip, under the Milky Way',
+              tl: 'Isang pino na may malaking bituing nagniningning sa dulo nito, sa ilalim ng Milky Way',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Notes grow your tree 1.5×', tl: 'Lalago nang 1.5× ang iyong puno sa mga tala' },
+        text: {
+          en: 'The star beside the greeting on your tree counts down to the next one. While it shines it turns gold and shows the time left, and the note box shows the growth your note will give. When Jesus is visiting, His 3× counts instead. You’ll find Starlight in the Christmas event too.',
+          tl: 'Binibilang ng bituin sa tabi ng pagbati sa iyong puno kung kailan ang susunod. Habang nagniningning ito, nagiging ginto ito at ipinapakita ang natitirang oras, at ipinapakita ng kahon ng tala ang paglagong ibibigay ng iyong tala. Kapag dumadalaw si Hesus, ang Kanyang 3× ang bibilangin. Makikita mo rin ang Liwanag ng Bituin sa Pamaskong event.',
+        },
+        pictures: [
+          {
+            src: starlightNote,
+            alt: {
+              en: 'The note box while the star shines: a gold tag says Starlight, 1.5× growth, plus 40 times 1.5, and the note will give 60 growth',
+              tl: 'Ang kahon ng tala habang nagniningning ang bituin: may gintong tag na Liwanag ng Bituin, 1.5× na paglago, plus 40 times 1.5, at magbibigay ng 60 na paglago ang tala',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Your decorations light up the night', tl: 'Nagliliwanag sa gabi ang iyong mga dekorasyon' },
+        text: {
+          en: 'After dark, the Christmas lights, the hanging sticks, the star and the lanterns light up the leaves around them in their own colours, and the whole tree glows softly.',
+          tl: 'Pagdilim, pinaliliwanag ng Christmas lights, ng mga nakabiting patpat, ng bituin at ng mga lampara ang mga dahon sa paligid nila sa sarili nilang mga kulay, at marahang kumikinang ang buong puno.',
+        },
+        row: true,
+        pictures: [
+          {
+            src: xmasNightSticks,
+            label: { en: 'Hanging sticks', tl: 'Nakabiting patpat' },
+            alt: {
+              en: 'An oak at night hung with glowing sticks in red, gold, green and blue, the leaves around each one lit in its colour',
+              tl: 'Isang roble sa gabi na may nakabiting kumikinang na mga patpat na pula, ginto, berde at asul, at may liwanag sa kulay nito ang mga dahon sa paligid ng bawat isa',
+            },
+          },
+          {
+            src: xmasNightStar,
+            label: { en: 'Star', tl: 'Bituin' },
+            alt: {
+              en: 'A pine at night hung with little gold stars, the boughs around each one lit warm gold',
+              tl: 'Isang pino sa gabi na may nakasabit na maliliit na gintong bituin, at may mainit na gintong liwanag ang mga sanga sa paligid ng bawat isa',
+            },
+          },
+          {
+            src: xmasNightLanterns,
+            label: { en: 'Lanterns', tl: 'Lampara' },
+            alt: {
+              en: 'A sakura at night hung with little lanterns, each throwing a warm pool of light on the pink blossoms',
+              tl: 'Isang sakura sa gabi na may nakasabit na maliliit na lampara, bawat isa may mainit na liwanag sa mga rosas na bulaklak',
+            },
+          },
+        ],
+      },
+    ],
+  },
   {
     id: '2026-12-01-christmas',
     date: '2026-12-01',

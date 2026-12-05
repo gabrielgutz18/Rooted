@@ -3,8 +3,9 @@
 // you press it (the tasks button beside the tree has the same, src/components/EventButtons.tsx). Once the admin releases the event it takes the teaser's place:
 // it opens by itself once for each member (src/lib/christmas.ts) and from Menu → More. The admin
 // can open it before that (to try it out) and has the "Release everything" button here: one press
-// gives every member the event, all the Christmas decorations, the profile covers and the update
-// notice at once (src/lib/releases.ts EVENT_RELEASES). Nothing is released until they press it.
+// gives every member the event, all the Christmas decorations, Starlight, the profile covers and the
+// update notices at once (src/lib/releases.ts EVENT_RELEASES). Nothing is released until they press it.
+// Starlight (src/components/Starlight.tsx) has its own section here, for whoever has it.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { isScenery } from '../lib/decor';
@@ -12,10 +13,12 @@ import { COVERS, type CoverId } from '../lib/covers';
 import { claimedTask, taskProgress, type DecoItem, type EventItem, type EventProgress, type EventTask, type TaskRarity } from '../lib/event';
 import { useLang, useT, type Lang } from '../lib/i18n';
 import { EVENT_RELEASES, type Release } from '../lib/releases';
+import type { Starlight } from '../lib/starlight';
 import { CANE_BIG, CANE_PAL, GIFTS, GIFTS_PAL, LANTERN_BIG, LANTERN_PAL, SNOWMAN, SNOWMAN_PAL, STAR_BIG, STAR_PAL, artSize, type Art, type ArtPal } from '../scene/decor-art';
 import { SNOWFIELD, SNOWFIELD_PAL } from '../scene/snowfield-art';
 import { Snow } from './ChristmasTeaser';
 import { Cover } from './Cover';
+import { StarEventSection } from './Starlight';
 import './christmas-event.css';
 
 const WORDS = {
@@ -89,7 +92,7 @@ const WORDS = {
     statusAll: 'Released to everyone: members are winning the items by the tasks.',
     releaseBtn: 'Release everything…',
     releaseAsk:
-      'This gives every member, at once: the Christmas event and its tasks, all seven decorations, Profile customization with its covers, and the update notice. This page opens by itself for each of them. They still win each item by its task.',
+      'This gives every member, at once: the Christmas event and its tasks, all seven decorations, Starlight, Profile customization with its covers, and the update notices. This page opens by itself for each of them. They still win each item by its task.',
     releaseYes: 'Release to everyone',
     takeBtn: 'Take everything back…',
     takeAsk: 'Everything goes back to only you: members lose the event, its items and the update notice until you release again. Their days and what they’ve won are kept.',
@@ -168,7 +171,7 @@ const WORDS = {
     statusAll: 'Nailabas na sa lahat: nananalo na ng mga item ang mga miyembro sa pamamagitan ng mga gawain.',
     releaseBtn: 'Ilabas lahat…',
     releaseAsk:
-      'Ibibigay nito sa bawat miyembro nang sabay-sabay: ang Pamaskong event at ang mga gawain nito, ang pitong dekorasyon, ang I-customize ang profile kasama ang mga cover, at ang update notice. Kusang bubukas ang pahinang ito sa bawat isa sa kanila. Kailangan pa rin nilang mapanalunan ang bawat item sa gawain nito.',
+      'Ibibigay nito sa bawat miyembro nang sabay-sabay: ang Pamaskong event at ang mga gawain nito, ang pitong dekorasyon, ang Liwanag ng Bituin, ang I-customize ang profile kasama ang mga cover, at ang mga update notice. Kusang bubukas ang pahinang ito sa bawat isa sa kanila. Kailangan pa rin nilang mapanalunan ang bawat item sa gawain nito.',
     releaseYes: 'Ilabas sa lahat',
     takeBtn: 'Bawiin lahat…',
     takeAsk: 'Babalik sa iyo lang ang lahat: mawawala sa mga miyembro ang event, ang mga item nito at ang update notice hanggang ilabas mo ulit. Mananatili ang kanilang mga araw at ang mga napanalunan nila.',
@@ -358,6 +361,7 @@ export default function ChristmasEvent({
   released,
   onRelease,
   onClaim,
+  star,
   onClose,
 }: {
   /** null while it's being counted */
@@ -370,6 +374,8 @@ export default function ChristmasEvent({
   onRelease?: (on: boolean) => Promise<string | null>;
   /** claims a finished task's items; returns why it couldn't, or null */
   onClaim?: (task: string) => Promise<string | null>;
+  /** Starlight, part of the event: its section shows for whoever has it */
+  star?: Starlight;
   onClose(): void;
 }) {
   const t = useT();
@@ -464,6 +470,8 @@ export default function ChristmasEvent({
               })}
             </ol>
           </section>
+
+          {star && <StarEventSection star={star} />}
 
           <section className="xmas-section" aria-labelledby="xev-rules">
             <h3 id="xev-rules" className="xmas-h">

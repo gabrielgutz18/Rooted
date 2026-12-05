@@ -12,7 +12,7 @@ import AuthScreen from './components/AuthScreen';
 import TreePicker from './components/TreePicker';
 import InstallDialog from './components/InstallDialog';
 import UpdateNotice from './components/UpdateNotice';
-import { hasUnseenUpdate, markUpdatesSeen } from './lib/updates';
+import { hasUnseenUpdate, markUpdatesSeen, updatesFor } from './lib/updates';
 import ChristmasTeaser, { useChristmasMenuLabel } from './components/ChristmasTeaser';
 import ChristmasEvent, { useEventWords } from './components/ChristmasEvent';
 import EventButtons, { type ShowWhere } from './components/EventButtons';
@@ -48,6 +48,8 @@ import { clearSnapshots, readSnapshot, writeSnapshot } from './lib/cache';
 import { clearDraft } from './lib/draft';
 import { addToOutbox, asEntry, clearOutbox, editInOutbox, isOffline, readOutbox, removeFromOutbox, withPending, withTimeout } from './lib/outbox';
 import { previewVisit, useVisit, VISIT_MULTIPLIER } from './lib/visit';
+import { starMode, starPoints, STAR_MULTIPLIER, useStarlight } from './lib/starlight';
+import { StarButton } from './components/Starlight';
 import { useVisitText } from './components/Visitor';
 import { applyOp, applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
 import { useProfileCard } from './components/ProfileCard';
@@ -65,6 +67,7 @@ const hourParam = (() => {
 const treeParam = new URLSearchParams(location.search).get('tree') ?? undefined;
 // ?visit=now: Jesus visits when the page opens (trial mode only; see src/lib/visit.ts)
 const visitPreview = previewVisit(!cloud);
+const starPlan = starMode(!cloud); // in trial mode only ?star=now or ?star=clock brings it
 
 const message = (err: unknown) =>
   err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : 'Something went wrong.';
@@ -566,8 +569,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setRevealUnseen(false);
     setEventOpen(true);
   }, [eventOut, revealUnseen, userId, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, letterUnseen, letterOpen]);
-  // an update about the event shows (and opens by itself) only once it's out
-  useEffect(() => setUpdateUnseen(hasUnseenUpdate(released)), [eventOut]); // eslint-disable-line react-hooks/exhaustive-deps
+  // an update about something being tried out (the event, Starlight) shows, and opens by itself,
+  // only once it's out: looked at again whenever the newest update someone can see changes
+  const newestUpdate = updatesFor(released)[0].id;
+  useEffect(() => setUpdateUnseen(hasUnseenUpdate(released)), [newestUpdate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new update opens by itself, once, as the garden opens (signing in, or opening the app),
   // after whatever asks first: a username, the first tree, the recovery key, or another page
@@ -807,6 +812,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // Jesus visiting your tree: the note written now grows it 3× (needs the notes, to know if
   // one was already written during this visit)
   const visit = useVisit(userId, entries, open, !cloud, visitPreview);
+  // Starlight: the admin's while it's tried out, everyone's once released
+  // part of the Christmas event: only while it's on, and for whoever has it (src/lib/starlight.ts)
+  const star = useStarlight(christmasOn() && canHave(me, cloud, released.includes('starlight')), starPlan);
+  const starRelease = me?.is_admin ? { everyone: released.includes('starlight'), onChange: (on: boolean) => release('starlight', on) } : undefined;
   const vt = useVisitText();
   // a card about someone, from hovering over (or holding) them in the menu
   const profileCard = useProfileCard({
@@ -828,7 +837,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
 
   async function save(input: EntryInput) {
     const blessed = !!visit;
+    const starred = !blessed && !!star.shining; // the two don't add up: Jesus's 3× counts instead
     if (blessed) input = { ...input, points: input.points * VISIT_MULTIPLIER };
+    else if (starred) input = { ...input, points: starPoints(input.points) };
     const before = stageFor(points).index;
     const streakBefore = myStreak;
     const id = crypto.randomUUID();
@@ -857,6 +868,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       stage: after > before ? after : undefined,
       arrivals: ARRIVALS.filter((a) => a.stage > before && a.stage <= after).map((a) => a.stage),
       blessed,
+      starred,
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (!created.pending) loadPeople().catch(() => {});
@@ -1269,11 +1281,19 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           snowman={theirDecor ? theirDecor.snowman : showSnowman}
           gifts={theirDecor ? theirDecor.gifts : showGifts}
           snowfield={theirDecor ? theirDecor.snowfield : showSnowfield}
-          // the Christmas event's buttons beside the greeting: for everyone once it's out, before that the admin tries them out
+          // Starlight's sky over whichever tree you're looking at
+          starlight={!!star.shining}
+          // the Christmas event's buttons beside the greeting: for everyone once it's out, before that the admin tries them out;
+          // then Starlight's countdown (and the admin's switch in its panel)
           corner={
-            !visiting && christmasOn() && (eventOut || me?.is_admin) ? (
-              <EventButtons progress={event} missing={eventMissing} onOpenEvent={() => setEventOpen(true)} onClaim={claimTask} onShow={showClaimed} />
-            ) : null
+            <>
+              {/* while it shines, Starlight's gold button comes first, in the greeting's place */}
+              {star.shining && <StarButton star={star} release={starRelease} />}
+              {!visiting && christmasOn() && (eventOut || me?.is_admin) && (
+                <EventButtons progress={event} missing={eventMissing} onOpenEvent={() => setEventOpen(true)} onClaim={claimTask} onShow={showClaimed} />
+              )}
+              {!star.shining && <StarButton star={star} release={starRelease} />}
+            </>
           }
           onBack={() => go({ kind: 'home' })}
           onPeriod={setPeriod}
@@ -1302,7 +1322,13 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           )}
           {view.kind === 'home' && (
             <>
-              {lock && !lock.open ? <UnlockPanel hasKey={lock.hasKey} problem={lock.problem} onOpen={unlocked} /> : <Composer userId={userId} entries={entries} bonus={visit ? VISIT_MULTIPLIER : 1} onSave={save} />}
+              {lock && !lock.open ? <UnlockPanel hasKey={lock.hasKey} problem={lock.problem} onOpen={unlocked} /> : <Composer
+                  userId={userId}
+                  entries={entries}
+                  bonus={visit ? VISIT_MULTIPLIER : star.shining ? STAR_MULTIPLIER : 1}
+                  bonusKind={visit ? 'visit' : 'star'}
+                  onSave={save}
+                />}
               <section className="px-panel" aria-labelledby="track-title">
                 <div className="composer-head">
                   <h2 id="track-title" className="panel-title">
@@ -1322,6 +1348,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                   onUnpin={unpinNote}
                   desk={desk}
                   onDesk={changeDesk}
+                  owner={me?.display_name ?? ''}
                 />
               )}
             </>
@@ -1371,6 +1398,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           released={released}
           onRelease={me?.is_admin ? releaseAll : undefined}
           onClaim={claimTask}
+          star={star}
           onClose={closeEvent}
         />
       )}

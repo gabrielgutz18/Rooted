@@ -117,10 +117,12 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(board(page).getByText('Testing · only you can see this')).toHaveCount(0);
   await expect(adminBox(page).getByRole('button', { name: 'Take everything back…' })).toBeVisible();
   await page.keyboard.press('Escape');
-  // the admin is shown the new update too
+  // the admin is shown the new updates too: Starlight's (released with the event, and newer) first
   const updates = page.getByRole('dialog', { name: 'What’s new in Rooted' });
+  const titles = updates.locator('.scroll-update-title');
   await expect(updates).toBeVisible();
-  await expect(updates.locator('.scroll-update-title').first()).toHaveText('Christmas in Rooted');
+  await expect(titles.first()).toHaveText('Starlight: a Christmas star over your tree');
+  await expect(titles.nth(1)).toHaveText('Christmas in Rooted');
   await page.keyboard.press('Escape');
 
   // Joy, on her own phone (where the newest update she's read is the one before): the event opens
@@ -142,9 +144,10 @@ test('released: each member sees the event once, then its update; items come by 
   await page.waitForTimeout(1800); // the items light up
   await ev.screenshot({ path: `${SHOTS}/2-member-revealed.png` });
   await ev.getByRole('button', { name: 'Close' }).first().click();
-  // then the update about it
+  // then the updates about it
   await expect(updates).toBeVisible();
-  await expect(updates.locator('.scroll-update-title').first()).toHaveText('Christmas in Rooted');
+  await expect(titles.first()).toHaveText('Starlight: a Christmas star over your tree');
+  await expect(titles.nth(1)).toHaveText('Christmas in Rooted');
   await page.keyboard.press('Escape');
 
   // once only: not again after a reload, and the menu has the event in place of the teaser

@@ -19,11 +19,13 @@
 //   - the bombax: from its branches
 //
 // The lights give light, so the time of day doesn't tint them, and they glow more as it gets
-// dark. With reduced motion they shine steadily and don't swing.
+// dark. After dark they also light the leaves and branches round them in their own colours
+// (src/scene/relight.ts). With reduced motion they shine steadily and don't swing.
 
 import { lightLevel, tubeLevel, tubeStar, type Lights } from '../lib/lights';
 import type { FrondAt } from './palm';
 import { clamp, h2, hex, mixc, scalec, TAU, type Pix } from './raster';
+import type { TreeGlow } from './relight';
 import type { Species, Tree } from './species';
 
 /** A clump of leaves where it is this frame (the engine's ClumpAt). */
@@ -199,6 +201,8 @@ export class TreeLights {
   private px = 0;
   private py = 0;
   private xy = { x: 0, y: 0 };
+  /** After dark, the engine sets this: each light then lights the tree round it, `k` (0…1) as strongly. */
+  glow: { buf: TreeGlow; k: number } | null = null;
 
   /** The lights wound round the trunk and limbs: drawn before the leaves in front, so those hide what's behind them. */
   behind(p: Pix, tr: TreeNow, ln: LightsNow) {
@@ -475,6 +479,7 @@ export class TreeLights {
     const n = this.n++, j = n % this.cols.length, col = this.cols[j];
     const lv = lightLevel(ln.lights.effect, ln.t, n, ln.still) * shade;
     p.put(x, y, lit(col, this.darks[j], lv));
+    this.glow?.buf.point(x, y, col, lv * this.glow.k * 0.3, 7);
     const a = lv * ln.glow;
     p.add(x + 1, y, col, a * 0.4);
     p.add(x - 1, y, col, a * 0.4);
@@ -505,6 +510,7 @@ export class TreeLights {
       p.put(x, y + 2, rim);
     }
     this.halo(p, x + (ln.big ? 0.5 : 0), y + (ln.big ? 2 : 1), col, lv * ln.glow, ln.big ? 4 : 3);
+    this.glow?.buf.point(x + (ln.big ? 0.5 : 0), y + (ln.big ? 2 : 1), col, lv * this.glow.k * 0.95, ln.big ? 16 : 12);
   }
 
   private halo(p: Pix, x: number, y: number, col: number, a: number, R: number) {
@@ -535,11 +541,18 @@ export class TreeLights {
       const c = lit(col, dark, lv);
       for (let q = 0; q < w; q++) p.put(xd + q, yd, c);
       const a = lv * ln.glow;
-      p.add(xd - 1, yd, col, a * 0.45);
-      p.add(xd + w, yd, col, a * 0.45);
-      p.add(xd - 2, yd, col, a * 0.14);
-      p.add(xd + w + 1, yd, col, a * 0.14);
+      // after dark it lights the leaves all along it (every other pixel is plenty: the light is soft)
+      if (d % 2 === 1) this.glow?.buf.point(xd + (w - 1) / 2, yd, col, lv * this.glow.k * 0.5, ln.big ? 13 : 10);
+      // its glow, a soft column either side
+      p.add(xd - 1, yd, col, a * 0.6);
+      p.add(xd + w, yd, col, a * 0.6);
+      p.add(xd - 2, yd, col, a * 0.24);
+      p.add(xd + w + 1, yd, col, a * 0.24);
+      p.add(xd - 3, yd, col, a * 0.09);
+      p.add(xd + w + 2, yd, col, a * 0.09);
     }
+    // a little light where it ends, as real tubes are brightest at the foot
+    this.glow?.buf.point(x + swing + (w - 1) / 2, y + len + 1, col, tubeLevel(effect, ln.t, k, 1, ln.still) * this.glow.k * 0.45, ln.big ? 11 : 8);
     const st = tubeStar(effect, ln.t, k, ln.still);
     if (st) this.star(p, Math.round(x + swing * st.f), y + Math.round(st.f * len), col, st.lv, k, ln);
   }
@@ -550,6 +563,8 @@ export class TreeLights {
     const arm = ln.big ? 4 : 3;
     const glint = mixc(col, WHITE, 0.65);
     p.add(x, y, WHITE, a);
+    // after dark its light falls on the leaves round it (in fade it runs down the tube, and the leaves light as it passes)
+    this.glow?.buf.point(x, y, glint, a * this.glow.k * 1.1, ln.big ? 18 : 14);
     for (let d = 1; d <= arm; d++) {
       const s = a * (1 - (d - 1) / arm) * 0.9;
       p.add(x + d, y, glint, s);

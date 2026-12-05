@@ -177,6 +177,33 @@ test('the star at night, with the snowman, the gifts and the Christmas lights', 
   await page.locator('.hero').screenshot({ path: `${SHOTS}/6-lanterns-night.png` });
 });
 
+/** How many pixels of the tree's scene are a bright, clear leaf green: at night the dark dims the leaves to a dull green. */
+const brightLeaves = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.hero-canvas')!;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 120 && d[i + 1] > d[i] + 40 && d[i + 1] > d[i + 2] + 40) n++;
+    return n;
+  });
+
+test('after dark the hanging star and the lanterns light up the tree round them', async ({ page }) => {
+  failOnErrors(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // shining steadily
+  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
+  const night = async (on: Partial<typeof NONE>) => {
+    await page.addInitScript(([key, v]) => localStorage.setItem(key, v), [DECOR, JSON.stringify({ ...NONE, ...on })] as const);
+    await page.goto('/?hour=21');
+    await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+    await page.waitForTimeout(1500);
+    return brightLeaves(page);
+  };
+  // (their glow alone gives none: only the leaves lit in their own colours count)
+  expect(await night({})).toBe(0);
+  expect(await night({ star: true })).toBeGreaterThan(150);
+  expect(await night({ lanterns: true })).toBeGreaterThan(150);
+});
+
 // every way of hanging them (the balls' spots, src/scene/balls.ts) and a young tree, close up (the bigger art)
 for (const [tree, headStart] of [['oak', 4800], ['pine', 4800], ['monkeypuzzle', 4800], ['willow', 4800], ['socotra', 4800], ['coconut', 4800], ['bombax', 4800], ['oak', 300]] as const)
   test(`on a ${tree}${headStart < 1000 ? ' (young)' : ''}, the star, candy canes and lanterns hang, and the snowman and gifts stand by`, async ({ page }) => {

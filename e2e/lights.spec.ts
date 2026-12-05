@@ -173,6 +173,35 @@ test('colours: HEX is checked, short HEX works, and there are 1 to 6 colours', a
   await expect(p.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
 });
 
+/** How many pixels of the tree's scene are a bright leaf green: at night the dark dims the leaves to a dull green. */
+const brightLeaves = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.hero-canvas')!;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 110 && d[i + 1] > d[i] + 20 && d[i + 1] > d[i + 2] + 10) n++;
+    return n;
+  });
+
+test('after dark the lights light up the tree: the leaves round them, and softly all over', async ({ page }) => {
+  failOnErrors(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // shining steadily
+  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
+  await page.goto('/?hour=21');
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await page.waitForTimeout(1500);
+  const dark = await brightLeaves(page);
+  // the same tree with lights (magenta, so the bulbs themselves aren't counted as leaves)
+  await page.evaluate(() =>
+    localStorage.setItem('rooted.lights.v1.e2e-user-0', JSON.stringify({ on: true, style: 'string', effect: 'blink', colors: ['#ff00ff'] })),
+  );
+  await page.reload();
+  await showsLights(page).toBeGreaterThan(40);
+  const lit = await brightLeaves(page);
+  expect(dark).toBe(0);
+  expect(lit).toBeGreaterThan(300);
+});
+
 test('a friend’s tree you visit shows their decorations, not yours', async ({ page }) => {
   failOnErrors(page);
   await seed(page, [
