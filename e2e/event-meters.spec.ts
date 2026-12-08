@@ -1,8 +1,9 @@
 // The bars on the Christmas tasks beside the tree (src/components/EventButtons.tsx, taskMeters in
 // src/lib/event.ts): a faith-notes task fills with today's faith notes as they're written, and one
 // that needs several days has a second bar for the days. A login task counts its days. The task
-// that wins David and Goliath, Jesus, the northern lights and the Holy Bible also asks for a Sunday Service note (a faith note written
-// on a Sunday), with a bar of its own.
+// that wins David and Goliath and Jesus also asks for a Sunday Service note (a faith note written on
+// a Sunday), with a bar of its own, and so does its second round (14 days and 2 Sundays in all),
+// which wins the northern lights and the Holy Bible.
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
@@ -10,6 +11,7 @@ import { duringTheEvent, faithNotes } from './event';
 
 const SHOTS = 'e2e/screenshots/event-meters';
 const SUNDAY_TASK = 'Log in on 7 days and write 1 Sunday Service note';
+const SECOND_ROUND = 'Log in on 14 days and write 2 Sunday Service notes';
 /** The day after the event's first Sunday (6 December 2026), at noon: 7 days of the event so far. */
 const MONDAY = new Date(2026, 11, 7, 12, 0);
 
@@ -76,7 +78,7 @@ test('faith-notes tasks fill with today’s notes; the ones over several days ha
   await expect(sunday.locator('.evb-meter')).toHaveCount(2);
   await expect(sunday.locator('.evb-meter.is-days')).toHaveText(/^Days logged in\d of 7$/);
   await expect(sunday.locator('.evb-meter.is-sundays')).toHaveText('Sunday Service note0 of 1');
-  await expect(sunday.locator('.evb-item')).toHaveCount(4); // its four covers
+  await expect(sunday.locator('.evb-item')).toHaveCount(2); // its two covers
 
   // the panel never scrolls sideways
   expect(await p.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
@@ -87,13 +89,17 @@ test('faith-notes tasks fill with today’s notes; the ones over several days ha
   await p.screenshot({ path: `${SHOTS}/1-desktop-two-bars.png` });
 });
 
-/** Grace (the admin) with a note on each of the event's first 7 days; the Sunday's has these points. */
-async function openAfterSunday(page: Page, sundayPoints: number) {
+/**
+ * Grace (the admin) with a note on each of the event's first 7 days; the Sunday's has these points.
+ * `weeks` 2: the first 14 days, to Monday the 14th, the same points on both Sundays.
+ */
+async function openAfterSunday(page: Page, sundayPoints: number, weeks = 1) {
   failOnErrors(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await duringTheEvent(page, MONDAY);
-  // newest day first: Monday 7th, Sunday 6th, then the 5th back to the 1st
-  await seed(page, [{ name: 'Grace', streak: 7, lastNoteDaysAgo: 0, notePoints: [20, sundayPoints, 20, 20, 20, 20, 20] }]);
+  await duringTheEvent(page, new Date(MONDAY.getTime() + (weeks - 1) * 7 * 864e5));
+  // newest day first: Monday, Sunday, then back to the Tuesday (the event began on one)
+  const week = [20, sundayPoints, 20, 20, 20, 20, 20];
+  await seed(page, [{ name: 'Grace', streak: 7 * weeks, lastNoteDaysAgo: 0, notePoints: Array(weeks).fill(week).flat() }]);
   await page.goto('/?hour=12');
   await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
   await tasksBtn(page).click();
@@ -113,7 +119,7 @@ test('7 days logged in but no faith note on the Sunday: the Sunday Service task 
   await tasksPanel(page).screenshot({ path: `${SHOTS}/3-sunday-not-yet.png` });
 });
 
-test('7 days logged in and a faith note on the Sunday: Claim wins all four covers', async ({ page }) => {
+test('7 days logged in and a faith note on the Sunday: Claim wins David and Jesus; the second round is half done, with nothing to claim', async ({ page }) => {
   await openAfterSunday(page, 20);
   const t = task(page, SUNDAY_TASK);
   await expect(t).toHaveClass(/is-ready/);
@@ -122,29 +128,29 @@ test('7 days logged in and a faith note on the Sunday: Claim wins all four cover
   await tasksPanel(page).screenshot({ path: `${SHOTS}/4-sunday-ready.png` });
   await t.getByRole('button', { name: `Claim: ${SUNDAY_TASK}` }).click();
   const status = tasksPanel(page).getByRole('status');
-  await expect(status).toContainText('David and Goliath');
-  await expect(status).toContainText('Jesus and the candy canes');
-  await expect(status).toContainText('Northern lights');
-  await expect(status).toContainText('Holy Bible');
+  await expect(status).toContainText('David and Goliath and Jesus and the candy canes: yours now.');
   await expect(t).toHaveClass(/is-claimed/);
+
+  // the northern lights and the Holy Bible ask for the same again
+  const second = task(page, SECOND_ROUND);
+  await expect(second.locator('.evb-item')).toHaveCount(2);
+  await expect(second.locator('.evb-meter.is-days')).toHaveText('Days logged in7 of 14');
+  await expect(second.locator('.evb-meter.is-sundays')).toHaveText('Sunday Service notes1 of 2');
+  await expect(second).not.toHaveClass(/is-ready|is-claimed/);
+  await expect(second.getByRole('button', { name: /^Claim/ })).toHaveCount(0);
+  await second.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  await tasksPanel(page).screenshot({ path: `${SHOTS}/5-second-round.png` });
 });
 
-test('claimed before the two new covers joined the task: Claim comes back, for the new ones only', async ({ page }) => {
-  await openAfterSunday(page, 20);
-  await page.evaluate(() => {
-    const db = JSON.parse(localStorage.getItem('rooted.v2')!);
-    db.owned = { ...db.owned, [db.users[0].id]: ['cover_david', 'cover_jesus'] };
-    localStorage.setItem('rooted.v2', JSON.stringify(db));
-  });
-  await page.reload();
-  await tasksBtn(page).click();
-  const t = task(page, SUNDAY_TASK);
+test('the second round: 14 days logged in and a faith note on 2 Sundays wins the northern lights and the Holy Bible', async ({ page }) => {
+  await openAfterSunday(page, 20, 2);
+  const t = task(page, SECOND_ROUND);
   await expect(t).toHaveClass(/is-ready/);
-  await t.getByRole('button', { name: `Claim: ${SUNDAY_TASK}` }).click();
-  const status = tasksPanel(page).getByRole('status');
-  await expect(status).toContainText('Northern lights and Holy Bible');
-  await expect(status).not.toContainText('David and Goliath');
+  await t.getByRole('button', { name: `Claim: ${SECOND_ROUND}` }).click();
+  await expect(tasksPanel(page).getByRole('status')).toContainText('Northern lights and Holy Bible: yours now.');
   await expect(t).toHaveClass(/is-claimed/);
+  await expect(task(page, SUNDAY_TASK)).toHaveClass(/is-ready/); // the first round's two wait for their own Claim
 });
 
 test('on a phone, the bars fit and the panel doesn’t scroll sideways', async ({ page }) => {

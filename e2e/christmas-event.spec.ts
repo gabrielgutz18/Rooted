@@ -65,11 +65,12 @@ test('the admin tries the event out; nothing is released until they say so', asy
   await expect(ev.getByText('Testing · only you can see this')).toBeVisible();
   await expect(adminBox(page).getByRole('status')).toHaveText(/^Not released/);
   // every task, easiest first, each with the items it wins
-  await expect(ev.locator('.xev-task')).toHaveCount(10);
+  await expect(ev.locator('.xev-task')).toHaveCount(11);
   await expect(ev.locator('.xev-task-name').first()).toHaveText('Log in on 1 day');
-  await expect(ev.locator('.xev-task-name').last()).toHaveText('Log in on 7 days and write 1 Sunday Service note');
-  await expect(ev.locator('.xev-task').last()).toContainText('David and Goliath');
-  await expect(ev.locator('.xev-task').last()).toContainText('Jesus and the candy canes');
+  await expect(ev.locator('.xev-task-name').nth(9)).toHaveText('Log in on 7 days and write 1 Sunday Service note');
+  await expect(ev.locator('.xev-task').nth(9).locator('.xev-item-name')).toHaveText(['David and Goliath', 'Jesus and the candy canes']);
+  // and its second round
+  await expect(ev.locator('.xev-task-name').last()).toHaveText('Log in on 14 days and write 2 Sunday Service notes');
   await expect(ev.locator('.xev-task').last()).toContainText('Northern lights');
   await expect(ev.locator('.xev-task').last()).toContainText('Holy Bible');
   await expect(ev.locator('.xev-item')).toHaveCount(18);
@@ -212,7 +213,7 @@ test('released: each member sees the event once, then its update; items come by 
   );
   for (const name of ['Northern lights', 'Holy Bible'])
     await expect(custom.locator('.custom-tile', { hasText: name }).locator('.custom-task')).toHaveText(
-      /^Locked: Log in on 7 days and write 1 Sunday Service note · \d of 7 days$/,
+      /^Locked: Log in on 14 days and write 2 Sunday Service notes · \d of 14 days$/,
     );
   await expect(custom.locator('.custom-tile.is-locked')).toHaveCount(9);
   await custom.locator('.custom-tile', { hasText: 'Gifts' }).click();
