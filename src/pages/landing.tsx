@@ -5,14 +5,14 @@ import { stageFor } from '../lib/growth';
 import { useInstall } from '../lib/install';
 import { useLang, useT } from '../lib/i18n';
 import { backend, type Profile } from '../lib/backend';
-import { christmasOn, markTeaserSeen } from '../lib/christmas';
+import { markTeaserSeen } from '../lib/christmas';
 import { lastReleased, type Release } from '../lib/releases';
 import { navigate } from '../lib/route';
 import LangSwitch from '../components/LangSwitch';
 import InstallDialog from '../components/InstallDialog';
 import ChristmasTeaser from '../components/ChristmasTeaser';
 import Garland from '../components/Garland';
-import LandingEvents, { ChristmasPill, useEventsLabel } from './landing-events';
+import LandingEvents, { ChristmasPill, hasEvents, useEventsLabel } from './landing-events';
 import LandingShowcase from './landing-showcase';
 import LandingUpdates, { LatestUpdate, useUpdateScroll } from './landing-updates';
 
@@ -68,9 +68,10 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
   const t = useT();
   const install = useInstall();
   const [installHelp, setInstallHelp] = useState(false);
-  // what's been released: the Christmas event's card, and the update notices about it
+  // what's been released: the Christmas event's and Starlight's cards, and the update notices about them
   const released = useReleased();
   const revealed = released.includes('christmas_event');
+  const starlight = released.includes('starlight');
   // the update notices (src/pages/landing-updates.tsx) open the scroll from Menu → Updates
   const updates = useUpdateScroll(released);
   const lang = useLang();
@@ -291,7 +292,7 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
           </ul>
         </section>
 
-        <LandingEvents onLook={openTeaser} onJoin={() => onStart('signup')} revealed={revealed} />
+        <LandingEvents onLook={openTeaser} onJoin={() => onStart('signup')} revealed={revealed} starlight={starlight} />
 
         <LandingUpdates onOpen={updates.open} released={released} />
 
@@ -308,7 +309,7 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
           <button type="button" className="link" onClick={() => updates.open()}>
             {t.updatesMenu}
           </button>
-          {christmasOn() && (
+          {hasEvents(starlight) && (
             <button type="button" className="link" onClick={() => document.getElementById('events')?.scrollIntoView({ behavior })}>
               {eventsLabel}
             </button>

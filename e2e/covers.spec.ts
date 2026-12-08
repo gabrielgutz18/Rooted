@@ -71,7 +71,7 @@ test('the admin picks a cover: it shows on their card in the panel and on their 
 
   // nothing yet: None is picked, and the card has no cover
   const covers = p.getByRole('radiogroup', { name: /Profile covers/ });
-  await expect(covers.getByRole('radio')).toHaveCount(9);
+  await expect(covers.getByRole('radio')).toHaveCount(11);
   await expect(covers.getByRole('radio', { name: 'None' })).toBeChecked();
   await expect(p.locator('.cover-card')).not.toHaveClass(/has-cover/);
   await expect(p.locator('.cover-card-meta')).toHaveText('No cover yet');
@@ -82,12 +82,18 @@ test('the admin picks a cover: it shows on their card in the panel and on their 
   await expect(david.locator('.custom-moves')).toHaveText('Moves');
   await expect(p.locator('.custom-tile', { hasText: 'Gifts' }).locator('.custom-rarity')).toHaveText('Common');
   await expect(p.locator('.custom-tile', { hasText: 'Cat with a gift' }).locator('.custom-rarity')).toHaveText('Rare');
-  await expect(p.locator('.custom-tile.is-legendary')).toHaveCount(4);
+  await expect(p.locator('.custom-tile.is-legendary')).toHaveCount(6);
   const jesus = p.locator('.custom-tile', { hasText: 'Jesus and the candy canes' });
   await expect(jesus.locator('.custom-rarity')).toHaveText('Legendary');
   await expect(jesus.locator('.custom-moves')).toHaveText('Moves');
   expect(await painted(page, '.custom-tile canvas[data-cover="jesus"]')).toBeGreaterThan(0.95);
   expect(await painted(page, '.custom-tile canvas[data-cover="david"]')).toBeGreaterThan(0.95);
+  for (const [id, name] of [['aurora', 'Northern lights'], ['bible', 'Holy Bible']]) {
+    const tile = p.locator('.custom-tile', { hasText: name });
+    await expect(tile.locator('.custom-rarity')).toHaveText('Legendary');
+    await expect(tile.locator('.custom-moves')).toHaveText('Moves');
+    expect(await painted(page, `.custom-tile canvas[data-cover="${id}"]`)).toBeGreaterThan(0.95);
+  }
 
   await david.click();
   await expect(covers.getByRole('radio', { name: /David and Goliath/ })).toBeChecked();

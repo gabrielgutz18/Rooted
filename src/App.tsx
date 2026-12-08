@@ -12,7 +12,7 @@ import AuthScreen from './components/AuthScreen';
 import TreePicker from './components/TreePicker';
 import InstallDialog from './components/InstallDialog';
 import UpdateNotice from './components/UpdateNotice';
-import { hasUnseenUpdate, markUpdatesSeen, updatesFor } from './lib/updates';
+import { markUpdatesSeen, unseenUpdate, updatesFor } from './lib/updates';
 import ChristmasTeaser, { useChristmasMenuLabel } from './components/ChristmasTeaser';
 import ChristmasEvent, { useEventWords } from './components/ChristmasEvent';
 import EventButtons, { type ShowWhere } from './components/EventButtons';
@@ -34,11 +34,12 @@ import DecorationsPanel from './components/Decorations';
 import CustomizePanel from './components/Customize';
 import { Cover } from './components/Cover';
 import { keepLocalCover, localCover, readCover, type CoverId } from './lib/covers';
+import { ChurchLine } from './components/Church';
 import { decorValue, readTreeDecor, releasedDecor, sameDecor } from './lib/shared-decor';
 import { hasKeptBalls, keepBalls, readBalls, type Balls } from './lib/balls';
 import { DECOS, ORNAMENTS, RELEASE_OF, hasKeptDecos, keepDecos, readDecos, type Deco, type Decos, type Ornament } from './lib/decor';
 import { hasKeptLights, keepLights, readLights, type Lights } from './lib/lights';
-import { DECOR_RELEASES, EVENT_RELEASES, canHave, canUse, keepReleased, lastReleased, type Release } from './lib/releases';
+import { DECOR_RELEASES, EVENT_RELEASES, EVENT_TAKE_BACK, canHave, canUse, keepReleased, lastReleased, type Release } from './lib/releases';
 import { speciesOf } from './scene/species';
 import { isStandalone, useInstall } from './lib/install';
 import Landing from './pages/landing';
@@ -192,7 +193,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [picking, setPicking] = useState(false);
   const [installHelp, setInstallHelp] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
-  const [updateUnseen, setUpdateUnseen] = useState(hasUnseenUpdate);
+  const [updateAt, setUpdateAt] = useState<string>(); // the update the scroll opens at (left out: the top)
+  const [updateUnseen, setUpdateUnseen] = useState(() => !!unseenUpdate());
   const [teaserUnseen, setTeaserUnseen] = useState(teaserDue); // the Christmas special's teaser
   const [teaserOpen, setTeaserOpen] = useState(false);
   const [letterUnseen, setLetterUnseen] = useState(letterDue); // the letter from the developer
@@ -522,7 +524,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     else setPicking(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
-  const closeUpdates = useCallback(() => setUpdatesOpen(false), []);
+  const closeUpdates = useCallback(() => {
+    setUpdatesOpen(false);
+    setUpdateAt(undefined);
+  }, []);
   const closeTeaser = useCallback(() => setTeaserOpen(false), []);
   const closeEvent = useCallback(() => setEventOpen(false), []);
   // the Christmas page still to open by itself: the teaser, or once the event is out, the event
@@ -570,9 +575,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setEventOpen(true);
   }, [eventOut, revealUnseen, userId, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, letterUnseen, letterOpen]);
   // an update about something being tried out (the event, Starlight) shows, and opens by itself,
-  // only once it's out: looked at again whenever the newest update someone can see changes
-  const newestUpdate = updatesFor(released)[0].id;
-  useEffect(() => setUpdateUnseen(hasUnseenUpdate(released)), [newestUpdate]); // eslint-disable-line react-hooks/exhaustive-deps
+  // only once it's out: looked at again whenever the updates someone can see change
+  const updatesOut = updatesFor(released).map((u) => u.id).join();
+  useEffect(() => setUpdateUnseen(!!unseenUpdate(released)), [updatesOut]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new update opens by itself, once, as the garden opens (signing in, or opening the app),
   // after whatever asks first: a username, the first tree, the recovery key, or another page
@@ -582,9 +587,13 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (!updateUnseen || !me || hidden || needsName || picking || recovery || installHelp) return;
     if (teaserOpen || eventOpen || (xmasUnseen && me.tree != null)) return;
     if (letterOpen || (letterUnseen && me.tree != null)) return; // after the letter, too
+    // at the one that's new: the newest, or an older one whose release has just come out
+    const fresh = unseenUpdate(released);
     markUpdatesSeen(released);
     setUpdateUnseen(false);
-    if (me.tree != null) setUpdatesOpen(true);
+    if (me.tree == null) return;
+    setUpdateAt(fresh && fresh !== updatesFor(released)[0].id ? fresh : undefined);
+    setUpdatesOpen(true);
   }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, eventOpen, xmasUnseen, letterOpen, letterUnseen, released]);
 
   /** A username added (older email accounts) or changed; the display name may follow it. */
@@ -601,6 +610,19 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setPeople((list) => list.map((p) => (p.id === userId ? change(p) : p)));
     setNotice(t.nameSaved(name));
   }
+  /** Your church (src/lib/church.ts), empty for none: it shows everywhere straight away. Returns why it couldn't be saved, or null. */
+  async function saveChurch(text: string): Promise<string | null> {
+    try {
+      const church = await backend.setChurch(text);
+      setMe((m) => (m ? { ...m, church } : m));
+      setPeople((list) => list.map((p) => (p.id === userId ? { ...p, church } : p)));
+      return null;
+    } catch (err) {
+      return message(err);
+    }
+  }
+  // members get it once its database update has been run (until then saving tells the admin to run it)
+  const changeChurch = me && (me.church !== undefined || me.is_admin) ? saveChurch : undefined;
   const closeProfile = useCallback(() => setProfileOf(null), []);
   const closeDecor = useCallback(() => setDecorOpen(false), []);
   // on a phone the menu closes over the page; it opens again on the links, not the profile
@@ -676,9 +698,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       return message(err);
     }
   }
-  // the Christmas event's "Release everything" button: every Christmas switch at once (or all back)
+  // the Christmas event's "Release everything" button: every Christmas switch at once (or all back, but
+  // not Starlight, which stays after Christmas: its own switch turns it off)
   async function releaseAll(everyone: boolean): Promise<string | null> {
-    for (const what of EVENT_RELEASES) {
+    for (const what of everyone ? EVENT_RELEASES : EVENT_TAKE_BACK) {
       if (released.includes(what) === everyone) continue;
       const err = await release(what, everyone);
       if (err) return err;
@@ -813,8 +836,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // one was already written during this visit)
   const visit = useVisit(userId, entries, open, !cloud, visitPreview);
   // Starlight: the admin's while it's tried out, everyone's once released
-  // part of the Christmas event: only while it's on, and for whoever has it (src/lib/starlight.ts)
-  const star = useStarlight(christmasOn() && canHave(me, cloud, released.includes('starlight')), starPlan);
+  // (src/lib/starlight.ts). It stays after Christmas: only the admin's switch turns it off
+  const star = useStarlight(canHave(me, cloud, released.includes('starlight')), starPlan);
   const starRelease = me?.is_admin ? { everyone: released.includes('starlight'), onChange: (on: boolean) => release('starlight', on) } : undefined;
   const vt = useVisitText();
   // a card about someone, from hovering over (or holding) them in the menu
@@ -1044,6 +1067,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
             streak={myStreak}
             onUsername={namePicked}
             onName={nameChanged}
+            onChurch={changeChurch}
             onChangeTree={() => {
               closeMenu();
               setPicking(true);
@@ -1063,6 +1087,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
             released={coversOut}
             release={me.is_admin ? { everyone: coversOut, onChange: (on) => release('profile_covers', on) } : undefined}
             lockOf={me.is_admin ? undefined : coverLock}
+            onChurch={changeChurch}
             onBack={() => setCustomOpen(false)}
           />
         ) : decorOpen && hasDecor ? (
@@ -1241,6 +1266,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                       {p.display_name}
                       <VerifiedBadge show={p.is_admin} />
                     </span>
+                    <ChurchLine church={p.church} />
                     <span className="friend-meta">
                       {t.species[speciesOf(p.tree).id].name} · {t.stages[stageFor(p.points).index]} · {p.points}
                     </span>
@@ -1388,7 +1414,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
 
       {needsName && <UsernameDialog onDone={namePicked} onLater={() => setNameLater(true)} />}
       {!needsName && picking && <TreePicker current={me?.tree} first={me?.tree == null} hour={hourParam} onPick={chooseTree} onClose={closePicker} />}
-      {updatesOpen && <UpdateNotice onClose={closeUpdates} released={released} />}
+      {updatesOpen && <UpdateNotice onClose={closeUpdates} focus={updateAt} released={released} />}
       {teaserOpen && <ChristmasTeaser me={me} points={points} onClose={closeTeaser} />}
       {eventOpen && (
         <ChristmasEvent

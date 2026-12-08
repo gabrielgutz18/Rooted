@@ -154,8 +154,10 @@ export default function EventButtons({
   }, [open]);
 
   const claim = async (task: EventTask) => {
+    // a task can win new items after it was claimed: only the new ones are named
+    const fresh = task.items.filter((i) => !progress?.owned.includes(i));
     const err = await onClaim(task.id);
-    if (!err) setGot(task.items);
+    if (!err) setGot(fresh);
     return err;
   };
 

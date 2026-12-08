@@ -10,13 +10,14 @@ import { StatusLine } from './StatusDot';
 import { DeveloperRole, VerifiedBadge } from './VerifiedBadge';
 import { ShareSection } from './SharedNote';
 import { AVATAR_IDS, BACKDROP_IDS, avatarValue, backdropOf, parseAvatar, type AvatarChoice } from '../lib/avatars';
+import { ChurchForm, ChurchLine, useChurchText, type SaveChurch } from './Church';
 import { Cover } from './Cover';
 import type { CoverId } from '../lib/covers';
 
 /**
  * A profile, shown inside the side menu in place of the links.
  *  - yours (Menu → My profile): also how you sign in; put your real name (the one friends
- *    see); change your username like a handle, or (older email accounts) add one; change your tree.
+ *    see) and your church; change your username like a handle, or (older email accounts) add one; change your tree.
  *  - a friend's (View profile, while visiting their tree): who they are and how their tree
  *    is growing. Never their notes (only the one they pinned to share), and nothing about
  *    how they sign in.
@@ -30,6 +31,7 @@ export default function ProfilePanel({
   streak,
   onUsername,
   onName,
+  onChurch,
   onChangeTree,
   onAvatar,
   cover,
@@ -47,6 +49,8 @@ export default function ProfilePanel({
   onUsername?(username: string, displayName?: string): void;
   /** Your name was saved (as `name`). */
   onName?(name: string): void;
+  /** Saves your church (src/lib/church.ts). Leave out to hide changing it. */
+  onChurch?: SaveChurch;
   onChangeTree?(): void;
   /** Your profile icon was chosen (null: none). */
   onAvatar?(avatar: string | null): void;
@@ -65,6 +69,7 @@ export default function ProfilePanel({
   onBack(): void;
 }) {
   const t = useT();
+  const ch = useChurchText();
   const backBtn = useRef<HTMLButtonElement>(null);
   const back = useRef(onBack);
   back.current = onBack;
@@ -72,6 +77,7 @@ export default function ProfilePanel({
   const [changing, setChanging] = useState(false);
   const [picking, setPicking] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [churching, setChurching] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const choice = parseAvatar(me.avatar);
   const shownBg = backdropOf(choice);
@@ -137,6 +143,7 @@ export default function ProfilePanel({
             <VerifiedBadge show={me.is_admin} />
           </p>
           <DeveloperRole show={me.is_admin} />
+          <ChurchLine church={me.church} />
           <p className="muted small">
             {tree} · {t.stages[stageFor(points).index]}
           </p>
@@ -158,6 +165,12 @@ export default function ProfilePanel({
               onName(name);
             }}
           />
+        </section>
+      )}
+
+      {mine && onChurch && churching && (
+        <section id="church-form" className="profile-add" aria-label={ch.change}>
+          <ChurchForm current={me.church} onSave={onChurch} onDone={() => setChurching(false)} onCancel={() => setChurching(false)} />
         </section>
       )}
 
@@ -246,6 +259,17 @@ export default function ProfilePanel({
               </span>
               <button className="btn btn-small" onClick={() => setNaming((n) => !n)} aria-expanded={naming} aria-controls="name-form" aria-label={t.nameChange}>
                 {naming ? t.close : t.changeTree}
+              </button>
+            </dd>
+          </div>
+        )}
+        {mine && onChurch && (
+          <div>
+            <dt>{ch.title}</dt>
+            <dd className="profile-row">
+              {me.church ? <span>{me.church}</span> : <span className="muted">{ch.none}</span>}
+              <button className="btn btn-small" onClick={() => setChurching((c) => !c)} aria-expanded={churching} aria-controls="church-form" aria-label={ch.change}>
+                {churching ? t.close : t.changeTree}
               </button>
             </dd>
           </div>

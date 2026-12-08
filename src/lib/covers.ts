@@ -1,7 +1,7 @@
 // Profile covers (Menu → Profile customization): a picture across the top of your card. Friends
 // see it behind your name in their Friends list, on your profile card (hover over you, or hold a
 // finger on you) and across the top of your profile page (src/components/ProfilePanel.tsx). The
-// Christmas edition: four plain ones and four legendary ones that move.
+// Christmas edition: four plain ones and six legendary ones that move.
 // The pictures are drawn in src/components/cover-art.ts.
 //
 // Like the decorations, they're the admin's only while they're tried out: the admin's switch
@@ -34,6 +34,8 @@ export const COVERS: CoverInfo[] = [
   { id: 'waving', rarity: 'legendary', moving: true },
   { id: 'david', rarity: 'legendary', moving: true },
   { id: 'jesus', rarity: 'legendary', moving: true },
+  { id: 'aurora', rarity: 'legendary', moving: true },
+  { id: 'bible', rarity: 'legendary', moving: true },
 ];
 
 export const isCoverId = (v: unknown): v is CoverId => COVERS.some((c) => c.id === v);

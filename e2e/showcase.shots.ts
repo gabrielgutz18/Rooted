@@ -9,15 +9,11 @@
 //
 // Each scene sets its hour (?hour=), so they look the same whenever they're taken.
 
-import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { UPDATES_READ } from './storage';
 
 const OUT = 'src/assets/landing';
 const RETAKE = !!process.env.SHOWCASE;
-
-// The newest update's id, so Menu → Updates has no "New" badge in the pictures. (Read from
-// the source: src/lib/updates.ts imports pictures, which the test runner can't load.)
-const LATEST_UPDATE = /export const UPDATES[^=]*=\s*\[\s*\{\s*id:\s*'([^']+)'/.exec(readFileSync('src/lib/updates.ts', 'utf8'))?.[1] ?? '';
 
 async function shoot(target: Page | Locator, name: string, style?: string) {
   if (RETAKE) await target.screenshot({ path: `${OUT}/${name}.png`, animations: 'allow', style });
@@ -84,7 +80,7 @@ const friend = (p: Person): Person => ({ ...p, session: false });
 
 /** Signed in as the first of `people`; the rest are friends. */
 async function open(page: Page, people: Person[], hour: number) {
-  await page.addInitScript(build, { people: people.map((p, i) => (i ? friend(p) : p)), seen: LATEST_UPDATE });
+  await page.addInitScript(build, { people: people.map((p, i) => (i ? friend(p) : p)), seen: UPDATES_READ });
   await page.goto(`/?hour=${hour}`);
   await expect(page.locator('.side-brand, .hero-top').first()).toBeVisible();
 }

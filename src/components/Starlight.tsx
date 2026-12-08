@@ -1,4 +1,4 @@
-// Starlight (src/lib/starlight.ts), part of the Christmas event, on screen: a small button in the
+// Starlight (src/lib/starlight.ts), on screen, at Christmas and after it: a small button in the
 // tree's top-left corner that counts down to the next star (and, while it shines, the time left),
 // with a panel that says what it is and holds the admin's Only me / Everyone switch; its section in
 // the Christmas event (src/components/ChristmasEvent.tsx); and the tag in the note box while a note
@@ -15,8 +15,8 @@ const X = STAR_MULTIPLIER;
 const WORDS = {
   en: {
     title: 'Starlight',
-    about: `Part of the Christmas event, until December 26. Every ${EVERY} minutes the sky turns dark for ${STAR_MINUTES} minutes and a big star shines on your tree, with the Milky Way and shooting stars. Notes written while it shines grow your tree ${X}×. (When Jesus is visiting, His 3× counts instead.)`,
-    eventText: `Every ${EVERY} minutes the sky over your tree turns dark for ${STAR_MINUTES} minutes, and a big, bright star shines on it, like the star that led the wise men to Jesus. The Milky Way comes out, shooting stars cross the sky, and every note you write while it shines grows your tree ${X}×. The star beside the greeting on your tree counts down to the next one.`,
+    about: `Every ${EVERY} minutes the sky turns dark for ${STAR_MINUTES} minutes and a big star shines on your tree, with the Milky Way and shooting stars. Notes written while it shines grow your tree ${X}×. (When Jesus is visiting, His 3× counts instead.)`,
+    eventText: `Every ${EVERY} minutes the sky over your tree turns dark for ${STAR_MINUTES} minutes, and a big, bright star shines on it, like the star that led the wise men to Jesus. The Milky Way comes out, shooting stars cross the sky, and every note you write while it shines grows your tree ${X}×. The star beside the greeting on your tree counts down to the next one. Starlight stays after Christmas, too.`,
     shiningLabel: (left: string) => `Starlight: notes grow ${X}×, ${left} left`,
     nextLabel: (wait: string) => `Starlight: the next star in ${wait}`,
     now: (left: string) => `The star is shining now · ${left} left`,
@@ -29,13 +29,13 @@ const WORDS = {
     close: 'Close',
     admin: 'Admin',
     whoHas: 'Who has Starlight?',
-    onlyMe: { name: 'Only me', note: `Only you see the star and get its ${X}×, to try it out.` },
-    everyone: { name: 'Everyone', note: `Every member sees the star and gets ${X}× while it shines.` },
+    onlyMe: { name: 'Only me', note: `Off for everyone else. Only you see the star and get its ${X}×.` },
+    everyone: { name: 'Everyone', note: `On for every member, at Christmas and after: they see the star and get ${X}× while it shines.` },
   },
   tl: {
     title: 'Liwanag ng Bituin',
-    about: `Bahagi ng Pamaskong event, hanggang Disyembre 26. Tuwing ${EVERY} minuto, didilim ang langit nang ${STAR_MINUTES} minuto at isang malaking bituin ang magniningning sa iyong puno, kasama ang Milky Way at mga bulalakaw. Lalago nang ${X}× ang iyong puno sa mga talang isusulat habang nagniningning ito. (Kapag dumadalaw si Hesus, ang Kanyang 3× ang bibilangin.)`,
-    eventText: `Tuwing ${EVERY} minuto, didilim ang langit sa iyong puno nang ${STAR_MINUTES} minuto, at magniningning dito ang isang malaki at maliwanag na bituin, gaya ng bituing gumabay sa mga pantas patungo kay Hesus. Lalabas ang Milky Way, tatawid sa langit ang mga bulalakaw, at lalago nang ${X}× ang iyong puno sa bawat talang isusulat mo habang nagniningning ito. Binibilang ng bituin sa tabi ng pagbati sa iyong puno kung kailan ang susunod.`,
+    about: `Tuwing ${EVERY} minuto, didilim ang langit nang ${STAR_MINUTES} minuto at isang malaking bituin ang magniningning sa iyong puno, kasama ang Milky Way at mga bulalakaw. Lalago nang ${X}× ang iyong puno sa mga talang isusulat habang nagniningning ito. (Kapag dumadalaw si Hesus, ang Kanyang 3× ang bibilangin.)`,
+    eventText: `Tuwing ${EVERY} minuto, didilim ang langit sa iyong puno nang ${STAR_MINUTES} minuto, at magniningning dito ang isang malaki at maliwanag na bituin, gaya ng bituing gumabay sa mga pantas patungo kay Hesus. Lalabas ang Milky Way, tatawid sa langit ang mga bulalakaw, at lalago nang ${X}× ang iyong puno sa bawat talang isusulat mo habang nagniningning ito. Binibilang ng bituin sa tabi ng pagbati sa iyong puno kung kailan ang susunod. Mananatili ang Liwanag ng Bituin kahit tapos na ang Pasko.`,
     shiningLabel: (left: string) => `Liwanag ng Bituin: ${X}× ang paglago, ${left} pa`,
     nextLabel: (wait: string) => `Liwanag ng Bituin: ang susunod na bituin sa loob ng ${wait}`,
     now: (left: string) => `Nagniningning ang bituin ngayon · ${left} pa`,
@@ -48,8 +48,8 @@ const WORDS = {
     close: 'Isara',
     admin: 'Admin',
     whoHas: 'Sino ang may Liwanag ng Bituin?',
-    onlyMe: { name: 'Ako lang', note: `Ikaw lang ang makakakita ng bituin at makakakuha ng ${X}×, para subukan ito.` },
-    everyone: { name: 'Lahat', note: `Makikita ng bawat miyembro ang bituin at makakakuha sila ng ${X}× habang nagniningning ito.` },
+    onlyMe: { name: 'Ako lang', note: `Nakapatay para sa iba. Ikaw lang ang makakakita ng bituin at makakakuha ng ${X}×.` },
+    everyone: { name: 'Lahat', note: `Bukas para sa bawat miyembro, sa Pasko at pagkatapos nito: makikita nila ang bituin at makakakuha ng ${X}× habang nagniningning ito.` },
   },
 } satisfies Record<Lang, unknown>;
 

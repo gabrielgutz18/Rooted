@@ -1,4 +1,5 @@
-// Menu → Profile customization: pick a profile cover (src/lib/covers.ts). It opens in the menu in
+// Menu → Profile customization: put your church (src/lib/church.ts) and pick a profile cover
+// (src/lib/covers.ts). It opens in the menu in
 // place of the links, like Decorations. At the top, your card as friends will see it in their
 // Friends list; under it the covers, the Christmas edition, each tagged with how rare it is. The
 // legendary ones move. While covers are tried out only the admin has them, and the admin's switch
@@ -11,6 +12,7 @@ import type { EventTask } from '../lib/event';
 import { useEventWords } from './ChristmasEvent';
 import { useLang, useT, type Lang } from '../lib/i18n';
 import { Avatar } from './Avatar';
+import { ChurchForm, ChurchLine, type SaveChurch } from './Church';
 import { Cover } from './Cover';
 import { VerifiedBadge } from './VerifiedBadge';
 import './customize.css';
@@ -36,6 +38,8 @@ const TEXT = {
       waving: 'Waving snowman',
       david: 'David and Goliath',
       jesus: 'Jesus and the candy canes',
+      aurora: 'Northern lights',
+      bible: 'Holy Bible',
     } satisfies Record<CoverId, string>,
     saving: 'Saving…',
     deviceOnly: 'Kept on this device for now: friends will see it once the database update for covers has been run (supabase/migrations/20261130000000_profile_covers.sql).',
@@ -64,6 +68,8 @@ const TEXT = {
       waving: 'Kumakaway na snowman',
       david: 'David at Goliath',
       jesus: 'Si Hesus at ang mga candy cane',
+      aurora: 'Northern lights',
+      bible: 'Banal na Bibliya',
     } satisfies Record<CoverId, string>,
     saving: 'Sine-save…',
     deviceOnly: 'Nasa device na ito muna: makikita ito ng mga kaibigan kapag napatakbo na ang database update para sa mga cover (supabase/migrations/20261130000000_profile_covers.sql).',
@@ -90,6 +96,7 @@ function CoverCard({ me, cover, meta }: { me: Profile; cover: CoverId | null; me
         {me.display_name}
         <VerifiedBadge show={me.is_admin} />
       </span>
+      <ChurchLine church={me.church} />
       <span className="cover-card-meta">{meta}</span>
     </div>
   );
@@ -110,6 +117,7 @@ export default function CustomizePanel({
   release,
   released,
   lockOf,
+  onChurch,
   onBack,
 }: {
   me: Profile;
@@ -124,6 +132,8 @@ export default function CustomizePanel({
   released: boolean;
   /** a member's covers not won yet (src/lib/event.ts); left out, every cover can be picked */
   lockOf?: (id: CoverId) => CoverLock | null;
+  /** saves your church; left out, it can't be changed yet (the database update hasn't been run) */
+  onChurch?: SaveChurch;
   onBack(): void;
 }) {
   const t = useT();
@@ -171,6 +181,8 @@ export default function CustomizePanel({
         <CoverCard me={me} cover={cover} meta={meta} />
         <figcaption className="custom-caption">{x.yourCard}</figcaption>
       </figure>
+
+      {onChurch && <ChurchForm current={me.church} onSave={onChurch} />}
 
       <div className="custom-group" role="radiogroup" aria-labelledby={`${ids}-covers`} aria-busy={saving}>
         <p id={`${ids}-covers`} className="custom-group-name">

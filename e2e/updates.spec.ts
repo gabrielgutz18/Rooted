@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
-import { LATEST_UPDATE, freshBrowser, letterRead } from './storage';
+import { UPDATES_READ, UPDATE_IDS, freshBrowser, letterRead } from './storage';
 import { CHRISTMAS_SEEN_KEY, CHRISTMAS_TEASER } from '../src/lib/christmas';
 
 const SHOTS = 'e2e/screenshots/updates';
@@ -33,9 +33,14 @@ test('a new update opens by itself, with pictures, once', async ({ page }) => {
   const scroll = scrollOf(page);
   await expect(scroll).toBeVisible(); // nothing clicked
   await expect(scroll.locator('.scroll-update').first().locator('.scroll-new')).toHaveText('New');
-  expect(await seen(page)).toBe(LATEST_UPDATE);
-  // the newest: notes as a PDF; before it the bombax, folders for notes, Jesus visiting your tree, and the coconut palm
-  await expect(scroll.locator('.scroll-update-title').first()).toHaveText('Save your notes as a PDF');
+  expect(await seen(page)).toBe(UPDATES_READ);
+  // the newest: your church; before it notes as a PDF, the bombax, folders for notes, Jesus visiting your tree, and the coconut palm
+  await expect(scroll.locator('.scroll-update-title').first()).toHaveText('Put your church on your profile');
+  await expect(scroll.getByRole('heading', { name: 'Your church, beside your name' })).toBeVisible();
+  // its parts about Starlight and the Christmas covers wait until those are released
+  await expect(scroll.getByRole('heading', { name: 'Starlight is here to stay' })).toHaveCount(0);
+  await expect(scroll.getByRole('heading', { name: 'Two new legendary covers' })).toHaveCount(0);
+  await expect(scroll.locator('.scroll-update-title').nth(1)).toHaveText('Save your notes as a PDF');
   await expect(scroll.getByRole('heading', { name: 'Choose the notes' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'Made on your device' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'A new tree: the bombax', exact: true })).toBeVisible();
@@ -140,6 +145,51 @@ test('the notice reads in Tagalog too', async ({ page }) => {
   await expect(scroll.getByRole('heading', { name: 'Pindutin ang ilawan' })).toBeVisible();
 });
 
+/** Opens the app with `released` out and the updates read so far as `kept` ('rooted.updatesSeen'). */
+async function openWith(page: Page, released: string[], kept: string) {
+  await open(page, undefined, '/developer'); // the notice waits here
+  await page.evaluate(
+    ([out, value]) => {
+      const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+      db.released = out;
+      localStorage.setItem('rooted.v2', JSON.stringify(db));
+      localStorage.setItem('rooted.updatesSeen', value as string);
+    },
+    [released, kept] as const,
+  );
+  await page.goto('/');
+  await expect(page.locator('.side-brand')).toBeAttached();
+}
+
+test('someone who read the Starlight notice before (only the newest id was kept then) gets the new one, once', async ({ page }) => {
+  await openWith(page, ['starlight'], '2026-12-05-starlight');
+  const scroll = scrollOf(page);
+  await expect(scroll).toBeVisible();
+  const titles = scroll.locator('.scroll-update-title');
+  await expect(titles.first()).toHaveText('Put your church on your profile');
+  await expect(titles.first()).toBeInViewport();
+  await expect(scroll.getByRole('heading', { name: 'Starlight is here to stay' })).toBeVisible();
+  await expect(titles.nth(1)).toHaveText('Starlight: a big star over your tree');
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${SHOTS}/6-church-and-starlight.png` });
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.waitForTimeout(800);
+  await expect(scroll).toHaveCount(0);
+});
+
+test('an older update whose release comes out later still opens by itself, at that update', async ({ page }) => {
+  await openWith(page, ['christmas_lights', 'starlight'], UPDATES_READ);
+  const scroll = scrollOf(page);
+  await expect(scroll.getByRole('heading', { name: 'Starlight: a big star over your tree' })).toBeInViewport();
+  await expect(scroll.locator('.scroll-update').first()).toHaveAttribute('data-update', UPDATE_IDS[0]); // still newest first
+  // opened from the menu afterwards, it's back at the top
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^More/ }).click();
+  await page.getByRole('button', { name: /^Updates/ }).click();
+  await expect(scroll.locator('.scroll-update-title').first()).toBeInViewport();
+});
+
 test('opened on another page, it waits until the tree is showing', async ({ page }) => {
   await open(page, undefined, '/developer');
   await expect(page.getByRole('heading', { level: 1, name: 'Hi, I’m Gabriel' })).toBeVisible();
@@ -166,7 +216,7 @@ test('a brand-new account picks its tree and isn’t shown the notice', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.waitForTimeout(800);
   await expect(scrollOf(page)).toHaveCount(0);
-  expect(await seen(page)).toBe(LATEST_UPDATE); // the next update is the first one shown
+  expect(await seen(page)).toBe(UPDATES_READ); // the next update is the first one shown
 
   await page.reload();
   await expect(page.locator('.side-brand')).toContainText('newbie');

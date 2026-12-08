@@ -125,7 +125,6 @@ test.describe('the landing page', () => {
     const card = page.locator('.landing-card');
     const pill = card.getByRole('button', { name: /Christmas event until December 26/ });
     await expect(pill).toBeVisible();
-    await expect(card.locator('.upd-pill-title')).toHaveText('Christmas in Rooted'); // the newest notice is the event's
     await grown(page);
 
     const events = page.locator('section#events');
@@ -138,9 +137,9 @@ test.describe('the landing page', () => {
       'Gifts', 'Snowman', 'Christmas tree', 'Cat with a gift',
     ]);
     // the legendary covers, moving
-    await expect(xmas.locator('.evt-legend canvas')).toHaveCount(4);
-    for (const [k, id] of ['star', 'waving', 'david', 'jesus'].entries()) await expect(xmas.locator('.evt-legend canvas').nth(k)).toHaveAttribute('data-cover', id);
-    await expect(xmas.locator('.evt-legend-name').last()).toHaveText('Jesus and the candy canes');
+    await expect(xmas.locator('.evt-legend canvas')).toHaveCount(6);
+    for (const [k, id] of ['star', 'waving', 'david', 'jesus', 'aurora', 'bible'].entries()) await expect(xmas.locator('.evt-legend canvas').nth(k)).toHaveAttribute('data-cover', id);
+    await expect(xmas.locator('.evt-legend-name').last()).toHaveText('Holy Bible');
 
     // the hero card's line takes you to it
     await pill.click();
@@ -150,7 +149,7 @@ test.describe('the landing page', () => {
     await xmas.screenshot({ path: `${SHOTS}/9b-event-revealed-close.png` });
 
     // its update notice is with the others
-    await expect(page.locator('section#updates .upd-title').first()).toHaveText('Christmas in Rooted');
+    await expect(page.locator('section#updates .upd-title', { hasText: 'Christmas in Rooted' })).toBeVisible();
 
     // and the way in
     await xmas.getByRole('button', { name: /^Join and start winning/ }).click();
@@ -169,7 +168,7 @@ test.describe('the landing page', () => {
     await expect(page.locator('.landing-card').getByRole('button', { name: /Pamaskong event hanggang Disyembre 26/ })).toBeVisible();
     const xmas = page.locator('section#events .evt-card');
     await expect(xmas.locator('.evt-when')).toHaveText(/Ngayon na\s*Disyembre 1 hanggang 26/);
-    await expect(xmas.locator('.evt-legend-name').last()).toHaveText('Si Hesus at ang mga candy cane');
+    await expect(xmas.locator('.evt-legend-name').last()).toHaveText('Banal na Bibliya');
     const box = (await xmas.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);

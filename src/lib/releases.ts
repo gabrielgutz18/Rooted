@@ -19,7 +19,7 @@ export type Release =
   | 'christmas_snowfield' // the snowy plain: scenery, snow over the land around the tree (src/lib/decor.ts)
   | 'profile_covers' // every profile cover at once (src/lib/covers.ts), not a decoration
   | 'christmas_event' // the Christmas event itself: its tasks (src/lib/event.ts), its update notice, the revealed teaser
-  | 'starlight'; // Starlight (src/lib/starlight.ts): part of the Christmas event, the star every 70 minutes and its 1.5× growth
+  | 'starlight'; // Starlight (src/lib/starlight.ts): the star every 70 minutes and its 1.5× growth. It stays after Christmas
 export const RELEASES: Release[] = [
   'christmas_lights',
   'christmas_balls',
@@ -35,8 +35,10 @@ export const RELEASES: Release[] = [
 ];
 /** The decorations' releases (Menu → Decorations), without the profile covers, the event and Starlight. */
 export const DECOR_RELEASES = RELEASES.filter((r) => r !== 'profile_covers' && r !== 'christmas_event' && r !== 'starlight');
-/** Everything the admin's "Release everything" button in the Christmas event releases at once (Starlight too: it's part of the event, and also has its own switch). */
+/** Everything the admin's "Release everything" button in the Christmas event releases at once (Starlight too, which also has its own switch). */
 export const EVENT_RELEASES: Release[] = RELEASES;
+/** What its "Take everything back" takes back: not Starlight, which stays after Christmas until its own switch turns it off. */
+export const EVENT_TAKE_BACK: Release[] = RELEASES.filter((r) => r !== 'starlight');
 export const isRelease = (v: unknown): v is Release => RELEASES.includes(v as Release);
 
 /**

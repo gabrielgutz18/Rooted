@@ -1,6 +1,6 @@
 // A small card about someone in the menu: a friend in the Friends list, or you (your name at the
 // top). Hover over them with a mouse, or hold a finger on them on a phone. It shows their icon,
-// name, whether they're in the app now, their growth points and how many notes they've written,
+// name, whether they're in the app now, their church (if they put one), their growth points and how many notes they've written,
 // with Visit tree and View profile. The band across the top shows their profile cover
 // (src/lib/covers.ts) once covers are out for you; without one it's plain, in the colour of their
 // icon, and before covers are out it says they're coming soon.
@@ -13,6 +13,7 @@ import { useLang, useT, type Lang } from '../lib/i18n';
 import { BACKDROPS, backdropOf, parseAvatar } from '../lib/avatars';
 import { speciesOf } from '../scene/species';
 import { Avatar } from './Avatar';
+import { ChurchLine } from './Church';
 import { Cover } from './Cover';
 import type { CoverId } from '../lib/covers';
 import { StatusLine } from './StatusDot';
@@ -258,6 +259,7 @@ function ProfileCard({
         </div>
       </div>
       <StatusLine id={p.id} />
+      <ChurchLine church={p.church} />
       <p className="pcard-tree">
         {t.species[speciesOf(p.tree).id].name} · {t.stages[stageFor(p.points).index]}
       </p>

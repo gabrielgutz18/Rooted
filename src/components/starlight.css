@@ -88,6 +88,19 @@
     display: none;
   }
 }
+/* a narrow phone, with the Christmas buttons on the line too: a smaller greeting, so the star isn't
+   pushed under the menu button (the Tagalog greetings are the longest), and none on the smallest */
+@media (max-width: 400px) {
+  .hero-top:has(> .evb):has(> .starb) > .hero-greet {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 355px) {
+  .hero-top:has(> .evb):has(> .starb) > .hero-greet {
+    display: none;
+  }
+}
 
 .starb-panel {
   position: absolute;

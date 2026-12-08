@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
 import { duringTheEvent, faithNotes, owns } from './event';
+import { ALL_UPDATES_READ } from './storage';
 
 const SHOTS = 'e2e/screenshots/christmas-event-update';
 test.describe.configure({ timeout: 120_000 });
@@ -22,7 +23,7 @@ async function open(page: Page, hour: number, who = 0) {
   ]);
   await faithNotes(page, 1, 6, 3); // Joy: 7 a day on 3 days
   await owns(page, 1, ['christmas_snowfield', 'christmas_balls', 'christmas_canes', 'cover_gifts', 'christmas_snowman']); // claimed: the first 3 tasks
-  await page.addInitScript((who) => {
+  await page.addInitScript(([who, read]) => {
     const db = JSON.parse(localStorage.getItem('rooted.v2')!);
     const covers = [null, 'jesus', 'cat', 'gifts'];
     db.users.forEach((u: { cover?: string | null }, k: number) => (u.cover = covers[k]));
@@ -31,10 +32,10 @@ async function open(page: Page, hour: number, who = 0) {
     localStorage.setItem('rooted.v2', JSON.stringify(db));
     // the event and its update already seen, so nothing covers the page
     for (let k = 0; k < 4; k++) localStorage.setItem(`rooted.christmasReveal.e2e-user-${k}`, '2026-christmas-reveal');
-    localStorage.setItem('rooted.updatesSeen', '2026-12-01-christmas');
+    localStorage.setItem('rooted.updatesSeen', read);
     // Grace's tree: the star in it, the snowman and the gifts beside it, on the snowy plain
     localStorage.setItem('rooted.decor.v1.e2e-user-0', JSON.stringify({ star: true, canes: false, lanterns: false, snowman: true, gifts: true, snowfield: true }));
-  }, who);
+  }, [who, ALL_UPDATES_READ] as const);
   await page.goto(`/?hour=${hour}`);
   await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
 }

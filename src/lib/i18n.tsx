@@ -1315,6 +1315,10 @@ const tl: Strings = {
     'Write your name, up to 40 letters.': 'Isulat ang iyong pangalan, hanggang 40 titik.',
     'Changing your name needs the latest database update (supabase/migrations/20261122000003_real_names.sql) — ask the admin to run it.':
       'Kailangan ng pinakabagong database update (supabase/migrations/20261122000003_real_names.sql) para mapalitan ang iyong pangalan — pakisabi sa admin na patakbuhin ito.',
+    // your church (src/lib/church.ts, 20261208000001_profile_church.sql)
+    'Write your church, up to 60 letters.': 'Isulat ang iyong simbahan, hanggang 60 titik.',
+    'Your church needs the latest database update (supabase/migrations/20261208000001_profile_church.sql) — ask the admin to run it.':
+      'Kailangan ng pinakabagong database update (supabase/migrations/20261208000001_profile_church.sql) para sa iyong simbahan — pakisabi sa admin na patakbuhin ito.',
     // pinned notes (src/lib/backend.ts, 20261122000000_shared_notes.sql)
     'Pinning a note needs the latest database update (supabase/migrations/20261122000000_shared_notes.sql) — ask the admin to run it.':
       'Kailangan ng pinakabagong database update (supabase/migrations/20261122000000_shared_notes.sql) para makapag-pin ng tala — pakisabi sa admin na patakbuhin ito.',

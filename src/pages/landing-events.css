@@ -260,6 +260,22 @@
   background: #0d1028;
 }
 
+/* ----- Starlight: the star over a tree, filling its side of the card ----- */
+.evt-photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.evt-tag.evt-tag-star {
+  color: #2a1a00;
+  background: #f2c14e;
+}
+.evt-grow {
+  margin: 0;
+  font-weight: 700;
+}
+
 @media (max-width: 760px) {
   .px-panel.evt-card {
     grid-template-columns: minmax(0, 1fr);

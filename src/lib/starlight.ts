@@ -3,10 +3,10 @@
 // grows the tree 1.5×. Then the sky goes back to the time of day for 60 minutes, and it comes again.
 //
 // The times come from the clock alone, counted from one fixed moment (in UTC), so everyone sees the
-// star at the same moment, on every device, with nothing to ask a server. It's part of the Christmas
-// event: it shines only while the event is on (christmasOn, src/lib/christmas.ts), and it's the
-// admin's only until it's released ('starlight', src/lib/releases.ts: its own switch, or the event's
-// "Release everything"). Tweak the numbers here.
+// star at the same moment, on every device, with nothing to ask a server. It came with the Christmas
+// event and stays after it: there's no end date. The admin turns it on and off for everyone with its
+// own switch ('starlight', src/lib/releases.ts; the event's "Release everything" turns it on too).
+// Tweak the numbers here.
 
 import { useEffect, useState } from 'react';
 

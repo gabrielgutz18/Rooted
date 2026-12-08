@@ -7,6 +7,8 @@ import { christmasOn } from '../lib/christmas';
 import { COVERS } from '../lib/covers';
 import { coverItem, type EventItem } from '../lib/event';
 import { useLang, type Lang } from '../lib/i18n';
+import { GAP_MINUTES, STAR_MINUTES, STAR_MULTIPLIER } from '../lib/starlight';
+import starlightTree from '../assets/updates/starlight-tree.png';
 import './landing-events.css';
 
 // The landing page's upcoming events: special times in Rooted, and what each brings. For now
@@ -15,10 +17,15 @@ import './landing-events.css';
 // (src/components/ChristmasTeaser.tsx), every item still a dark shape. Once it's released the
 // card shows the event as it is: every item in colour, the legendary covers moving, and a way
 // in to start winning them. An event is shown until it's over.
+// Starlight (src/lib/starlight.ts) has a card too while it's on for everyone (the admin's switch, the
+// release 'starlight'). It has no end, so after Christmas the section stays with just that card.
+
+const EVERY = STAR_MINUTES + GAP_MINUTES;
 
 const COPY = {
   en: {
     title: 'Upcoming events',
+    titleNow: 'Happening in Rooted', // after Christmas, with only Starlight
     lead: 'Special times in Rooted, and what each one brings to your garden.',
     soon: 'Coming soon',
     when: 'December 2026',
@@ -42,9 +49,17 @@ const COPY = {
     join: 'Join and start winning',
     nowPill: 'Christmas event until December 26',
     seeNow: 'see the Christmas event',
+    starWhen: `Every ${EVERY} minutes, at Christmas and after`,
+    starWhenNow: `Every ${EVERY} minutes`,
+    starName: 'Starlight',
+    starBody: `Every ${EVERY} minutes the sky over your tree turns dark for ${STAR_MINUTES} minutes, and a big, bright star shines on it, like the star that led the wise men to Jesus. The Milky Way comes out, shooting stars cross the sky, and everyone sees it at the same moment.`,
+    starGrow: `Notes you write while it shines grow your tree ${STAR_MULTIPLIER}×.`,
+    starAlt: 'An oak under a dark, starry sky, lit by a big, bright star shining right above it, with the Milky Way behind',
+    starJoin: 'Grow your tree under the star',
   },
   tl: {
     title: 'Mga paparating na kaganapan',
+    titleNow: 'Nangyayari sa Rooted',
     lead: 'Mga espesyal na panahon sa Rooted, at ang dala ng bawat isa sa iyong hardin.',
     soon: 'Malapit na',
     when: 'Disyembre 2026',
@@ -67,13 +82,24 @@ const COPY = {
     join: 'Sumali at magsimulang manalo',
     nowPill: 'Pamaskong event hanggang Disyembre 26',
     seeNow: 'tingnan ang Pamaskong event',
+    starWhen: `Tuwing ${EVERY} minuto, sa Pasko at pagkatapos nito`,
+    starWhenNow: `Tuwing ${EVERY} minuto`,
+    starName: 'Liwanag ng Bituin',
+    starBody: `Tuwing ${EVERY} minuto, didilim ang langit sa iyong puno nang ${STAR_MINUTES} minuto, at magniningning dito ang isang malaki at maliwanag na bituin, gaya ng bituing gumabay sa mga pantas patungo kay Hesus. Lalabas ang Milky Way, tatawid sa langit ang mga bulalakaw, at sabay-sabay itong nakikita ng lahat.`,
+    starGrow: `Lalago nang ${STAR_MULTIPLIER}× ang iyong puno sa mga talang isusulat mo habang nagniningning ito.`,
+    starAlt: 'Isang roble sa ilalim ng madilim at mabituing langit, naiilawan ng malaki at maliwanag na bituing nagniningning mismo sa ibabaw nito, at nasa likod ang Milky Way',
+    starJoin: 'Palaguin ang iyong puno sa liwanag nito',
   },
 } satisfies Record<Lang, unknown>;
 
 /** The footer's link to this section. */
 export function useEventsLabel(): string {
-  return COPY[useLang()].title;
+  const c = COPY[useLang()];
+  return christmasOn() ? c.title : c.titleNow;
 }
+
+/** Whether the section has anything to show: the Christmas special, or Starlight on for everyone. */
+export const hasEvents = (starlight: boolean) => christmasOn() || starlight;
 
 /**
  * On the hero card, under the newest update: the Christmas special. While it's coming it opens
@@ -162,6 +188,32 @@ function Revealed({ onJoin }: { onJoin(): void }) {
   );
 }
 
+/** Starlight, while it's on for everyone: the star over a tree, and what it does. */
+function StarlightCard({ onJoin }: { onJoin(): void }) {
+  const c = COPY[useLang()];
+  return (
+    <li className="px-panel snowcap evt-card is-star" aria-labelledby="evt-star">
+      <div className="evt-art evt-photo">
+        <img src={starlightTree} alt={c.starAlt} width={980} height={592} loading="lazy" decoding="async" />
+      </div>
+      <div className="evt-text">
+        <p className="evt-when">
+          <span className="evt-tag evt-tag-star">{c.nowTag}</span>
+          <span>{christmasOn() ? c.starWhen : c.starWhenNow}</span>
+        </p>
+        <h3 id="evt-star" className="landing-h3 evt-name">
+          {c.starName}
+        </h3>
+        <p className="muted">{c.starBody}</p>
+        <p className="evt-grow">{c.starGrow}</p>
+        <button type="button" className="btn btn-primary evt-look" onClick={onJoin}>
+          {c.starJoin} <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </li>
+  );
+}
+
 function Icon({ map }: { map: PixelMap }) {
   return (
     <span className="evt-icon">
@@ -182,22 +234,25 @@ function Item({ map, children }: { map: PixelMap; children: ReactNode }) {
 /**
  * Further down the page: what's coming, each event on a card (hidden once there's none).
  * `revealed`: the Christmas event has been released, so its card shows every item and `onJoin`.
+ * `starlight`: Starlight is on for everyone, so it has a card, after Christmas too.
  */
-export default function LandingEvents({ onLook, onJoin, revealed = false }: { onLook(): void; onJoin(): void; revealed?: boolean }) {
+export default function LandingEvents({ onLook, onJoin, revealed = false, starlight = false }: { onLook(): void; onJoin(): void; revealed?: boolean; starlight?: boolean }) {
   const c = COPY[useLang()];
   const x = useChristmasText();
-  if (!christmasOn()) return null;
-  if (revealed)
+  const title = useEventsLabel();
+  if (!hasEvents(starlight)) return null;
+  if (revealed || !christmasOn())
     return (
       <section id="events" className="landing-section evt" aria-labelledby="evt-heading">
         <div className="evt-head">
           <h2 id="evt-heading" className="landing-h2">
-            {c.title}
+            {title}
           </h2>
           <p className="muted">{c.lead}</p>
         </div>
         <ul className="evt-list">
-          <Revealed onJoin={onJoin} />
+          {christmasOn() && <Revealed onJoin={onJoin} />}
+          {starlight && <StarlightCard onJoin={onJoin} />}
         </ul>
         <p className="muted small evt-more">{c.more}</p>
       </section>
@@ -206,7 +261,7 @@ export default function LandingEvents({ onLook, onJoin, revealed = false }: { on
     <section id="events" className="landing-section evt" aria-labelledby="evt-heading">
       <div className="evt-head">
         <h2 id="evt-heading" className="landing-h2">
-          {c.title}
+          {title}
         </h2>
         <p className="muted">{c.lead}</p>
       </div>
@@ -237,6 +292,7 @@ export default function LandingEvents({ onLook, onJoin, revealed = false }: { on
             </button>
           </div>
         </li>
+        {starlight && <StarlightCard onJoin={onJoin} />}
       </ul>
       <p className="muted small evt-more">{c.more}</p>
     </section>

@@ -200,11 +200,13 @@ at the **top** of `UPDATES` with a new `id`:
 - **Menu → Updates** opens it any time, marked **New** until it has been read.
 - The landing page shows the newest notices too.
 - An update about something still being tried out goes in `WAITING`, with the release it
-  `needs`: nobody sees it until that's released, and then it opens by itself as above (the app
-  looks again whenever the newest update someone can see changes).
+  `needs`: nobody sees it until that's released, and then it opens by itself as above, at that
+  notice. One section of a notice can have its own `needs` too.
+- They're listed newest first by `date`. Each browser remembers every notice it has shown
+  (`rooted.updatesSeen`), so a new one opens whatever was read before it.
 
 Changing an update that is already online, without a new `id`, doesn't open it again for
-anyone who has read it. The browser tests start with the newest update read
+anyone who has read it. The browser tests start with the updates read
 (`e2e/storage.ts`); `e2e/updates.spec.ts` tests the notice itself.
 
 ## Where things are
@@ -233,6 +235,7 @@ anyone who has read it. The browser tests start with the newest update read
 | Picking or changing a username (checks it's free as you type) | `src/components/UsernameDialog.tsx` |
 | Your profile (Menu → My profile, opens inside the side menu) | `src/components/ProfilePanel.tsx` |
 | Profile icons: the pixel art, background colours and how they're drawn | `src/lib/avatars.ts`, `src/components/Avatar.tsx` |
+| Your church: the rule for it, the line friends see and the field it's typed in | `src/lib/church.ts`, `src/components/Church.tsx` |
 | Pinned (shared) notes: the paper card under the tree, Profile → Shared note | `src/components/SharedNote.tsx` |
 | Choosing or changing a username, password resets (server) | `supabase/functions/account/index.ts` |
 | Note folders: colours, icons, the pixel folder, saving changes | `src/lib/folders.ts` |
@@ -336,10 +339,10 @@ they don't have yet (released and won in the Christmas event). Needs
 each person's own tree. In trial mode, where the first account in any browser is its "admin",
 they're only on the dev server, never on the public site.
 
-## Starlight (part of the Christmas event)
+## Starlight
 
-Part of the Christmas event, so only while it's on (until December 26, `christmasOn` in
-`src/lib/christmas.ts`). Every 70 minutes the sky over the tree turns dark for **10 minutes**. A big, bright star shines
+It came with the Christmas event and **stays after it**: there's no end date, only the admin's
+switch. Every 70 minutes the sky over the tree turns dark for **10 minutes**. A big, bright star shines
 over the tree, the Milky Way comes out and shooting stars cross the sky. While it shines, **a note
 grows the tree 1.5×** (in whole points: 7 × 1.5 = 10.5 gives 11). Then the sky goes back to the
 time of day for 60 minutes, and it comes again.
@@ -360,18 +363,20 @@ time of day for 60 minutes, and it comes again.
   shows "Starlight · 1.5× growth" with the points, and the points float up with "×1.5".
 - **It doesn't stack with Jesus's visit.** During both, His 3× counts instead. That keeps every
   note under the database's 180-point cap (a full note is 60: 60 × 1.5 = 90).
-- **In the Christmas event:** it has its own section in the event's page, saying what it is (like
-  the star that led the wise men to Jesus) and when the star shines next. The event's "Release
-  everything" releases it with the rest.
-- **Who has it:** only the admin to start with. Besides "Release everything", the panel's **Who
-  has Starlight?** switch (Only me / Everyone) releases it to every member, or takes it back
-  (`starlight` in `app_releases`, no new migration).
+- **In the Christmas event:** it has its own section in the event's page, above the tasks, saying
+  what it is (like the star that led the wise men to Jesus) and when the star shines next. The
+  event's "Release everything" turns it on with the rest; "Take everything back" leaves it as it is.
+- **Turning it on and off:** the star beside the greeting opens its panel, where the admin has **Who
+  has Starlight?**, at Christmas and after. **Everyone** turns it on for every member, **Only me**
+  turns it off for everyone else (`starlight` in `app_releases`, no new migration).
+- **On the landing page:** a card under the events while it's on for everyone. After Christmas the
+  section stays with just that card, as "Happening in Rooted" (`src/pages/landing-events.tsx`).
 - **Its update notice** waits in `WAITING` (`src/lib/updates.ts`, `needs: 'starlight'`): nobody
   sees it until Starlight is released, then it opens by itself once for each member. It shows the
   star, the Milky Way, the 1.5× in the note box and the decorations lighting the tree at night
   (pictures from `e2e/starlight.shots.ts`, copied into `src/assets/updates/`).
 - **Trying it out:** in trial mode it only comes when asked, so the browser tests are the same at
-  any time of day (they set the browser's clock to a day in the event). `?star=now` makes it shine from when the page opens, and `?star=clock` follows
+  any time of day. `?star=now` makes it shine from when the page opens, and `?star=clock` follows
   the real clock. `e2e/starlight.spec.ts` tests it, and `e2e/starlight.shots.ts` takes pictures
   of it (run with a config that matches `*.shots.ts`).
 
@@ -395,6 +400,16 @@ and in their friends' lists. They still sign in with their username, which frien
 their profile, and changing the username later keeps the real name. Needs
 `supabase/migrations/20261122000003_real_names.sql`; until it is run, saving a name asks for that
 update.
+
+## Your church
+
+Members can put the church they go to (up to 60 letters, e.g. "Christ-Centered Church") in Menu →
+**Profile customization**, or in Menu → My profile → **Your church**, which every member has even
+while the covers aren't released. Friends see it, with a little pixel church, under their name in
+the Friends list, on their profile card (hover, or hold a finger) and at the top of their profile.
+Left empty, nothing shows. Blocked words are refused, as in notes. Needs
+`supabase/migrations/20261208000001_profile_church.sql`; until it is run members don't see the
+field, and saving one as the admin asks for that update.
 
 ## Folders
 

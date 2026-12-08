@@ -157,7 +157,7 @@ test.describe('update pictures', () => {
     });
     await page.goto('/?hour=12');
     const notice = page.getByRole('dialog', { name: 'What’s new in Rooted' });
-    await expect(notice.locator('.scroll-update-title').first()).toHaveText('Starlight: a Christmas star over your tree');
+    await expect(notice.getByRole('heading', { name: 'Starlight: a big star over your tree' })).toBeVisible();
     await page.waitForTimeout(2000); // it unrolls, and the pictures load
     await notice.screenshot({ path: `${UPDATE}/notice-top.png` });
     await notice.getByRole('heading', { name: 'Your decorations light up the night' }).scrollIntoViewIfNeeded();

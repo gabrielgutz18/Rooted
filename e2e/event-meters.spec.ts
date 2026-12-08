@@ -1,7 +1,7 @@
 // The bars on the Christmas tasks beside the tree (src/components/EventButtons.tsx, taskMeters in
 // src/lib/event.ts): a faith-notes task fills with today's faith notes as they're written, and one
 // that needs several days has a second bar for the days. A login task counts its days. The task
-// that wins David and Goliath and Jesus also asks for a Sunday Service note (a faith note written
+// that wins David and Goliath, Jesus, the northern lights and the Holy Bible also asks for a Sunday Service note (a faith note written
 // on a Sunday), with a bar of its own.
 
 import { expect, test, type Page } from '@playwright/test';
@@ -76,7 +76,7 @@ test('faith-notes tasks fill with today’s notes; the ones over several days ha
   await expect(sunday.locator('.evb-meter')).toHaveCount(2);
   await expect(sunday.locator('.evb-meter.is-days')).toHaveText(/^Days logged in\d of 7$/);
   await expect(sunday.locator('.evb-meter.is-sundays')).toHaveText('Sunday Service note0 of 1');
-  await expect(sunday.locator('.evb-item')).toHaveCount(2); // both covers
+  await expect(sunday.locator('.evb-item')).toHaveCount(4); // its four covers
 
   // the panel never scrolls sideways
   expect(await p.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
@@ -113,7 +113,7 @@ test('7 days logged in but no faith note on the Sunday: the Sunday Service task 
   await tasksPanel(page).screenshot({ path: `${SHOTS}/3-sunday-not-yet.png` });
 });
 
-test('7 days logged in and a faith note on the Sunday: Claim wins both covers', async ({ page }) => {
+test('7 days logged in and a faith note on the Sunday: Claim wins all four covers', async ({ page }) => {
   await openAfterSunday(page, 20);
   const t = task(page, SUNDAY_TASK);
   await expect(t).toHaveClass(/is-ready/);
@@ -124,6 +124,26 @@ test('7 days logged in and a faith note on the Sunday: Claim wins both covers', 
   const status = tasksPanel(page).getByRole('status');
   await expect(status).toContainText('David and Goliath');
   await expect(status).toContainText('Jesus and the candy canes');
+  await expect(status).toContainText('Northern lights');
+  await expect(status).toContainText('Holy Bible');
+  await expect(t).toHaveClass(/is-claimed/);
+});
+
+test('claimed before the two new covers joined the task: Claim comes back, for the new ones only', async ({ page }) => {
+  await openAfterSunday(page, 20);
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+    db.owned = { ...db.owned, [db.users[0].id]: ['cover_david', 'cover_jesus'] };
+    localStorage.setItem('rooted.v2', JSON.stringify(db));
+  });
+  await page.reload();
+  await tasksBtn(page).click();
+  const t = task(page, SUNDAY_TASK);
+  await expect(t).toHaveClass(/is-ready/);
+  await t.getByRole('button', { name: `Claim: ${SUNDAY_TASK}` }).click();
+  const status = tasksPanel(page).getByRole('status');
+  await expect(status).toContainText('Northern lights and Holy Bible');
+  await expect(status).not.toContainText('David and Goliath');
   await expect(t).toHaveClass(/is-claimed/);
 });
 

@@ -12,6 +12,7 @@ import { emptyDesk, readDesk, type Desk } from './folders';
 import { isOffline, withTimeout } from './outbox';
 import { BAD_USERNAME, USERNAME_DOMAIN, isValidUsername, loginEmail, normalizeUsername, usernameEmail } from './username';
 import { BAD_NAME, cleanName } from './names';
+import { BAD_CHURCH, cleanChurch } from './church';
 import { isRelease, type Release } from './releases';
 import type { BlockedWord } from './profanity';
 import { FILE_WORDS } from './blocked-words-file';
@@ -34,6 +35,8 @@ export interface Profile {
   cover?: string | null;
   /** What's showing on their tree, for friends who visit (src/lib/shared-decor.ts); null for nothing, undefined before that update. */
   decor?: unknown;
+  /** The church they go to (src/lib/church.ts); null for none, undefined before that update. */
+  church?: string | null;
 }
 
 export interface AdminUser extends Profile {
@@ -162,6 +165,8 @@ export interface Backend {
   setAvatar(avatar: string | null): Promise<void>;
   /** Your name, the one friends see (src/lib/names.ts); returns it as saved. Sign-in stays the same. */
   setName(name: string): Promise<string>;
+  /** The church you go to, which friends see (src/lib/church.ts); returns it as saved, null for none (left empty). */
+  setChurch(church: string): Promise<string | null>;
   /** Your profile cover (one of src/lib/covers.ts), or null for none. Throws NEEDS_COVERS before that database update. */
   setCover(cover: string | null): Promise<void>;
   /** What's showing on your tree, for friends who visit (src/lib/shared-decor.ts), or null. Throws NEEDS_DECOR before that database update. */
@@ -292,6 +297,7 @@ function readProgress(v: unknown): EventProgress {
   };
 }
 const NEEDS_NAMES = 'Changing your name needs the latest database update (supabase/migrations/20261122000003_real_names.sql) — ask the admin to run it.';
+const NEEDS_CHURCH = 'Your church needs the latest database update (supabase/migrations/20261208000001_profile_church.sql) — ask the admin to run it.';
 const TAKEN = 'That username is taken.';
 const WRONG_LOGIN = 'Wrong username or password.';
 const LOCKED_SUBJECT = 'locked'; // what the database holds in place of a locked note's subject
@@ -317,7 +323,7 @@ function cloud(): Backend {
   const sb = supabase!;
   const BASE = 'id, display_name, is_admin, points, entry_count, last_entry_at, created_at';
   // Newest columns first; each one is dropped while its migration hasn't been run yet.
-  const COLS = [`${BASE}, tree, username, avatar, cover, decor`, `${BASE}, tree, username, avatar, cover`, `${BASE}, tree, username, avatar`, `${BASE}, tree, username`, `${BASE}, tree`, BASE];
+  const COLS = [`${BASE}, tree, username, avatar, cover, decor, church`, `${BASE}, tree, username, avatar, cover, decor`, `${BASE}, tree, username, avatar, cover`, `${BASE}, tree, username, avatar`, `${BASE}, tree, username`, `${BASE}, tree`, BASE];
   let level = 0;
   const E = 'id, subject, note, points, tags, created_at, sealed';
   const K = 'salt, iterations, wrapped, recovery_salt, recovery';
@@ -486,7 +492,7 @@ function cloud(): Backend {
   async function profiles<T>(run: (cols: string) => PromiseLike<{ data: unknown; error: PostgrestError | null }>): Promise<T> {
     for (;;) {
       const { data, error } = await run(COLS[level]);
-      if (error && level < COLS.length - 1 && (error.code === '42703' || /\b(tree|username|avatar|cover|decor)\b/.test(error.message))) {
+      if (error && level < COLS.length - 1 && (error.code === '42703' || /\b(tree|username|avatar|cover|decor|church)\b/.test(error.message))) {
         level++;
         continue;
       }
@@ -647,6 +653,17 @@ function cloud(): Backend {
         throw error;
       }
       return name;
+    },
+    async setChurch(raw) {
+      const church = cleanChurch(raw);
+      const { id } = await me();
+      const { error } = await sb.from('profiles').update({ church }).eq('id', id);
+      if (error) {
+        if (error.code === '23514') throw new Error(BAD_CHURCH);
+        if (missing(error) || error.code === '42501') throw new Error(NEEDS_CHURCH);
+        throw error;
+      }
+      return church;
     },
     async listEntries() {
       const key = await noteKey();
@@ -927,7 +944,7 @@ function cloud(): Backend {
 // ---------------- local ----------------
 
 interface LocalDB {
-  users: { id: string; name: string; username?: string | null; email?: string; is_admin: boolean; created_at: string; tree?: string | null; avatar?: string | null; cover?: string | null; decor?: unknown }[];
+  users: { id: string; name: string; username?: string | null; email?: string; is_admin: boolean; created_at: string; tree?: string | null; avatar?: string | null; cover?: string | null; decor?: unknown; church?: string | null }[];
   entries: (Entry & { user_id: string })[];
   session: string | null;
   /** each person's pinned note, by user id */
@@ -979,7 +996,7 @@ function local(): Backend {
   const toProfile = (db: LocalDB, u: LocalDB['users'][number]): Profile => {
     const mine = db.entries.filter((e) => e.user_id === u.id);
     return {
-      id: u.id, display_name: u.name, is_admin: u.is_admin, created_at: u.created_at, tree: u.tree ?? null, username: u.username ?? null, avatar: u.avatar ?? null, cover: u.cover ?? null, decor: u.decor ?? null,
+      id: u.id, display_name: u.name, is_admin: u.is_admin, created_at: u.created_at, tree: u.tree ?? null, username: u.username ?? null, avatar: u.avatar ?? null, cover: u.cover ?? null, decor: u.decor ?? null, church: u.church ?? null,
       points: mine.reduce((s, e) => s + e.points, 0), entry_count: mine.length,
       last_entry_at: mine.map((e) => e.created_at).sort().pop() ?? null,
     };
@@ -1126,6 +1143,15 @@ function local(): Backend {
       user.name = name;
       write(db);
       return name;
+    },
+    async setChurch(raw) {
+      const church = cleanChurch(raw);
+      const db = read();
+      const user = db.users.find((u) => u.id === me(db));
+      if (!user) throw new Error('Not signed in');
+      user.church = church;
+      write(db);
+      return church;
     },
     async listEntries() {
       const db = read();

@@ -51,7 +51,7 @@ export const EVENT_UNTIL = CHRISTMAS_UNTIL;
 /**
  * The tasks, easiest first (the database keeps its own copy, which the admin can change; the app
  * shows the database's when it has them). The parol, when it's built, joins the 5-notes task.
- * The last one wins two legendary covers: 7 days logged in, and a Sunday Service note.
+ * The last one wins four legendary covers: 7 days logged in, and a Sunday Service note.
  */
 export const TASKS: EventTask[] = [
   { id: 'login_1', kind: 'login', days: 1, notes: 0, rarity: 'common', items: ['christmas_snowfield', 'christmas_balls'] },
@@ -63,7 +63,7 @@ export const TASKS: EventTask[] = [
   { id: 'notes_7x2', kind: 'notes', days: 2, notes: 7, rarity: 'legendary', items: ['christmas_lights'] },
   { id: 'notes_7x3', kind: 'notes', days: 3, notes: 7, rarity: 'legendary', items: ['cover_star'] },
   { id: 'login_15', kind: 'login', days: 15, notes: 0, rarity: 'legendary', items: ['cover_waving'] },
-  { id: 'login_7_sunday', kind: 'login', days: 7, notes: 0, sundays: 1, rarity: 'legendary', items: ['cover_david', 'cover_jesus'] },
+  { id: 'login_7_sunday', kind: 'login', days: 7, notes: 0, sundays: 1, rarity: 'legendary', items: ['cover_david', 'cover_jesus', 'cover_aurora', 'cover_bible'] },
 ];
 
 const DECO_ITEMS: DecoItem[] = [

@@ -1,6 +1,6 @@
 // Profile covers, drawn as pixel art (src/lib/covers.ts lists them, src/components/Cover.tsx shows
 // them). Each cover is a small scene, COVER_W × COVER_H art pixels, painted fresh for a moment in
-// time: the four plain ones never change, the four legendary ones move.
+// time: the four plain ones never change, the six legendary ones move.
 //
 // The people and the cat are drawn by hand like Jesus (src/components/jesus.ts): rows of letters,
 // each letter a colour from a palette, '.' empty, a dark outline round everything. The Jesus cover
@@ -10,15 +10,15 @@
 
 import { FRAMES as JESUS_FRAMES, PAL as JESUS_PAL } from './jesus';
 
-export type CoverArt = 'gifts' | 'snowman' | 'tree' | 'cat' | 'star' | 'waving' | 'david' | 'jesus';
+export type CoverArt = 'gifts' | 'snowman' | 'tree' | 'cat' | 'star' | 'waving' | 'david' | 'jesus' | 'aurora' | 'bible';
 
 export const COVER_W = 128;
 export const COVER_H = 32;
 
 /** How long one turn of a moving cover lasts (ms); it starts over after that. */
-export const LOOP_MS: Partial<Record<CoverArt, number>> = { star: 4200, waving: 2800, david: 6400, jesus: 5600 };
+export const LOOP_MS: Partial<Record<CoverArt, number>> = { star: 4200, waving: 2800, david: 6400, jesus: 5600, aurora: 14000, bible: 8200 };
 /** The moment shown when moving pictures are turned off (reduced motion). */
-export const STILL_MS: Record<CoverArt, number> = { gifts: 0, snowman: 0, tree: 0, cat: 0, star: 700, waving: 300, david: 900, jesus: 400 };
+export const STILL_MS: Record<CoverArt, number> = { gifts: 0, snowman: 0, tree: 0, cat: 0, star: 700, waving: 300, david: 900, jesus: 400, aurora: 2000, bible: 2250 };
 
 /** What a cover is painted on: a canvas's 2D context, or anything with the same two members. */
 export interface Pen {
@@ -1310,6 +1310,479 @@ function cat(c: Pen) {
   });
 }
 
+// ---------- the northern lights ----------
+
+// A ribbon of light hung across the sky, folded like a curtain: where it doubles back on itself it
+// shows brighter. From its hem up: white-green, green, teal, blue, violet.
+const AURORA: [string, number, number][] = [
+  // colour, how strong, how far up the curtain it starts (0…1)
+  ['#b8ffce', 0.9, 0],
+  ['#7affa6', 0.95, 0.07],
+  ['#35f58c', 0.8, 0.2],
+  ['#1cd2a0', 0.6, 0.38],
+  ['#2f92e6', 0.46, 0.55],
+  ['#7c58f2', 0.4, 0.7],
+  ['#d652d6', 0.24, 0.86],
+];
+
+interface Curtain {
+  /** its hem, from the left edge to the right one */
+  y: [number, number];
+  tall: number;
+  fold: number;
+  alpha: number;
+  phase: number;
+}
+const CURTAINS: Curtain[] = [
+  { y: [8, 5], tall: 8, fold: 4, alpha: 0.36, phase: 2.6 }, // far off, faint
+  { y: [12, 16], tall: 15, fold: 8, alpha: 0.66, phase: 0 },
+  { y: [18, 9], tall: 15, fold: 11, alpha: 0.78, phase: 4.2 },
+];
+/** The mountains across the lake: where each peak is, how high, and how steep. */
+const PEAKS: [number, number, number][] = [
+  [10, 18, 0.5],
+  [31, 14, 0.62],
+  [45, 18, 0.5],
+  [62, 16, 0.55],
+  [80, 13, 0.6],
+  [93, 17, 0.5],
+  [113, 15, 0.55],
+];
+
+function northernLights(c: Pen, t: number) {
+  sky(c, ['#030716', '#050c22', '#071430', '#0a1e3e', '#0e2a4a', '#143854'], 0, 24);
+  stars(c, t, 64, 121, 20, '#6f86c8', '#ffffff');
+
+  // everything in the lights turns a whole number of times each loop, so it starts over unseen
+  const turn = ((t % LOOP_MS.aurora!) / LOOP_MS.aurora!) * Math.PI * 2;
+  const lit = new Float32Array(W); // how much light falls on the land under each column
+  for (const { y, tall, fold, alpha, phase } of CURTAINS) {
+    const N = 150;
+    const laid = new Float32Array(W); // how much of this curtain is already there, so a fold glows but doesn't glare
+    const across = (u: number) => lerp(-12, W + 12, u) + fold * Math.sin(u * 13 + phase + turn) + fold * 0.35 * Math.sin(u * 27 - phase - turn * 2);
+    for (let s = 0; s < N; s++) {
+      const u = s / N;
+      const x0 = across(u);
+      const x1 = across((s + 1) / N);
+      const x = Math.round(Math.min(x0, x1));
+      const w = Math.max(1, Math.round(Math.max(x0, x1)) - x);
+      if (x + w <= 0 || x >= W) continue;
+      const hem = lerp(y[0], y[1], u) + 2.4 * Math.sin(u * 7.5 + phase * 1.3 - turn) + 1.1 * Math.sin(u * 15 + turn * 2);
+      // a brightness that travels along it, and soft rays that shimmer
+      const swell = 0.5 + 0.5 * Math.sin(u * 8 - turn * 2 + phase);
+      const ray = 0.76 + 0.24 * Math.sin(s * 0.8 + 2 * Math.sin(turn * 3 + u * 9));
+      const a = (alpha * ray * (0.3 + 0.7 * swell)) / Math.sqrt(w) / (1 + laid[Math.max(0, Math.min(W - 1, x))] * 1.1);
+      const h = tall * (0.6 + 0.4 * swell) * (0.75 + 0.25 * ray);
+      for (let i = Math.max(0, x); i < Math.min(W, x + w); i++) {
+        lit[i] += a;
+        laid[i] += a;
+      }
+      for (let k = 0; k < AURORA.length; k++) {
+        const [col, strong, from] = AURORA[k];
+        const bottom = Math.round(hem - from * h);
+        const top = Math.round(hem - (AURORA[k + 1]?.[2] ?? 1) * h);
+        if (bottom <= top || bottom <= 0) continue;
+        c.globalAlpha = a * strong;
+        box(c, x, top, w, bottom - top, col);
+      }
+    }
+  }
+  c.globalAlpha = 1;
+  // the light on the land, softened sideways
+  const light = (x: number) => {
+    let sum = 0;
+    for (let k = -2; k <= 2; k++) sum += lit[Math.max(0, Math.min(W - 1, x + k))];
+    return Math.min(1, sum / 5);
+  };
+
+  // snowy mountains across the lake, their left sides lit, green where the lights fall on them
+  for (let x = 0; x < W; x++) {
+    let y = 22;
+    let peak = PEAKS[0];
+    for (const p of PEAKS) {
+      const at = p[1] + Math.abs(x - p[0]) * p[2];
+      if (at < y) {
+        y = at;
+        peak = p;
+      }
+    }
+    const top = Math.round(y);
+    const sunny = x <= peak[0];
+    box(c, x, top, 1, 24 - top, sunny ? '#1c2f5a' : '#122046');
+    const snow = Math.round(peak[1] + 3.2 + rand(x, 122) * 2) - top; // down to a ragged snow line
+    if (snow > 0) box(c, x, top, 1, snow, sunny ? '#c4d6f4' : '#7088bc');
+    faint(c, light(x) * (snow > 0 ? 0.5 : 0.22), () => box(c, x, top, 1, Math.max(1, snow), '#5cf5a4'));
+  }
+  // the frozen lake: the lights again, upside down and rippling
+  box(c, 0, 24, W, H - 24, '#0a1c38');
+  box(c, 0, 24, W, 1, '#2c4670');
+  for (let y = 25; y < H; y++) {
+    const far = (y - 25) / (H - 25);
+    for (let x = 0; x < W; x++) {
+      const from = Math.round(x + (1 + far * 2) * Math.sin(y * 2.1 + turn * 4));
+      const l = light(Math.max(0, Math.min(W - 1, from)));
+      c.globalAlpha = Math.min(0.8, l * l * 1.05) * (0.95 - far * 0.45);
+      dot(c, x, y, far < 0.35 ? '#4af0a0' : far < 0.7 ? '#28b4a4' : '#5a5cd0');
+    }
+  }
+  c.globalAlpha = 1;
+  for (let i = 0; i < 16; i++) {
+    // glints along the ice
+    const tw = Math.sin(turn * 3 + i * 1.9);
+    if (tw > 0.2) faint(c, tw * 0.6, () => box(c, Math.floor(rand(i, 123) * W), 26 + Math.floor(rand(i, 124) * 5), 2 + (i % 2), 1, '#c8ffe4'));
+  }
+
+  // the near shore: snow on both sides, pines, and a cabin with a warm window
+  for (let x = 0; x < W; x++) {
+    const bank = Math.max(0, 5.4 - x * 0.13) + Math.max(0, 6 - (W - 1 - x) * 0.125);
+    if (bank < 0.5) continue;
+    const y = Math.round(H - bank);
+    box(c, x, y, 1, H - y, '#b4c6e4');
+    dot(c, x, y, '#e8f2ff');
+    faint(c, light(x) * 0.6, () => box(c, x, y, 1, 2, '#9af5c4'));
+    if (rand(x, 125) > 0.7) dot(c, x, Math.min(H - 1, y + 2), '#8ea4cc');
+  }
+  for (const [x, base, h] of [
+    [4, 30, 15],
+    [13, 30, 11],
+    [21, 31, 8],
+    [124, 29, 16],
+    [116, 29, 9],
+  ])
+    pine(c, x, base, h, '#081826', '#12303a', '#a8dcd0');
+  const cx = 100;
+  const top = 22;
+  box(c, cx - 1, top + 2, 11, 7, OUT);
+  box(c, cx, top + 3, 9, 5, '#5a3826');
+  box(c, cx, top + 5, 9, 1, '#44281a');
+  box(c, cx, top + 7, 9, 1, '#44281a');
+  for (let k = 0; k < 5; k++) box(c, cx - 2 + k, top + 2 - k, 13 - k * 2, 1, k === 0 ? '#a8bce0' : '#eaf4ff');
+  box(c, cx + 7, top - 3, 2, 3, '#5a4650'); // its chimney, smoking
+  box(c, cx + 7, top - 3, 2, 1, '#eaf4ff');
+  for (let k = 0; k < 4; k++) {
+    const up = (k + ((t / 900) % 1)) / 4;
+    faint(c, 0.42 * (1 - up), () => box(c, Math.round(cx + 7 + up * 5 + Math.sin(t / 700 + k * 2)), Math.round(top - 4 - up * 8), 2, 1, '#c4d0e8'));
+  }
+  glow(c, cx + 3, top + 5.5, 6, '#ffb85a', 0.5 + 0.08 * Math.sin(t / 420));
+  box(c, cx + 2, top + 4, 2, 2, '#ffe08a');
+  box(c, cx + 6, top + 4, 2, 4, '#2a1812');
+}
+
+// ---------- the Holy Bible ----------
+
+// It lies in the snowy grass on a winter evening. The picture moves in until it looks straight down
+// on it, it opens, and all its pages turn, faster and faster, light shining out of them.
+const BW = 24; // the cover, front on
+const BH = 29;
+const PW = 22; // a page's width
+const GOLD = '#f2c14e';
+const GOLD_LIGHT = '#fff0b0';
+const LEATHER = '#7c1a2a';
+const LEATHER_LIGHT = '#a42e3c';
+const LEATHER_DARK = '#4c0e1c';
+
+/** The front cover at full size: plain burgundy leather with a gold cross. */
+const BIBLE_COVER = (() => {
+  const g = grid(BW, BH);
+  for (let y = 0; y < BH; y++)
+    for (let x = 0; x < BW; x++) {
+      const edge = x === 0 || x === BW - 1 || y === 0 || y === BH - 1;
+      g[y][x] = edge ? OUT : x === 1 ? LEATHER_DARK : y === 1 ? LEATHER_LIGHT : x === BW - 2 || y === BH - 2 ? LEATHER_DARK : LEATHER;
+    }
+  for (let y = 7; y < 22; y++) {
+    g[y][11] = GOLD_LIGHT;
+    g[y][12] = GOLD;
+  }
+  for (let x = 8; x < 16; x++) {
+    g[11][x] = GOLD_LIGHT;
+    g[12][x] = GOLD;
+  }
+  return g;
+})();
+
+/**
+ * The same cover seen from further off, `s` times its size, lying on the ground: `tilt` is how much
+ * of it is seen (1 from straight above; less from lower down, where its pages' edge shows too).
+ */
+function smallBible(c: Pen, cx: number, bottom: number, s: number, tilt: number) {
+  const w = Math.round(BW * s);
+  const h = Math.round(BH * s * tilt);
+  const x = Math.round(cx - w / 2);
+  const thick = Math.round((1 - tilt) * 6);
+  const y = Math.round(bottom - h - thick);
+  box(c, x, y, w, h + thick, OUT);
+  if (thick) box(c, x + 1, y + h - 1, w - 2, thick, '#ecdcb0');
+  box(c, x + 1, y + 1, w - 2, h - 2, LEATHER_DARK);
+  box(c, x + 2, y + 1, w - 4, h - 3, LEATHER);
+  box(c, x + 2, y + 1, w - 3, 1, LEATHER_LIGHT);
+  const bar = s > 0.6 ? 2 : 1;
+  const tall = Math.round(15 * s * tilt);
+  const arm = Math.max(1, Math.round(3 * s));
+  const mx = x + Math.round((w - bar) / 2);
+  const my = y + Math.round((h - tall) / 2);
+  const ay = my + Math.round(4 * s * tilt);
+  box(c, mx, my, bar, tall, GOLD);
+  box(c, mx, my, 1, tall, GOLD_LIGHT);
+  box(c, mx - arm, ay, bar + arm * 2, bar, GOLD);
+  box(c, mx - arm, ay, bar + arm * 2, 1, GOLD_LIGHT);
+}
+
+/** How far the page's surface drops at `d` from the fold (0…PW): into the fold, and at its outer edge. */
+const dip = (d: number) => (d < 1 ? 2 : d < 3 ? 1 : d > PW - 3 ? 1 : 0);
+
+/** The ink on a page: lines of words in two columns, a verse's first letter in red here and there. */
+function ink(page: number, d: number, row: number, h: number): string | null {
+  if (row < 2 || row > h - 3 || row % 2 === 0 || d < 3 || d > PW - 3 || d === 11) return null;
+  const k = page * 977 + row * 31 + (d > 11 ? 500 : 0);
+  if (rand(k, 131) > 0.8 && d % 11 > 6) return null; // a verse ends
+  if (rand(k * 3 + d, 132) < 0.2) return null; // between words
+  return (d === 3 || d === 12) && rand(k, 133) > 0.6 ? '#c43a34' : '#a48e6c';
+}
+
+/** A page lying open, `h` tall: `side` 1 on the right of the fold at `sx`, -1 on the left. `title` is the first one. */
+function openPage(c: Pen, sx: number, top: number, h: number, side: 1 | -1, page: number, title = false) {
+  for (let d = 0; d < PW; d++) {
+    const x = side === 1 ? sx + d : sx - 1 - d;
+    const y = top + dip(d);
+    box(c, x, y, 1, h, d === 0 ? '#b89c6a' : d < 3 ? '#dcc898' : d === PW - 1 ? '#e6d4a8' : '#fbf2da');
+    for (let row = 0; row < h; row++) {
+      let col = title ? null : ink(page, d, row, h);
+      if (title) {
+        // the first page: a little cross between two rules
+        if ((row === 3 || row === h - 4) && d > 5 && d < 17) col = '#c8a050';
+        else if ((d === 11 && row > 5 && row < h - 6) || (row === 8 && d > 8 && d < 14)) col = '#b03038';
+      }
+      if (col) dot(c, x, y + row, col);
+    }
+  }
+}
+
+/**
+ * A leaf standing up out of the fold at `sx`, turned `ang` (0 flat on the right, π flat on the
+ * left), its free edge trailing behind as it goes. `at` paints a column of it: how far out it is
+ * (0…1), where it is, and how flat it lies there (1 flat, 0 upright).
+ */
+function leaf(sx: number, top: number, w: number, ang: number, bend: number, at: (f: number, x: number, y: number, flat: number) => void) {
+  let px = 0;
+  let pz = 0;
+  for (let k = 0; k < w; k++) {
+    const f = (k + 0.5) / w;
+    const a = ang - bend * Math.sin(ang) * (f - 0.2);
+    const nx = px + Math.cos(a);
+    const nz = pz + Math.sin(a);
+    const lo = Math.round(sx + Math.min(px, nx));
+    const hi = Math.max(lo + 1, Math.round(sx + Math.max(px, nx)));
+    const up = Math.round((nz / w) * 8); // what stands up looks higher
+    for (let x = lo; x < hi; x++) at(f, x, top - up, Math.abs(Math.cos(a)));
+    px = nx;
+    pz = nz;
+  }
+}
+
+/** A tuft of grass standing out of the snow, `s` times its size, swaying, frost on its tips. */
+function tuft(c: Pen, x: number, y: number, s: number, t: number, i: number) {
+  if (x < -4 * s || x > W + 4 * s || y > H + 4 * s) return;
+  const blades = 4 + Math.floor(rand(i, 141) * 3);
+  // the snow heaped round its foot
+  const foot = Math.round(2.2 * s);
+  faint(c, 0.55, () => box(c, Math.round(x) - foot, Math.round(y), foot * 2 + 1, Math.max(1, Math.round(0.6 * s)), '#7d92c8'));
+  for (let k = 0; k < blades; k++) {
+    const out = (k / (blades - 1) - 0.5) * 2; // -1 the leftmost blade, 1 the rightmost
+    const tall = s * (2.2 + rand(i * 9 + k, 142) * 1.8) * (1 - Math.abs(out) * 0.3);
+    const tx = x + out * s * 2 + Math.sin(t / 800 + x * 0.06 + k * 0.5) * 0.45 * s;
+    const col = ['#2f5a44', '#477950', '#6a9a5c'][Math.floor(rand(i * 9 + k, 143) * 3)];
+    line(c, x + out * s * 0.8, y, tx, y - tall, col);
+    dot(c, Math.round(tx), Math.round(y - tall), rand(i * 9 + k, 144) > 0.4 ? '#ffffff' : '#a8cc94');
+  }
+}
+
+/** Where the grass grows round the Bible: across and down from it, and how big each tuft is. */
+const GRASS = Array.from({ length: 120 }, (_, i) => ({
+  i,
+  x: (rand(i, 145) - 0.5) * (i % 2 ? 136 : 60), // thicker near it
+  y: -13 + Math.pow(rand(i, 146), 0.8) * 24,
+  s: 0.75 + rand(i, 147) * 0.5,
+}))
+  .filter(({ x, y }) => (Math.abs(x) > 12 || y > 1.5 || y < -13) && (y <= 1.5 || Math.abs(x) > 26 || rand(Math.round(x * 50), 138) > 0.45)) // none under the Bible, and not too many in front of it
+  .sort((a, b) => a.y - b.y);
+
+/** The snowy ground, from `top` down, `z` times as near, the Bible's foot at (cx, base). */
+function snowyGround(c: Pen, t: number, cx: number, base: number, top: number, z: number) {
+  box(c, 0, Math.max(0, top), W, H - Math.max(0, top), '#ccd7f0');
+  if (top >= 0) box(c, 0, top, W, 1, '#f2f6ff');
+  // soft mounds, white on top and blue underneath, and specks of light and shade between them
+  for (let i = 0; i < 34; i++) {
+    const w = Math.round((4 + rand(i, 150) * 5) * z);
+    const h = Math.max(2, Math.round((0.9 + rand(i, 152) * 0.7) * z));
+    const x = Math.round(cx + (rand(i, 148) - 0.5) * 150 * z - w / 2);
+    const y = Math.round(base + (-14 + rand(i, 149) * 22) * z);
+    if (y <= top + 1 || y >= H || x > W || x + w < 0) continue;
+    for (let k = 0; k < h; k++) {
+      const inset = Math.round((w / 2) * (1 - Math.sqrt(1 - Math.pow(1 - (k + 0.5) / h, 2))));
+      box(c, x + inset, y + k, w - inset * 2, 1, k < h / 2 ? '#f4f8ff' : '#e2eafa');
+    }
+    box(c, x + 1, y + h, w - 1, 1, '#a9b9e0');
+  }
+  for (let i = 0; i < 150; i++) {
+    const x = Math.round(cx + (rand(i, 153) - 0.5) * 150 * z);
+    const y = Math.round(base + (-15 + rand(i, 154) * 23) * z);
+    if (y > top && y < H && x >= 0 && x < W) dot(c, x, y, i % 3 ? '#b2c1e4' : '#ffffff');
+  }
+  for (const g of GRASS) {
+    const y = base + g.y * z;
+    if (g.y <= 1.5 && y > top) tuft(c, cx + g.x * z, y, g.s * lerp(0.75, 1, (g.y + 13) / 15) * z, t, g.i);
+  }
+}
+
+function holyBible(c: Pen, t: number) {
+  const T = LOOP_MS.bible!;
+  const u = ((t % T) + T) % T;
+  const ZOOM = 600; // the picture starts moving in on it...
+  const NEAR = 1900; // ...and is there
+  const OPEN = 2350; // the cover opens
+  const TURN = 2950; // the pages start turning
+  const PAGES = 34;
+  const FLIP = 430; // how long one page takes
+  const SPREAD = 2700; // from the first page's start to the last one's
+  const DONE = TURN + SPREAD + FLIP;
+  const near = ease(Math.max(0, Math.min(1, (u - ZOOM) / (NEAR - ZOOM))));
+  const s = lerp(0.42, 1, near);
+  const base = lerp(25, 31, near); // where its foot is
+  const cx = 64;
+
+  const z = lerp(1, 2.3, near);
+
+  // the evening sky and a line of pines, far off; they go out of sight as the picture moves in
+  const far = Math.round(lerp(9, -16, near));
+  if (far > 0) {
+    sky(c, ['#2a3670', '#4e5294', '#8a6ea6', '#d498a4'], 0, far);
+    for (let i = 0; i < 30; i++) {
+      const x = Math.round(cx + (rand(i, 139) - 0.5) * 140 * lerp(1, 1.5, near));
+      const tall = 3 + Math.round(rand(i, 140) * 3);
+      for (let k = 0; k < tall; k++) box(c, x - (k >> 1), far - tall + k, (k >> 1) * 2 + 1, 1, i % 2 ? '#2c3a68' : '#3a4a7c');
+    }
+  }
+  snowyGround(c, t, cx, base, far, z);
+  // its shadow on the snow
+  if (u < OPEN) faint(c, 0.45, () => box(c, Math.round(cx - BW * s * 0.5) + 1, Math.round(base - BH * s * 0.5), Math.round(BW * s) + Math.round(s), Math.round(BH * s * 0.5) + 1, '#3a4c88'));
+
+  const open = Math.max(0, Math.min(1, (u - OPEN) / (TURN - OPEN)));
+  if (u < NEAR) smallBible(c, cx, base, s, lerp(0.66, 1, near));
+  else if (open === 0) paint(c, BIBLE_COVER, cx - BW / 2, 2);
+  // a glint of light passing over the cover
+  const glint = (u - (NEAR - 100)) / 480;
+  if (glint > 0 && glint < 1 && open === 0)
+    for (let y = 3; y < 2 + BH - 1; y++) {
+      const x = Math.round(lerp(-8, BW + 12, glint) - (y - 3) * 0.4);
+      for (let k = 0; k < 4; k++) if (x + k > 0 && x + k < BW - 1) faint(c, k === 1 || k === 2 ? 0.75 : 0.35, () => dot(c, cx - BW / 2 + x + k, y, '#fff8dc'));
+    }
+
+  if (open > 0) {
+    // the fold moves to the middle as it opens
+    const sx = Math.round(cx - (BW / 2 - 1) * (1 - ease(open)));
+    // when each page starts to turn: slowly at first, then very fast, then slowly again
+    const turned = (i: number) => (u - TURN - SPREAD * (i / (PAGES - 1) + 0.1 * Math.sin((i / (PAGES - 1)) * Math.PI * 2))) / FLIP;
+    let begun = 0;
+    let landed = 0;
+    for (let i = 0; i < PAGES; i++) {
+      if (turned(i) > 0) begun++;
+      if (turned(i) >= 1) landed++;
+    }
+    const through = landed / PAGES;
+    const busy = Math.min(1, (begun - landed) / 6); // how many pages are in the air
+    const end = Math.max(0, Math.min(1, (u - DONE) / 400));
+    const shine = open * (0.35 + 0.3 * busy + 0.3 * end);
+
+    // light shining out from behind the pages, in slow rays
+    for (let y = 0; y < H; y += 2)
+      for (let x = 0; x < W; x += 2) {
+        const dx = x + 1 - sx;
+        const dy = (y + 1 - 18) * 1.7;
+        const d = Math.hypot(dx, dy) / 58;
+        if (d >= 1) continue;
+        const ray = 0.72 + 0.28 * Math.cos(Math.atan2(dy, dx) * 14 + t / 700);
+        c.globalAlpha = Math.min(1, shine * ray * (1 - d) * 1.7);
+        box(c, x, y, 2, 2, '#ffc23e');
+      }
+    c.globalAlpha = 1;
+
+    // the cover's boards (it leans back as it opens, so it looks less tall)
+    const flat = open >= 1;
+    const by = Math.round(lerp(2, 6, ease(open)));
+    const bh = 31 - by;
+    const top = by + 2;
+    const ph = bh - 4;
+    faint(c, 0.4, () => box(c, sx, by + 6, BW + 1, bh - 5, '#3a4c88')); // its shadow on the snow
+    box(c, sx, by, BW - 1, bh, OUT);
+    box(c, sx, by + 1, BW - 2, bh - 2, LEATHER);
+    if (flat) {
+      box(c, sx - BW + 1, by, BW - 1, bh, OUT);
+      box(c, sx - BW + 2, by + 1, BW - 2, bh - 2, LEATHER);
+    }
+    // the gilded edges of the pages: fewer on the right as they turn
+    for (const [side, thick] of [[1, 1 - through], [-1, flat ? through : 0]] as const) {
+      const n = Math.round(thick * 2);
+      for (let k = 1; k <= n; k++) box(c, side === 1 ? sx + PW - 1 + k : sx - PW - k, top + 1, 1, ph, k % 2 ? GOLD : '#c8962a');
+      if (n || side === 1) box(c, side === 1 ? sx + 2 : sx - PW, top + ph, PW - 2, 1, '#d8b870');
+    }
+    // the two pages lying open
+    openPage(c, sx, top, ph, 1, begun + 1, begun === 0);
+    if (flat) {
+      if (landed > 0) openPage(c, sx, top, ph, -1, 100 + landed);
+      else {
+        box(c, sx - PW, top, PW, ph + 1, '#e2cfa4'); // inside the front cover
+        box(c, sx - PW + 2, top + 2, PW - 4, ph - 3, '#d4bd8a');
+      }
+    } else {
+      // the cover itself, swinging open
+      const swing = ease(open) * Math.PI;
+      leaf(sx, by, BW - 1, swing, 0, (f, x, y) => {
+        box(c, x, y, 1, bh, OUT);
+        if (swing < Math.PI / 2) for (let j = 1; j < bh - 1; j++) dot(c, x, y + j, BIBLE_COVER[Math.round((j * (BH - 1)) / (bh - 1))][Math.min(BW - 1, Math.floor(f * BW))] ?? OUT);
+        else box(c, x, y + 1, 1, bh - 2, f > 0.93 ? LEATHER : '#d4bd8a');
+      });
+    }
+
+    // the pages in the air: on the right the first to go is on top, on the left the last
+    const air: [number, number][] = [];
+    for (let i = landed; i < begun; i++) if (turned(i) < 1) air.push([i, ease(turned(i)) * Math.PI]);
+    const right = air.filter(([, a]) => a < Math.PI / 2).reverse();
+    const left = air.filter(([, a]) => a >= Math.PI / 2);
+    for (const [i, a] of [...right, ...left])
+      leaf(sx, top + 1, PW, a, 1.5, (f, x, y, lies) => {
+        const edge = f > 1 - 1 / PW;
+        box(c, x, y, 1, ph, edge ? GOLD : lies > 0.85 ? '#fff6de' : lies > 0.6 ? '#f0e2be' : lies > 0.3 ? '#dcc898' : '#c4aa74');
+        dot(c, x, y, edge ? '#ffffff' : '#b0945c');
+        dot(c, x, y + ph - 1, '#b0945c');
+        if (!edge && lies > 0.3) for (let row = 3; row < ph - 2; row += 2) if (ink(i, Math.floor(f * PW), row, ph)) dot(c, x, y + row, '#b8a07a');
+      });
+
+    // light welling up out of the fold, and sparks carried off by the turning pages
+    for (let d = 0; d < 3; d++) faint(c, shine * 0.4 * (1 - d / 3), () => box(c, sx - 1 - d, top, d * 2 + 2, ph + 2, '#fff2c0'));
+    for (let i = 0; i < 14; i++) {
+      const life = (t / 1300 + rand(i, 136)) % 1;
+      const x = Math.round(sx + (rand(i, 137) - 0.5) * 34 * (0.5 + life));
+      const y = Math.round(lerp(22, -2, life) + Math.sin(t / 260 + i) * 1.2);
+      faint(c, open * Math.sin(life * Math.PI) * (0.35 + 0.65 * Math.max(busy, end)), () => (i % 4 === 0 ? sparkle(c, x, y, 1, GOLD) : dot(c, x, y, i % 2 ? GOLD_LIGHT : '#ffffff')));
+    }
+    // and at the end a glint over the last page
+    const last = (u - DONE - 150) / 650;
+    if (last > 0 && last < 1)
+      for (let y = top; y < top + ph; y++) {
+        const x = Math.round(lerp(-PW, PW + 10, last) - (y - top) * 0.4);
+        for (let k = 0; k < 4; k++) if (Math.abs(x + k) < PW) faint(c, k === 1 || k === 2 ? 0.8 : 0.4, () => dot(c, sx + x + k, y + 1, '#ffffff'));
+      }
+  }
+
+  // the grass in front of it, over its lower edge, and a little snow coming down
+  for (const g of GRASS) if (g.y > 1.5) tuft(c, cx + g.x * z, base + g.y * z * lerp(1, 0.18, near), g.s * lerp(1, 0.8, near) * z, t, g.i);
+  snowfall(c, t, 16, 151, [4, 8], '#ffffff');
+
+  // round again: the light fills the picture, then clears to the closed Bible
+  const fade = u > T - 550 ? (u - (T - 550)) / 550 : u < 400 ? 1 - u / 400 : 0;
+  if (fade > 0) faint(c, fade, () => box(c, 0, 0, W, H, '#fff6e0'));
+}
+
 // ---------- painting ----------
 
 const PAINTERS: Record<CoverArt, (c: Pen, t: number) => void> = {
@@ -1321,6 +1794,8 @@ const PAINTERS: Record<CoverArt, (c: Pen, t: number) => void> = {
   waving: wavingSnowman,
   david: davidAndGoliath,
   jesus: jesusCanes,
+  aurora: northernLights,
+  bible: holyBible,
 };
 
 /** Paints a cover as it looks at time `t` (ms; any number, it loops). */

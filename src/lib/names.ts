@@ -6,10 +6,13 @@
 export const NAME_MAX = 40;
 export const BAD_NAME = 'Write your name, up to 40 letters.';
 
+/** One line of text as it's saved: spaces tidied, no line breaks. */
+// eslint-disable-next-line no-control-regex
+export const tidy = (raw: string) => raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+
 /** The name as it's saved: spaces tidied, no line breaks; null if it's empty or too long. */
 export function cleanName(raw: string): string | null {
-  // eslint-disable-next-line no-control-regex
-  const name = raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const name = tidy(raw);
   const length = [...name].length; // letters, not UTF-16 units (as the database counts them)
   return length >= 1 && length <= NAME_MAX ? name : null;
 }

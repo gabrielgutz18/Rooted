@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
 import { duringTheEvent } from './event';
+import { ALL_UPDATES_READ } from './storage';
 
 const SHOTS = 'e2e/screenshots/event-claim';
 test.describe.configure({ timeout: 120_000 });
@@ -41,7 +42,7 @@ async function openAsJoy(page: Page, hour = 12) {
     { name: 'Grace', streak: 3, lastNoteDaysAgo: 0 },
     { name: 'Joy', streak: 1, lastNoteDaysAgo: 0, session: false, tree: 'oak' }, // a note today: logged in on 1 day
   ]);
-  await page.addInitScript(() => {
+  await page.addInitScript((read) => {
     if (sessionStorage.getItem('e2e.joy')) return;
     sessionStorage.setItem('e2e.joy', '1');
     const db = JSON.parse(localStorage.getItem('rooted.v2')!);
@@ -52,8 +53,8 @@ async function openAsJoy(page: Page, hour = 12) {
     db.session = 'e2e-user-1';
     localStorage.setItem('rooted.v2', JSON.stringify(db));
     localStorage.setItem('rooted.christmasReveal.e2e-user-1', '2026-christmas-reveal');
-    localStorage.setItem('rooted.updatesSeen', '2026-12-01-christmas');
-  });
+    localStorage.setItem('rooted.updatesSeen', read);
+  }, ALL_UPDATES_READ);
   await page.goto(`/?hour=${hour}`);
   await expect(page.locator('.hero-canvas')).toBeVisible();
 }

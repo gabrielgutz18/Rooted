@@ -4,6 +4,7 @@
 // Screenshots live in src/assets/updates/ (most come from the e2e tests' screenshots).
 // An update about something the admin hasn't released yet goes in WAITING instead, with the
 // release it waits for: nobody sees it (and it doesn't open by itself) until that's released.
+// One section of an update can wait for a release too (its `needs`); the rest shows without it.
 
 import type { Lang } from './i18n';
 import type { Release } from './releases';
@@ -63,6 +64,8 @@ import xmasNightSticks from '../assets/updates/xmas-night-sticks.png';
 import xmasNightStar from '../assets/updates/xmas-night-star.png';
 import xmasNightLanterns from '../assets/updates/xmas-night-lanterns.png';
 import exportPdf from '../assets/updates/export-pdf.png';
+import churchFriends from '../assets/updates/church-friends.png';
+import newCovers from '../assets/updates/new-covers.png';
 
 type Text = Record<Lang, string>;
 
@@ -74,6 +77,8 @@ export interface UpdatePicture {
 }
 
 export interface UpdateSection {
+  /** shown only while this is released (src/lib/releases.ts) */
+  needs?: Release;
   heading: Text;
   text: Text;
   pictures?: UpdatePicture[];
@@ -95,6 +100,58 @@ const days = (n: number): Text => ({ en: `${n} ${n === 1 ? 'day' : 'days'}`, tl:
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
+  {
+    id: '2026-12-08-church',
+    date: '2026-12-08',
+    title: { en: 'Put your church on your profile', tl: 'Ilagay ang iyong simbahan sa iyong profile' },
+    intro: {
+      en: 'Let your friends know which church you go to, like “Christ-Centered Church”.',
+      tl: 'Ipaalam sa iyong mga kaibigan kung saang simbahan ka dumadalo, gaya ng “Christ-Centered Church”.',
+    },
+    sections: [
+      {
+        heading: { en: 'Your church, beside your name', tl: 'Ang iyong simbahan, kasama ng iyong pangalan' },
+        text: {
+          en: 'Friends see it with a little church in three places: in their Friends list, on your card (hover over you, or hold a finger on you on a phone), and at the top of your profile. Go to Menu → My profile → Your church, type it in and press Save church. It’s up to you: leave it empty and nothing shows.',
+          tl: 'Makikita ito ng mga kaibigan, may kasamang maliit na simbahan, sa tatlong lugar: sa listahan nila ng Mga Kaibigan, sa iyong card (itapat ang mouse sa iyo, o idiin ang daliri sa iyo sa telepono), at sa itaas ng iyong profile. Pumunta sa Menu → Aking profile → Iyong simbahan, i-type ito at pindutin ang I-save ang simbahan. Nasa iyo ito: iwanang walang laman at walang lalabas.',
+        },
+        pictures: [
+          {
+            src: churchFriends,
+            alt: {
+              en: 'Three friends in the Friends list, each with a church under their name, and Joy’s card open beside them with Christ-Centered Church on it',
+              tl: 'Tatlong kaibigan sa listahan ng Mga Kaibigan, bawat isa may simbahan sa ilalim ng pangalan, at sa tabi nila ang bukas na card ni Joy na may nakasulat na Christ-Centered Church',
+            },
+          },
+        ],
+      },
+      {
+        needs: 'starlight',
+        heading: { en: 'Starlight is here to stay', tl: 'Mananatili ang Liwanag ng Bituin' },
+        text: {
+          en: 'Starlight won’t end with Christmas. After December 26 the big star will keep coming over your tree, every 70 minutes for 10 minutes, and the notes you write while it shines will still grow your tree 1.5×.',
+          tl: 'Hindi matatapos kasabay ng Pasko ang Liwanag ng Bituin. Pagkatapos ng Disyembre 26, patuloy na darating ang malaking bituin sa iyong puno, tuwing 70 minuto nang 10 minuto, at lalago pa rin nang 1.5× ang iyong puno sa mga talang isusulat mo habang nagniningning ito.',
+        },
+      },
+      {
+        needs: 'christmas_event',
+        heading: { en: 'Two new legendary covers', tl: 'Dalawang bagong maalamat na cover' },
+        text: {
+          en: 'The northern lights over a frozen lake, and a Holy Bible that opens and turns its pages. Win them in the Christmas event, with David and Goliath and Jesus: log in on 7 days and write a Sunday Service note by December 26. Already claimed that task? Press Claim again to get the two new ones.',
+          tl: 'Ang northern lights sa ibabaw ng nagyeyelong lawa, at isang Banal na Bibliya na bumubukas at binubuklat ang mga pahina nito. Mapapanalunan ang mga ito sa Pamaskong event, kasama ng David at Goliath at ni Hesus: mag-log in sa 7 araw at sumulat ng tala ng Sunday Service hanggang Disyembre 26. Nakuha mo na ba ang gawaing iyon? Pindutin ulit ang Kunin para makuha ang dalawang bago.',
+        },
+        pictures: [
+          {
+            src: newCovers,
+            alt: {
+              en: 'Two friends in the Friends list: one with the green northern lights over a frozen lake behind their name, the other with an open Bible shining in the snowy grass',
+              tl: 'Dalawang kaibigan sa listahan ng Mga Kaibigan: ang isa may berdeng northern lights sa ibabaw ng nagyeyelong lawa sa likod ng pangalan, ang isa naman may bukas na Bibliyang nagniningning sa maniyebeng damuhan',
+            },
+          },
+        ],
+      },
+    ],
+  },
   {
     id: '2026-12-05-export-pdf',
     date: '2026-12-05',
@@ -622,10 +679,10 @@ export const WAITING: Update[] = [
     id: '2026-12-05-starlight',
     date: '2026-12-05',
     needs: 'starlight',
-    title: { en: 'Starlight: a Christmas star over your tree', tl: 'Liwanag ng Bituin: isang pamaskong bituin sa iyong puno' },
+    title: { en: 'Starlight: a big star over your tree', tl: 'Liwanag ng Bituin: isang malaking bituin sa iyong puno' },
     intro: {
-      en: 'New in the Christmas event: every 70 minutes the sky over your tree turns dark for 10 minutes, a big, bright star shines on it, and every note you write then grows your tree 1.5×. Until December 26.',
-      tl: 'Bago sa Pamaskong event: tuwing 70 minuto, didilim ang langit sa iyong puno nang 10 minuto, magniningning dito ang isang malaki at maliwanag na bituin, at lalago nang 1.5× ang iyong puno sa bawat talang isusulat mo habang ganoon. Hanggang Disyembre 26.',
+      en: 'Every 70 minutes the sky over your tree turns dark for 10 minutes, a big, bright star shines on it, and every note you write then grows your tree 1.5×. It came with Christmas, and it stays after it.',
+      tl: 'Tuwing 70 minuto, didilim ang langit sa iyong puno nang 10 minuto, magniningning dito ang isang malaki at maliwanag na bituin, at lalago nang 1.5× ang iyong puno sa bawat talang isusulat mo habang ganoon. Dumating ito kasabay ng Pasko, at mananatili ito pagkatapos.',
     },
     sections: [
       {
@@ -663,8 +720,8 @@ export const WAITING: Update[] = [
       {
         heading: { en: 'Notes grow your tree 1.5×', tl: 'Lalago nang 1.5× ang iyong puno sa mga tala' },
         text: {
-          en: 'The star beside the greeting on your tree counts down to the next one. While it shines it turns gold and shows the time left, and the note box shows the growth your note will give. When Jesus is visiting, His 3× counts instead. You’ll find Starlight in the Christmas event too.',
-          tl: 'Binibilang ng bituin sa tabi ng pagbati sa iyong puno kung kailan ang susunod. Habang nagniningning ito, nagiging ginto ito at ipinapakita ang natitirang oras, at ipinapakita ng kahon ng tala ang paglagong ibibigay ng iyong tala. Kapag dumadalaw si Hesus, ang Kanyang 3× ang bibilangin. Makikita mo rin ang Liwanag ng Bituin sa Pamaskong event.',
+          en: 'The star beside the greeting on your tree counts down to the next one. While it shines it turns gold and shows the time left, and the note box shows the growth your note will give. When Jesus is visiting, His 3× counts instead.',
+          tl: 'Binibilang ng bituin sa tabi ng pagbati sa iyong puno kung kailan ang susunod. Habang nagniningning ito, nagiging ginto ito at ipinapakita ang natitirang oras, at ipinapakita ng kahon ng tala ang paglagong ibibigay ng iyong tala. Kapag dumadalaw si Hesus, ang Kanyang 3× ang bibilangin.',
         },
         pictures: [
           {
@@ -725,8 +782,8 @@ export const WAITING: Update[] = [
       {
         heading: { en: 'Christmas tasks', tl: 'Mga pamaskong gawain' },
         text: {
-          en: 'Press the little list beside the greeting on your tree to see every task and how far you have got (the little tree beside it opens the whole event). Coming back on 1, 2 and 5 days wins the common items. Writing 3, 5 or 7 faith notes in a day wins the rare and legendary ones. Log in on 7 days and write a Sunday Service note (a faith note on a Sunday, about the service) to win two legendary covers at once: David and Goliath, and Jesus. When a task is done, a red dot shows on the list: press Claim, and its items are yours to keep. The days don’t need to be in a row.',
-          tl: 'Pindutin ang maliit na listahan sa tabi ng pagbati sa iyong puno para makita ang bawat gawain at kung gaano ka na kalayo (binubuksan ng maliit na puno sa tabi nito ang buong event). Ang pagbabalik sa 1, 2 at 5 araw ay nananalo ng mga karaniwang item. Ang pagsusulat ng 3, 5 o 7 tala ng pananampalataya sa isang araw ay nananalo ng mga bihira at maalamat. Mag-log in sa 7 araw at sumulat ng tala ng Sunday Service (tala ng pananampalataya sa araw ng Linggo, tungkol sa pagsamba) para manalo ng dalawang maalamat na cover nang sabay: si David at Goliath, at si Hesus. Kapag tapos na ang isang gawain, may pulang tuldok sa listahan: pindutin ang Kunin, at sa iyo na ang mga item nito. Hindi kailangang magkakasunod ang mga araw.',
+          en: 'Press the little list beside the greeting on your tree to see every task and how far you have got (the little tree beside it opens the whole event). Coming back on 1, 2 and 5 days wins the common items. Writing 3, 5 or 7 faith notes in a day wins the rare and legendary ones. Log in on 7 days and write a Sunday Service note (a faith note on a Sunday, about the service) to win four legendary covers at once: David and Goliath, Jesus, the northern lights, and the Holy Bible. When a task is done, a red dot shows on the list: press Claim, and its items are yours to keep. The days don’t need to be in a row.',
+          tl: 'Pindutin ang maliit na listahan sa tabi ng pagbati sa iyong puno para makita ang bawat gawain at kung gaano ka na kalayo (binubuksan ng maliit na puno sa tabi nito ang buong event). Ang pagbabalik sa 1, 2 at 5 araw ay nananalo ng mga karaniwang item. Ang pagsusulat ng 3, 5 o 7 tala ng pananampalataya sa isang araw ay nananalo ng mga bihira at maalamat. Mag-log in sa 7 araw at sumulat ng tala ng Sunday Service (tala ng pananampalataya sa araw ng Linggo, tungkol sa pagsamba) para manalo ng apat na maalamat na cover nang sabay: si David at Goliath, si Hesus, ang northern lights, at ang Banal na Bibliya. Kapag tapos na ang isang gawain, may pulang tuldok sa listahan: pindutin ang Kunin, at sa iyo na ang mga item nito. Hindi kailangang magkakasunod ang mga araw.',
         },
         pictures: [
           {
@@ -755,10 +812,18 @@ export const WAITING: Update[] = [
         ],
       },
       {
+        needs: 'starlight',
+        heading: { en: 'Starlight', tl: 'Liwanag ng Bituin' },
+        text: {
+          en: 'Every 70 minutes the sky over your tree turns dark for 10 minutes and a big, bright star shines on it, like the star that led the wise men to Jesus. Notes you write while it shines grow your tree 1.5×. It isn’t only for Christmas: Starlight stays after December 26.',
+          tl: 'Tuwing 70 minuto, didilim ang langit sa iyong puno nang 10 minuto at magniningning dito ang isang malaki at maliwanag na bituin, gaya ng bituing gumabay sa mga pantas patungo kay Hesus. Lalago nang 1.5× ang iyong puno sa mga talang isusulat mo habang nagniningning ito. Hindi lang ito pamasko: mananatili ang Liwanag ng Bituin pagkatapos ng Disyembre 26.',
+        },
+      },
+      {
         heading: { en: 'Profile covers', tl: 'Mga profile cover' },
         text: {
-          en: 'A picture behind your name in your friends’ Friends lists, on your profile card and at the top of your profile. The legendary ones move: a shooting star, a waving snowman, David and Goliath, and Jesus throwing candy canes into the air. Pick yours in Menu → Profile customization.',
-          tl: 'Isang larawan sa likod ng iyong pangalan sa listahan ng Mga Kaibigan ng iyong mga kaibigan, sa iyong profile card at sa itaas ng iyong profile. Gumagalaw ang mga maalamat: isang bulalakaw, isang kumakaway na snowman, si David at Goliath, at si Hesus na naghahagis ng mga candy cane sa hangin. Piliin ang sa iyo sa Menu → I-customize ang profile.',
+          en: 'A picture behind your name in your friends’ Friends lists, on your profile card and at the top of your profile. The legendary ones move: a shooting star, a waving snowman, David and Goliath, Jesus throwing candy canes into the air, the northern lights over a frozen lake, and a Holy Bible in the snowy grass that opens and turns all its pages. Pick yours in Menu → Profile customization.',
+          tl: 'Isang larawan sa likod ng iyong pangalan sa listahan ng Mga Kaibigan ng iyong mga kaibigan, sa iyong profile card at sa itaas ng iyong profile. Gumagalaw ang mga maalamat: isang bulalakaw, isang kumakaway na snowman, si David at Goliath, si Hesus na naghahagis ng mga candy cane sa hangin, ang northern lights sa ibabaw ng nagyeyelong lawa, at isang Banal na Bibliya sa maniyebeng damuhan na bumubukas at binubuklat ang lahat ng pahina nito. Piliin ang sa iyo sa Menu → I-customize ang profile.',
         },
         pictures: [
           {
@@ -776,28 +841,46 @@ export const WAITING: Update[] = [
 
 /** The updates someone can see, newest first: the ones out for everyone, and those whose release is out. */
 export function updatesFor(released: readonly Release[] = []): Update[] {
-  return [...WAITING.filter((u) => u.needs && released.includes(u.needs)), ...UPDATES];
+  const out = (x: { needs?: Release }) => !x.needs || released.includes(x.needs);
+  return [...WAITING, ...UPDATES]
+    .filter(out)
+    .sort((a, b) => b.date.localeCompare(a.date)) // the same day: as they're listed
+    .map((u) => ({ ...u, sections: u.sections.filter(out) }));
 }
 
 export const LATEST_UPDATE = UPDATES[0].id;
 
+// The updates opened in this browser, as a JSON list of ids: each is remembered on its own, so one
+// whose release comes out late still opens, and so does a new one after it. Until December 8, 2026
+// only the newest id was kept, which stood for everything listed after it.
 const SEEN_KEY = 'rooted.updatesSeen';
-const ORDER = [...WAITING, ...UPDATES].map((u) => u.id);
+const OLD_ORDER = [...WAITING, ...UPDATES].filter((u) => u.date <= '2026-12-05').map((u) => u.id);
 
-/** Whether the newest update this person can see hasn't been opened in this browser yet. */
-export function hasUnseenUpdate(released: readonly Release[] = []): boolean {
+function seenUpdates(): string[] {
+  const kept = localStorage.getItem(SEEN_KEY);
+  if (!kept) return [];
+  if (!kept.startsWith('[')) return OLD_ORDER.includes(kept) ? OLD_ORDER.slice(OLD_ORDER.indexOf(kept)) : [];
   try {
-    const seen = ORDER.indexOf(localStorage.getItem(SEEN_KEY) ?? '');
-    // seen it, or something newer (one that's since been taken back)
-    return seen < 0 || seen > ORDER.indexOf(updatesFor(released)[0].id);
+    return JSON.parse(kept) as string[];
   } catch {
-    return false; // storage blocked: don't nag
+    return [];
+  }
+}
+
+/** The newest update this person can see that hasn't been opened in this browser yet, or null. */
+export function unseenUpdate(released: readonly Release[] = []): string | null {
+  try {
+    const seen = seenUpdates();
+    return updatesFor(released).find((u) => !seen.includes(u.id))?.id ?? null;
+  } catch {
+    return null; // storage blocked: don't nag
   }
 }
 
 export function markUpdatesSeen(released: readonly Release[] = []) {
   try {
-    localStorage.setItem(SEEN_KEY, updatesFor(released)[0].id);
+    const ids = updatesFor(released).map((u) => u.id);
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...new Set([...seenUpdates(), ...ids])]));
   } catch {
     // private mode: it shows as new again next time
   }

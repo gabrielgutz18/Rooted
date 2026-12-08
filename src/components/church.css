@@ -1,0 +1,82 @@
+/* Your church (src/components/Church.tsx): the line with the little pixel church, in the Friends
+   list, on the profile card, at the top of a profile and in Profile customization's preview. */
+.church {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  font-family: var(--font-px);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.church-icon {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-top: 2px;
+  fill: currentColor;
+}
+.church-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* in a friend's row and the preview like it: one line, between the name and the tree */
+.friend > .church,
+.cover-card > .church {
+  grid-column: 2;
+  font-size: 12px;
+}
+.friend > .church > .church-name,
+.cover-card > .church > .church-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-list .friend:has(> .church) > .avatar,
+.friend-list .friend:has(> .church) > .status-dot {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+}
+.cover-card:has(> .church) > .avatar {
+  grid-row: span 3;
+}
+/* on a cover: the same crisp dark outline as the words around it (src/components/customize.css) */
+.friend.has-cover > .church,
+.cover-card.has-cover > .church {
+  color: #fff;
+  text-shadow:
+    1px 0 0 rgb(6 8 20 / 0.85),
+    -1px 0 0 rgb(6 8 20 / 0.85),
+    0 1px 0 rgb(6 8 20 / 0.85),
+    0 -1px 0 rgb(6 8 20 / 0.85),
+    1px 1px 0 rgb(6 8 20 / 0.85);
+}
+.friend.has-cover > .church > .church-icon,
+.cover-card.has-cover > .church > .church-icon,
+.profile-head.has-cover .church-icon {
+  filter: drop-shadow(1px 1px 0 rgb(6 8 20 / 0.85));
+}
+.profile-head.has-cover .church {
+  color: #fff;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.7);
+}
+
+/* typing it */
+.church-form {
+  display: grid;
+  gap: 6px;
+}
+.church-form p {
+  margin: 0;
+}
+.church-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.church-saved {
+  margin-right: auto;
+}

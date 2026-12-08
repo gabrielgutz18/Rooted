@@ -5,14 +5,15 @@
 // can open it before that (to try it out) and has the "Release everything" button here: one press
 // gives every member the event, all the Christmas decorations, Starlight, the profile covers and the
 // update notices at once (src/lib/releases.ts EVENT_RELEASES). Nothing is released until they press it.
-// Starlight (src/components/Starlight.tsx) has its own section here, for whoever has it.
+// Starlight (src/components/Starlight.tsx) has its own section here, above the tasks, for whoever has
+// it. It stays after Christmas, so "Take everything back" leaves it: its own switch turns it off.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { isScenery } from '../lib/decor';
 import { COVERS, type CoverId } from '../lib/covers';
 import { claimedTask, taskProgress, type DecoItem, type EventItem, type EventProgress, type EventTask, type TaskRarity } from '../lib/event';
 import { useLang, useT, type Lang } from '../lib/i18n';
-import { EVENT_RELEASES, type Release } from '../lib/releases';
+import { EVENT_RELEASES, EVENT_TAKE_BACK, type Release } from '../lib/releases';
 import type { Starlight } from '../lib/starlight';
 import { CANE_BIG, CANE_PAL, GIFTS, GIFTS_PAL, LANTERN_BIG, LANTERN_PAL, SNOWMAN, SNOWMAN_PAL, STAR_BIG, STAR_PAL, artSize, type Art, type ArtPal } from '../scene/decor-art';
 import { SNOWFIELD, SNOWFIELD_PAL } from '../scene/snowfield-art';
@@ -76,6 +77,8 @@ const WORDS = {
       waving: 'Waving snowman',
       david: 'David and Goliath',
       jesus: 'Jesus and the candy canes',
+      aurora: 'Northern lights',
+      bible: 'Holy Bible',
     } satisfies Record<CoverId, string>,
     rulesTitle: 'How it counts',
     rules: [
@@ -95,7 +98,7 @@ const WORDS = {
       'This gives every member, at once: the Christmas event and its tasks, all seven decorations, Starlight, Profile customization with its covers, and the update notices. This page opens by itself for each of them. They still win each item by its task.',
     releaseYes: 'Release to everyone',
     takeBtn: 'Take everything back…',
-    takeAsk: 'Everything goes back to only you: members lose the event, its items and the update notice until you release again. Their days and what they’ve won are kept.',
+    takeAsk: 'Everything goes back to only you: members lose the event, its items and the update notice until you release again. Their days and what they’ve won are kept. Starlight stays as it is: turn it on or off with its own switch, in the star beside the greeting.',
     takeYes: 'Take it all back',
     cancel: 'Cancel',
     saving: 'Saving…',
@@ -155,6 +158,8 @@ const WORDS = {
       waving: 'Kumakaway na snowman',
       david: 'David at Goliath',
       jesus: 'Si Hesus at ang mga candy cane',
+      aurora: 'Northern lights',
+      bible: 'Banal na Bibliya',
     } satisfies Record<CoverId, string>,
     rulesTitle: 'Paano ito binibilang',
     rules: [
@@ -174,7 +179,7 @@ const WORDS = {
       'Ibibigay nito sa bawat miyembro nang sabay-sabay: ang Pamaskong event at ang mga gawain nito, ang pitong dekorasyon, ang Liwanag ng Bituin, ang I-customize ang profile kasama ang mga cover, at ang mga update notice. Kusang bubukas ang pahinang ito sa bawat isa sa kanila. Kailangan pa rin nilang mapanalunan ang bawat item sa gawain nito.',
     releaseYes: 'Ilabas sa lahat',
     takeBtn: 'Bawiin lahat…',
-    takeAsk: 'Babalik sa iyo lang ang lahat: mawawala sa mga miyembro ang event, ang mga item nito at ang update notice hanggang ilabas mo ulit. Mananatili ang kanilang mga araw at ang mga napanalunan nila.',
+    takeAsk: 'Babalik sa iyo lang ang lahat: mawawala sa mga miyembro ang event, ang mga item nito at ang update notice hanggang ilabas mo ulit. Mananatili ang kanilang mga araw at ang mga napanalunan nila. Hindi magbabago ang Liwanag ng Bituin: may sarili itong switch, sa bituin sa tabi ng pagbati.',
     takeYes: 'Bawiin lahat',
     cancel: 'Kanselahin',
     saving: 'Sine-save…',
@@ -300,6 +305,7 @@ function ReleaseAll({ released, missing, onRelease }: { released: readonly Relea
   const [error, setError] = useState<string | null>(null);
   const all = EVENT_RELEASES.length;
   const out = EVENT_RELEASES.filter((r) => released.includes(r)).length;
+  const canTake = EVENT_TAKE_BACK.some((r) => released.includes(r)); // Starlight on its own isn't the event
   const go = async (on: boolean) => {
     setSaving(true);
     setError(null);
@@ -314,7 +320,7 @@ function ReleaseAll({ released, missing, onRelease }: { released: readonly Relea
         <span className="xev-admin-tag">{x.admin}</span> {x.releaseTitle}
       </p>
       <p className="xev-admin-status" role="status">
-        {out === 0 ? x.statusNone : out === all ? x.statusAll : x.statusSome(out, all)}
+        {!canTake ? x.statusNone : out === all ? x.statusAll : x.statusSome(out, all)}
       </p>
       {missing && <p className="xev-admin-warn">{x.needsDb}</p>}
       {asking ? (
@@ -336,7 +342,7 @@ function ReleaseAll({ released, missing, onRelease }: { released: readonly Relea
               {x.releaseBtn}
             </button>
           )}
-          {out > 0 && (
+          {canTake && (
             <button type="button" className="btn" onClick={() => setAsking('take')}>
               {x.takeBtn}
             </button>
@@ -374,7 +380,7 @@ export default function ChristmasEvent({
   onRelease?: (on: boolean) => Promise<string | null>;
   /** claims a finished task's items; returns why it couldn't, or null */
   onClaim?: (task: string) => Promise<string | null>;
-  /** Starlight, part of the event: its section shows for whoever has it */
+  /** Starlight: its section shows for whoever has it */
   star?: Starlight;
   onClose(): void;
 }) {
@@ -418,6 +424,8 @@ export default function ChristmasEvent({
           </header>
 
           {isAdmin && onRelease && <ReleaseAll released={released} missing={missing} onRelease={onRelease} />}
+
+          {star && <StarEventSection star={star} />}
 
           <section className="xmas-section" aria-labelledby="xev-tasks">
             <h3 id="xev-tasks" className="xmas-h">
@@ -470,8 +478,6 @@ export default function ChristmasEvent({
               })}
             </ol>
           </section>
-
-          {star && <StarEventSection star={star} />}
 
           <section className="xmas-section" aria-labelledby="xev-rules">
             <h3 id="xev-rules" className="xmas-h">

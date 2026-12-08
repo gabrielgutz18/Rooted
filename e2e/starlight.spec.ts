@@ -1,6 +1,6 @@
-// Starlight (src/lib/starlight.ts), part of the Christmas event: every 70 minutes the sky turns dark
-// for 10 minutes, a big star shines on the tree, and notes grow it 1.5×. Only while the event is on
-// (so these tests set the browser's clock to a day in it). In trial mode it only comes when asked:
+// Starlight (src/lib/starlight.ts): every 70 minutes the sky turns dark for 10 minutes, a big star
+// shines on the tree, and notes grow it 1.5×. It came with the Christmas event (most of these tests
+// set the browser's clock to a day in it) and stays after it: only the admin's switch turns it off. In trial mode it only comes when asked:
 // ?star=now shines from when the page opens, ?star=clock follows the real clock (faked here).
 
 import { expect, test, type Page } from '@playwright/test';
@@ -11,7 +11,7 @@ const starButton = (page: Page) => page.getByRole('button', { name: /^Starlight:
 const period = (page: Page) => page.evaluate(() => document.documentElement.dataset.period);
 const noteCard = (page: Page, subject: string) => page.locator('.note', { has: page.getByRole('heading', { name: subject, exact: true }) });
 const updates = (page: Page) => page.getByRole('dialog', { name: 'What’s new in Rooted' });
-const STARLIGHT_UPDATE = 'Starlight: a Christmas star over your tree';
+const STARLIGHT_UPDATE = 'Starlight: a big star over your tree';
 
 test('while the star shines: a night sky, and a note grows the tree 1.5×', async ({ page }) => {
   page.on('pageerror', (err) => {
@@ -47,7 +47,8 @@ test('while the star shines: a night sky, and a note grows the tree 1.5×', asyn
   // the panel: what it is, the time left, and the admin's switch (Grace is the admin here)
   await starButton(page).click();
   const panel = page.getByRole('dialog', { name: 'Starlight' });
-  await expect(panel).toContainText('Part of the Christmas event, until December 26. Every 70 minutes the sky turns dark for 10 minutes');
+  await expect(panel).toContainText('Every 70 minutes the sky turns dark for 10 minutes');
+  await expect(panel).not.toContainText('December 26');
   await expect(panel).toContainText(/The star is shining now · \d+:\d\d left/);
   const who = panel.getByRole('radiogroup', { name: /Who has Starlight\?/ });
   await expect(who.getByRole('radio', { name: /^Only me/ })).toBeChecked();
@@ -111,7 +112,7 @@ test("a member doesn't have it until the admin releases it", async ({ page }) =>
   });
   await page.reload();
   // its update notice opens by itself, once
-  await expect(updates(page).locator('.scroll-update-title').first()).toHaveText(STARLIGHT_UPDATE);
+  await expect(updates(page).getByRole('heading', { name: STARLIGHT_UPDATE })).toBeInViewport();
   await expect(updates(page).getByRole('heading', { name: 'Your decorations light up the night' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(updates(page)).toHaveCount(0);
@@ -122,7 +123,7 @@ test("a member doesn't have it until the admin releases it", async ({ page }) =>
   await expect(page.getByRole('dialog', { name: 'Starlight' }).getByRole('radiogroup')).toHaveCount(0);
 });
 
-test('part of the Christmas event: its section there, and Release everything releases it too', async ({ page }) => {
+test('in the Christmas event: its section there, above the tasks; Release everything turns it on, Take everything back leaves it on', async ({ page }) => {
   page.on('pageerror', (err) => {
     throw err;
   });
@@ -135,7 +136,10 @@ test('part of the Christmas event: its section there, and Release everything rel
   const board = page.getByRole('dialog', { name: 'Christmas has come to Rooted' });
   const section = board.getByRole('region', { name: 'Starlight' });
   await expect(section).toContainText('like the star that led the wise men to Jesus');
+  await expect(section).toContainText('Starlight stays after Christmas, too.');
   await expect(section).toContainText(/The star is shining now · \d+:\d\d left/);
+  const [starAt, tasksAt] = await Promise.all([section.boundingBox(), board.getByRole('region', { name: 'Christmas tasks' }).boundingBox()]);
+  expect(starAt!.y).toBeLessThan(tasksAt!.y);
 
   // the admin's one button gives Starlight to everyone along with the rest
   const admin = board.getByRole('region', { name: /Release the Christmas event/ });
@@ -144,20 +148,136 @@ test('part of the Christmas event: its section there, and Release everything rel
   await admin.getByRole('button', { name: 'Release to everyone' }).click();
   await expect(admin.getByRole('status')).toHaveText(/^Released to everyone/);
   await page.keyboard.press('Escape');
-  await expect(updates(page).locator('.scroll-update-title').first()).toHaveText(STARLIGHT_UPDATE);
+  await expect(updates(page).getByRole('heading', { name: STARLIGHT_UPDATE })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  const everyone = page.getByRole('dialog', { name: 'Starlight' }).getByRole('radio', { name: /^Everyone/ });
+  await starButton(page).click();
+  await expect(everyone).toBeChecked();
+  await page.keyboard.press('Escape');
+
+  // the event taken back: Starlight stays on for everyone
+  await page.getByRole('button', { name: 'All Christmas items and tasks' }).click();
+  await admin.getByRole('button', { name: 'Take everything back…' }).click();
+  await expect(admin).toContainText('Starlight stays as it is');
+  await admin.getByRole('button', { name: 'Take it all back' }).click();
+  await expect(admin.getByRole('status')).toHaveText(/^Not released/);
+  await expect(admin.getByRole('button', { name: 'Take everything back…' })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('rooted.v2')!).released)).toEqual(['starlight']);
   await page.keyboard.press('Escape');
   await starButton(page).click();
-  await expect(page.getByRole('dialog', { name: 'Starlight' }).getByRole('radio', { name: /^Everyone/ })).toBeChecked();
+  await expect(everyone).toBeChecked();
 });
 
-test('it ends with the Christmas event', async ({ page }) => {
-  await page.clock.setFixedTime(new Date(2026, 11, 27, 12, 0)); // the day after
-  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
-  await page.goto('/?hour=14&star=now');
+/** Signs in as another seeded account (trial mode keeps them all in this browser). */
+async function signInAs(page: Page, id: string) {
+  await page.evaluate((who) => {
+    const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+    db.session = who;
+    localStorage.setItem('rooted.v2', JSON.stringify(db));
+  }, id);
+  await page.reload();
   await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+}
+
+test('it stays after Christmas, and the admin can still turn it on and off', async ({ page }) => {
+  page.on('pageerror', (err) => {
+    throw err;
+  });
+  await page.clock.setFixedTime(new Date(2027, 2, 10, 12, 0)); // in March
+  await seed(page, [
+    { name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }, // the admin, signed in
+    { name: 'Ben', streak: 3, lastNoteDaysAgo: 0, session: false },
+  ]);
+  await page.goto('/?hour=14&star=now');
+  await expect(page.getByRole('button', { name: 'All Christmas items and tasks' })).toHaveCount(0); // Christmas is over
+  await expect.poll(() => period(page)).toBe('night');
+  const choice = (name: RegExp) => page.getByRole('dialog', { name: 'Starlight' }).getByRole('radio', { name });
+
+  // on for everyone: Ben sees the star, and his note grows 1.5×
+  await starButton(page).click();
+  await choice(/^Everyone/).check();
+  await expect(choice(/^Everyone/)).toBeChecked();
+  await signInAs(page, 'e2e-user-1');
+  await page.keyboard.press('Escape'); // its update notice
+  await expect(starButton(page)).toBeVisible();
+  await page.locator('form.composer').getByLabel('Note').fill('Prayed and read the Bible.');
+  await expect(page.locator('form.composer .star-tag')).toContainText('Starlight · 1.5× growth');
+
+  // off again: gone for Ben, still there for the admin
+  await signInAs(page, 'e2e-user-0');
+  await starButton(page).click();
+  await choice(/^Only me/).check();
+  await expect(choice(/^Only me/)).toBeChecked();
+  await signInAs(page, 'e2e-user-1');
   await expect(page.locator('.hero-chip')).toContainText('Good');
   await expect(page.locator('.starb')).toHaveCount(0);
   expect(await period(page)).toBe('day');
+});
+
+// the landing page's card (src/pages/landing-events.tsx), while Starlight is on for everyone
+for (const [when, date, released, title, cards] of [
+  ['at Christmas, beside the event', EVENT_DAY, ['christmas_event', 'starlight'], 'Upcoming events', 2],
+  ['at Christmas, the event not out yet', EVENT_DAY, ['starlight'], 'Upcoming events', 2],
+  ['after Christmas, on its own', new Date(2027, 2, 10, 12, 0), ['christmas_event', 'starlight'], 'Happening in Rooted', 1],
+  ['turned off, after Christmas', new Date(2027, 2, 10, 12, 0), ['christmas_event'], '', 0],
+] as const)
+  test(`on the landing page ${when}`, async ({ page }) => {
+    page.on('pageerror', (err) => {
+      throw err;
+    });
+    await page.clock.setFixedTime(date);
+    await page.addInitScript((out) => localStorage.setItem('rooted.v2', JSON.stringify({ users: [], entries: [], session: null, released: out })), released);
+    await page.goto('/?tree=oak&hour=10');
+    await expect(page.getByRole('heading', { level: 1, name: 'Rooted' })).toBeVisible();
+    const events = page.locator('section#events');
+    const link = page.locator('.landing-foot').getByRole('button', { name: title || /Upcoming events|Happening in Rooted/ });
+    if (!cards) {
+      await expect(page.locator('section#updates')).toBeVisible();
+      await expect(events).toHaveCount(0);
+      await expect(link).toHaveCount(0);
+      return;
+    }
+    await expect(events.getByRole('heading', { level: 2, name: title })).toBeVisible();
+    await expect(link).toBeVisible();
+    await expect(events.locator('.evt-card')).toHaveCount(cards);
+    const card = events.locator('.evt-card.is-star');
+    await expect(card.getByRole('heading', { name: 'Starlight' })).toBeVisible();
+    await expect(card).toContainText('Notes you write while it shines grow your tree 1.5×.');
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await card.scrollIntoViewIfNeeded();
+      await expect.poll(() => card.locator('img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await page.waitForTimeout(300);
+      await card.screenshot({ path: `e2e/screenshots/starlight-landing/${cards}-${released.length}-${width}.png` });
+    }
+    await card.getByRole('button', { name: /Grow your tree under the star/ }).click();
+    await expect(page.getByLabel('Username')).toBeVisible();
+  });
+
+// the star is clear of the menu button on a phone, whatever the greeting (the Tagalog ones are longer),
+// with the Christmas buttons beside it and, after Christmas, without
+test('on narrow phones the star is never under the menu button, in English and Tagalog', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 1, 0, 30)));
+  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]);
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const at of [Date.UTC(2026, 11, 1, 0, 30), Date.UTC(2027, 2, 10, 6, 45)])
+    for (const lang of ['en', 'tl'])
+      for (const hour of [6, 12, 18, 22]) {
+        await page.clock.setFixedTime(new Date(at));
+        await page.goto('/developer');
+        await page.evaluate((l) => localStorage.setItem('rooted.lang', l), lang);
+        await page.goto(`/?hour=${hour}&star=clock`);
+        await expect(page.locator('.starb-btn')).toBeVisible();
+        for (const width of [320, 346, 360, 375, 390, 412]) {
+          await page.setViewportSize({ width, height: 740 });
+          const [star, menu] = await Promise.all([page.locator('.starb-btn').boundingBox(), page.locator('.menu-btn').boundingBox()]);
+          const where = `${lang}, ${hour}:00, ${width}px`;
+          expect(star!.x + star!.width, where).toBeLessThanOrEqual(menu!.x);
+          expect(star!.y, where).toBeLessThan(40); // on the greeting's line
+        }
+      }
 });
 
 // on a phone its panel is all on the screen, wherever the button sits

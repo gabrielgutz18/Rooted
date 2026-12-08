@@ -9,7 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
 import { duringTheEvent, faithNotes } from './event';
-import { LATEST_UPDATE } from './storage';
+import { UPDATES_READ } from './storage';
 
 const SHOTS = 'e2e/screenshots/christmas-event';
 test.describe.configure({ timeout: 120_000 });
@@ -70,7 +70,9 @@ test('the admin tries the event out; nothing is released until they say so', asy
   await expect(ev.locator('.xev-task-name').last()).toHaveText('Log in on 7 days and write 1 Sunday Service note');
   await expect(ev.locator('.xev-task').last()).toContainText('David and Goliath');
   await expect(ev.locator('.xev-task').last()).toContainText('Jesus and the candy canes');
-  await expect(ev.locator('.xev-item')).toHaveCount(16);
+  await expect(ev.locator('.xev-task').last()).toContainText('Northern lights');
+  await expect(ev.locator('.xev-task').last()).toContainText('Holy Bible');
+  await expect(ev.locator('.xev-item')).toHaveCount(18);
   await expect(ev.locator('.xev-task').first()).toContainText('Snowy plain');
   // Grace's notes on 3 days of the event count as 3 days logged in
   await expect(ev.locator('.xev-tally')).toContainText('Days you’ve logged in: 3');
@@ -117,17 +119,17 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(board(page).getByText('Testing · only you can see this')).toHaveCount(0);
   await expect(adminBox(page).getByRole('button', { name: 'Take everything back…' })).toBeVisible();
   await page.keyboard.press('Escape');
-  // the admin is shown the new updates too: Starlight's (released with the event, and newer) first
+  // the admin is shown the new updates too, at Starlight's (released with the event, and newer)
   const updates = page.getByRole('dialog', { name: 'What’s new in Rooted' });
   const titles = updates.locator('.scroll-update-title');
   await expect(updates).toBeVisible();
-  await expect(titles.first()).toHaveText('Starlight: a Christmas star over your tree');
-  await expect(titles.nth(1)).toHaveText('Christmas in Rooted');
+  await expect(titles.filter({ hasText: 'Starlight: a big star over your tree' })).toBeInViewport();
+  await expect(titles.filter({ hasText: 'Christmas in Rooted' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // Joy, on her own phone (where the newest update she's read is the one before): the event opens
   // by itself (no admin button, no "testing"), with her progress
-  await page.evaluate((id) => localStorage.setItem('rooted.updatesSeen', id), LATEST_UPDATE);
+  await page.evaluate((id) => localStorage.setItem('rooted.updatesSeen', id), UPDATES_READ);
   await signInAs(page, 'e2e-user-1');
   const ev = board(page);
   await expect(ev).toBeVisible();
@@ -146,8 +148,8 @@ test('released: each member sees the event once, then its update; items come by 
   await ev.getByRole('button', { name: 'Close' }).first().click();
   // then the updates about it
   await expect(updates).toBeVisible();
-  await expect(titles.first()).toHaveText('Starlight: a Christmas star over your tree');
-  await expect(titles.nth(1)).toHaveText('Christmas in Rooted');
+  await expect(titles.filter({ hasText: 'Starlight: a big star over your tree' })).toBeInViewport();
+  await expect(titles.filter({ hasText: 'Christmas in Rooted' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // once only: not again after a reload, and the menu has the event in place of the teaser
@@ -208,7 +210,11 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(custom.locator('.custom-tile', { hasText: 'Jesus and the candy canes' }).locator('.custom-task')).toHaveText(
     /^Locked: Log in on 7 days and write 1 Sunday Service note · \d of 7 days$/,
   );
-  await expect(custom.locator('.custom-tile.is-locked')).toHaveCount(7);
+  for (const name of ['Northern lights', 'Holy Bible'])
+    await expect(custom.locator('.custom-tile', { hasText: name }).locator('.custom-task')).toHaveText(
+      /^Locked: Log in on 7 days and write 1 Sunday Service note · \d of 7 days$/,
+    );
+  await expect(custom.locator('.custom-tile.is-locked')).toHaveCount(9);
   await custom.locator('.custom-tile', { hasText: 'Gifts' }).click();
   await expect(custom.locator('.cover-card canvas')).toHaveAttribute('data-cover', 'gifts');
   await page.waitForTimeout(800);

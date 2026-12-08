@@ -9,7 +9,7 @@ import { seed } from './seed';
 const SHOTS = `e2e/screenshots/${process.env.DIR ?? 'friend-covers'}`;
 test.describe.configure({ timeout: 120_000 });
 
-const COVERS = ['gifts', 'snowman', 'tree', 'cat', 'star', 'waving', 'david', 'jesus'];
+const COVERS = ['gifts', 'snowman', 'tree', 'cat', 'star', 'waving', 'david', 'jesus', 'aurora', 'bible'];
 
 async function open(page: Page, hour: number) {
   await seed(page, [
@@ -22,6 +22,8 @@ async function open(page: Page, hour: number) {
     { name: 'Ben', streak: 5, lastNoteDaysAgo: 0, session: false, tree: 'pine' },
     { name: 'Christopher Emmanuel', streak: 7, lastNoteDaysAgo: 0, session: false, tree: 'willow' },
     { name: 'Mara', streak: 4, lastNoteDaysAgo: 0, session: false, tree: 'sakura' },
+    { name: 'Noel', streak: 8, lastNoteDaysAgo: 0, session: false, tree: 'oak' },
+    { name: 'Ruth', streak: 3, lastNoteDaysAgo: 0, session: false, tree: 'pine' },
     { name: 'Lia', streak: 1, lastNoteDaysAgo: 0, session: false, tree: 'oak' }, // no cover (one more friend than covers)
   ]);
   // covers released to everyone, and each friend but the last has picked one

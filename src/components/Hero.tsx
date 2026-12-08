@@ -232,7 +232,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
         ) : visitChip ? (
           <VisitChip kind={visitChip} />
         ) : starlight ? null /* Starlight's gold button (in the corner) takes the greeting's place */ : (
-          <div className="hero-chip">{t.greeting[period]}</div>
+          <div className="hero-chip hero-greet">{t.greeting[period]}</div>
         )}
         {corner}
       </div>
