@@ -63,6 +63,19 @@ just as much.
 A note with nothing about faith in it (no theme word, no Bible reference) grows the tree
 by only +2, however long it is.
 
+## The Bible in Today's note
+
+The little Bible at the top of Today's note opens the whole Bible: pick a book and chapter, or type
+*John 3:16* or *Juan 3:16*. Tap a verse, or up to 10 in a row, and **+ Note** puts the reference
+and the words in the note, to write under. English and Tagalog switch on the same verse.
+
+- The text is the King James Version (from eBible.org) and Ang Dating Biblia 1905 (from
+  getbible.net), both public domain, 66 books each, one file per book in `public/bible/`.
+- The first time the Bible is opened, the installed app quietly keeps that whole version
+  (about 1.3 MB) for offline, unless the phone is saving data.
+- A verse isn't the writer's own words: it earns only its reference's points, and the spam and
+  blocked-words checks skip it. That needs the exact text, so nothing can hide in a made-up verse.
+
 ## Spam
 
 Before a note is saved, the app refuses random typing (*shadgjhasgd*, *asdasd*,
@@ -217,6 +230,8 @@ anyone who has read it. The browser tests start with the updates read
 | Streak lamp colours (10, 20, 30, 50, 100, 200 days) and when leaves fall | `src/lib/streak.ts` |
 | The streak lamp (pixel lantern, paper card, flare) | `src/components/StreakLamp.tsx` |
 | The word analyzer (English + Tagalog keywords, points per theme, Bible reference detection) | `src/lib/analyze.ts` |
+| The Bible: book names, finding a verse, verses in notes | `src/lib/bible.ts` |
+| The Bible window | `src/components/BibleReader.tsx` |
 | Spam check (random typing, repeats) and note limits | `src/lib/spam.ts` |
 | Every piece of text in English and Tagalog, the language switch | `src/lib/i18n.tsx` |
 | The trees you can grow: colours, branch shape, what falls from them | `src/scene/species.ts` |

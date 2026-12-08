@@ -77,10 +77,10 @@ export const THEMES: Theme[] = [
 
 const BOOKS = [
   // English
-  'genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|psalms?|proverbs|ecclesiastes|song of songs|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi',
+  'genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|samuel|kings|chronicles|ezra|nehemiah|esther|job|psalms?|proverbs|ecclesiastes|song of songs|song of solomon|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi',
   'matthew|mark|luke|john|acts|romans|corinthians|galatians|ephesians|philippians|colossians|thessalonians|timothy|titus|philemon|hebrews|james|peter|jude|revelation',
   // Tagalog
-  'exodo|levitico|mga bilang|deuteronomio|josue|hukom|hari|cronica|nehemias|ester|awit|kawikaan|eclesiastes|mangangaral|isaias|jeremias|panaghoy|oseas|obadias|jonas|mikas|habacuc|sofonias|hageo|zacarias|malakias',
+  'exodo|levitico|mga bilang|deuteronomio|josue|hukom|hari|cronica|nehemias|ester|awit ni solomon|awit|kawikaan|eclesiastes|mangangaral|isaias|jeremias|panaghoy|oseas|obadias|jonas|mikas|habacuc|sofonias|hageo|zacarias|malakias',
   'mateo|marcos|lucas|juan|gawa|roma|corinto|galacia|efeso|filipos|colosas|tesalonica|timoteo|tito|filemon|hebreo|santiago|pedro|judas|pahayag|apocalipsis',
 ].join('|');
 const REF = new RegExp(`\\b(?:[1-3]\\s?)?(?:${BOOKS})\\s+\\d{1,3}(?::\\d{1,3}(?:\\s?-\\s?\\d{1,3})?)?`, 'gi');

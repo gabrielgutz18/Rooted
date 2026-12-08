@@ -66,6 +66,9 @@ import xmasNightLanterns from '../assets/updates/xmas-night-lanterns.png';
 import exportPdf from '../assets/updates/export-pdf.png';
 import churchFriends from '../assets/updates/church-friends.png';
 import newCovers from '../assets/updates/new-covers.png';
+import bibleFind from '../assets/updates/bible-find.png';
+import biblePick from '../assets/updates/bible-pick.png';
+import bibleNote from '../assets/updates/bible-note.png';
 
 type Text = Record<Lang, string>;
 
@@ -100,6 +103,65 @@ const days = (n: number): Text => ({ en: `${n} ${n === 1 ? 'day' : 'days'}`, tl:
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
+  {
+    id: '2026-12-08-bible',
+    date: '2026-12-08',
+    title: { en: 'The Bible is now in Rooted', tl: 'Nasa Rooted na ang Bibliya' },
+    intro: {
+      en: 'Read the Bible in English or Tagalog, pick a verse you want to study, and put it in your note with one tap.',
+      tl: 'Basahin ang Bibliya sa English o Tagalog, piliin ang talatang gusto mong pag-aralan, at ilagay ito sa iyong tala sa isang pindot.',
+    },
+    sections: [
+      {
+        heading: { en: 'Where to find it', tl: 'Saan ito makikita' },
+        text: {
+          en: 'Go to My tree and scroll down to Today’s note. Press the Bible button at the top, by the date.',
+          tl: 'Pumunta sa Aking puno at mag-scroll pababa sa Tala ngayong araw. Pindutin ang button na Bibliya sa itaas, malapit sa petsa.',
+        },
+        pictures: [
+          {
+            src: bibleFind,
+            alt: {
+              en: 'Today’s note, with a red ring around the Bible button at the top, by the date: a little brown Bible with a gold cross',
+              tl: 'Ang Tala ngayong araw, may pulang bilog sa paligid ng button na Bibliya sa itaas, malapit sa petsa: isang maliit na kayumangging Bibliya na may gintong krus',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Pick a verse', tl: 'Pumili ng talata' },
+        text: {
+          en: 'Choose a book and chapter, or type a verse like John 3:16 and press Go. Tap a verse to pick it, and tap the next one to add it too, up to 10 in a row. Press English or Tagalog to read the same verse in the other language. Then press + Note.',
+          tl: 'Pumili ng aklat at kabanata, o i-type ang talata gaya ng Juan 3:16 at pindutin ang Hanapin. Pindutin ang isang talata para piliin ito, at ang kasunod para isama rin, hanggang 10 na magkakasunod. Pindutin ang English o Tagalog para basahin ang parehong talata sa kabilang wika. Pagkatapos, pindutin ang + Tala.',
+        },
+        pictures: [
+          {
+            src: biblePick,
+            alt: {
+              en: 'The Bible open at John 3 in English, with verse 16 picked in green and a red ring around the + Note button below',
+              tl: 'Ang Bibliya na nakabukas sa Juan 3 sa English, napili ang talata 16 na kulay berde, at may pulang bilog sa paligid ng button na + Note sa ibaba',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Write what it says to you', tl: 'Isulat ang sinasabi nito sa iyo' },
+        text: {
+          en: 'The verse goes into your note, with room to write under it. Your tree grows from your own words, so write what you learned, then press Save note.',
+          tl: 'Mapupunta ang talata sa iyong tala, at may lugar para magsulat sa ilalim nito. Lumalago ang iyong puno sa sarili mong mga salita, kaya isulat ang natutunan mo, saka pindutin ang I-save ang tala.',
+        },
+        pictures: [
+          {
+            src: bibleNote,
+            alt: {
+              en: 'Today’s note with John 3:16 in it, and under the verse a few lines about what it means',
+              tl: 'Ang Tala ngayong araw na may Juan 3:16, at sa ilalim ng talata ang ilang linya tungkol sa kahulugan nito',
+            },
+          },
+        ],
+      },
+    ],
+  },
   {
     id: '2026-12-08-church',
     date: '2026-12-08',
