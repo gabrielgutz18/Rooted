@@ -163,3 +163,46 @@ test('export just the notes you pick: one from its own Export, several from the 
   expect(fits).toBe(true);
   await dialog(page).screenshot({ path: `${SHOTS}/export-phone.png` });
 });
+
+// formatting written in a note (src/lib/rich.ts) shows in the pages: headings bigger, words in their styles
+function addFormattedNote(note: string) {
+  if (sessionStorage.getItem('e2e.formatted')) return;
+  sessionStorage.setItem('e2e.formatted', '1');
+  const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+  const now = new Date();
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 18, 30).toISOString();
+  db.entries.push({ id: 'e2e-formatted', user_id: 'e2e-user-0', subject: 'Formatted', note, points: 30, tags: [], created_at: at });
+  localStorage.setItem('rooted.v2', JSON.stringify(db));
+}
+
+test('formatted note in the PDF', async ({ page }) => {
+  page.on('pageerror', (err) => {
+    throw err;
+  });
+  await seed(page, [{ name: 'Grace', streak: 1, lastNoteDaysAgo: 0, headStart: 2000 }]);
+  await page.addInitScript(addFormattedNote, '# Title\n**bold** and ==hi== and __slant__ and ++line++\n## Small');
+  await page.goto('/?hour=10');
+  await noteCard(page, 'Formatted').getByRole('button', { name: 'Export “Formatted” as a PDF' }).click();
+  const page1 = sheet(page, 1, 1);
+  await expect(page1).toContainText('Title');
+
+  const text = (t: string) => page1.locator('text', { hasText: new RegExp(`^${t}$`) });
+  await expect(text('Title')).toHaveAttribute('font-size', '15');
+  await expect(text('Title')).toHaveAttribute('font-weight', '700');
+  await expect(text('Small')).toHaveAttribute('font-size', '12.5');
+  await expect(text('bold')).toHaveAttribute('font-weight', '700');
+  await expect(text('slant')).toHaveAttribute('font-style', 'italic');
+  // the inner locator is looked for inside each group, so it starts from the page
+  const group = (t: string) => page1.locator('g', { has: page.locator('text', { hasText: new RegExp(`^${t}$`) }) });
+  await expect(group('hi').locator('rect.pdf-highlight')).toHaveCount(1);
+  await expect(group('line').locator('line')).toHaveCount(1);
+  await expect(group('bold').locator('rect.pdf-highlight, line')).toHaveCount(0);
+  const all = (await preview(page).textContent()) ?? '';
+  expect(all).not.toContain('**');
+  expect(all).not.toContain('==');
+  expect(all).not.toContain('__');
+
+  const { pdf } = await downloadPdf(page);
+  expect(pdf).toContain('Helvetica-Oblique'); // the italic font is in the file
+  expect(pdf).not.toContain('**');
+});

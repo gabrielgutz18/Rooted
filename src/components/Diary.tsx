@@ -14,6 +14,9 @@ import { clearDraft, keepDraft, readDraft } from '../lib/draft';
 import { FolderBar, FolderChip, FolderForm, FolderGrid, MoveChooser, NoteGhost } from './Folders';
 import ExportNotes from './ExportNotes';
 import { StarTag } from './Starlight';
+import { NoteEditor, type NoteEditorHandle } from './NoteEditor';
+import { plain } from '../lib/rich';
+import RichText from './RichText';
 
 const partLabel = (t: Strings, p: Part) =>
   p.kind === 'show'
@@ -117,19 +120,16 @@ export function Composer({
   }, []);
 
   // verses added from the Bible aren't the writer's own words (src/lib/bible.ts)
-  const own = useOwnWords(note);
+  // the words without the formatting marks (src/lib/rich.ts)
+  const own = useOwnWords(plain(note));
   const result = useMemo(() => analyze(subject, own), [subject, own]);
   const bad = useBadWords(subject, own);
   const [bible, setBible] = useState(false);
-  const body = useRef<HTMLTextAreaElement>(null);
+  const body = useRef<NoteEditorHandle>(null);
   const [added, setAdded] = useState(0); // counts the verses added, to go on writing under each
 
   useEffect(() => {
-    const el = body.current;
-    if (!added || !el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-    el.scrollTop = el.scrollHeight;
+    if (added) body.current?.focusEnd();
   }, [added]);
 
   /** + Note in the Bible: the verse goes under what's written, with room to write below it. */
@@ -153,7 +153,7 @@ export function Composer({
     setBusy(true);
     setError(null);
     try {
-      const own = await ownWordsNow(note);
+      const own = await ownWordsNow(plain(note));
       const bad = badWords(subject, own).all;
       if (bad.length) return setError(refuseBadWords(subject, note, bad));
       const next = { subject: subject.trim() || t.prompts[prompt], note: note.trim() };
@@ -202,20 +202,20 @@ export function Composer({
         />
       </label>
       <BadWordWarning words={bad.inSubject} />
-      <label className="field">
-        <span className="field-label">{t.note}</span>
-        <textarea
+      <div className="field">
+        <span className="field-label" aria-hidden="true">{t.note}</span>
+        <NoteEditor
           ref={body}
           value={note}
-          rows={6}
+          label={t.note}
           maxLength={MAX_NOTE}
           placeholder={t.notePlaceholder}
-          onChange={(e) => {
-            setNote(e.target.value);
+          onChange={(text) => {
+            setNote(text);
             setError(null);
           }}
         />
-      </label>
+      </div>
       <BadWordWarning words={bad.inNote} />
 
       <div className="analysis" aria-live="polite">
@@ -265,22 +265,14 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
   const [note, setNote] = useState(entry.note);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
-  const body = useRef<HTMLTextAreaElement>(null);
-  const bad = useBadWords(subject, useOwnWords(note));
-
-  useEffect(() => {
-    const el = body.current;
-    if (!el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, []);
+  const bad = useBadWords(subject, useOwnWords(plain(note)));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!subject.trim() && !note.trim()) return setError({ empty: true });
     setBusy(true);
     setError(null);
-    const own = await ownWordsNow(note);
+    const own = await ownWordsNow(plain(note));
     const stop = (problem: Problem) => {
       setError(problem);
       setBusy(false);
@@ -322,20 +314,20 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
         />
       </label>
       <BadWordWarning words={bad.inSubject} />
-      <label className="field">
-        <span className="field-label">{t.note}</span>
-        <textarea
-          ref={body}
+      <div className="field">
+        <span className="field-label" aria-hidden="true">{t.note}</span>
+        <NoteEditor
+          autoFocus
           value={note}
-          rows={6}
+          label={t.note}
           maxLength={MAX_NOTE}
           placeholder={t.notePlaceholder}
-          onChange={(e) => {
-            setNote(e.target.value);
+          onChange={(text) => {
+            setNote(text);
             setError(null);
           }}
         />
-      </label>
+      </div>
       <BadWordWarning words={bad.inNote} />
       {error && (
         <p className="form-error" role="alert">
@@ -443,7 +435,7 @@ export function Notes({
     // not searching: the notes in the open folder, or the ones on the desktop
     if (!q) return filing ? entries.filter((e) => (placed[e.id] ?? null) === (current?.id ?? null)) : entries;
     // searching looks through every note, in every folder; tags match in either language
-    return entries.filter((e) => `${e.subject} ${e.note} ${e.tags.join(' ')} ${e.tags.map((g) => tagName(t, g)).join(' ')}`.toLowerCase().includes(q));
+    return entries.filter((e) => `${e.subject} ${plain(e.note)} ${e.tags.join(' ')} ${e.tags.map((g) => tagName(t, g)).join(' ')}`.toLowerCase().includes(q));
   }, [entries, query, t, filing, placed, current]);
   const waiting = entries.filter((e) => e.pending).length;
 
@@ -579,7 +571,11 @@ export function Notes({
                   {stampFmt.format(new Date(e.created_at))}
                 </time>
                 {e.locked && <p className="muted small">{t.lockedNoteBody}</p>}
-                {e.note && <p className={`note-body ${long && !expanded ? 'is-clamped' : ''}`}>{e.note}</p>}
+                {e.note && (
+                  <div className={`note-body rich-text ${long && !expanded ? 'is-clamped' : ''}`}>
+                    <RichText text={e.note} />
+                  </div>
+                )}
                 {moveAsk === e.id && desk && (
                   <MoveChooser
                     desk={desk}

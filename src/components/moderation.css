@@ -75,8 +75,9 @@
 }
 
 /* the admin's notice */
-.moderation-alert {
+.px-panel.moderation-alert {
   display: flex;
+  padding: 12px 16px;
   align-items: center;
   gap: 10px;
   margin-bottom: 12px;
@@ -99,7 +100,12 @@
 
 /* the admin's reports and appeals */
 .moderation .tabs {
-  margin-bottom: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 520px) {
+  .moderation .tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .mod-list {
   display: grid;
@@ -161,9 +167,9 @@
   align-items: center;
   gap: 8px;
 }
-.mod-status.is-open,
-.mod-status.is-pending,
-.tag-banned {
+.tag.mod-status.is-open,
+.tag.mod-status.is-pending,
+.tag.tag-banned {
   color: #fff;
   background: var(--danger);
 }
