@@ -9,12 +9,18 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "icons": "node scripts/make-icons.mjs",
+    "test:unit": "node --test e2e/rich.unit.ts",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
     "test:e2e:growth": "playwright test e2e/growth.spec.ts --headed --reporter=list"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "@vercel/analytics": "^2.0.1",
     "jspdf": "^4.2.1",
     "react": "^19.3.1",
