@@ -3,6 +3,7 @@ import type { Entry, Profile, SharedNote } from '../lib/backend';
 import { tagName, useT } from '../lib/i18n';
 import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
+import RichText from './RichText';
 
 /** Past this many characters the pinned note opens with "Read more". */
 const LONG = 320;
@@ -92,7 +93,11 @@ export function PinnedNote({
 
       <div className="pinned-paper">
         <h3 className="pinned-subject">{pin.subject}</h3>
-        {pin.note && <p className={`pinned-body ${long && !open ? 'is-clamped' : ''}`}>{pin.note}</p>}
+        {pin.note && (
+          <div className={`pinned-body rich-text ${long && !open ? 'is-clamped' : ''}`}>
+            <RichText text={pin.note} />
+          </div>
+        )}
       </div>
 
       {(pin.tags.length > 0 || long) && (
@@ -122,7 +127,11 @@ function PinPreview({ pin }: { pin: { subject: string; note: string; written_at?
   return (
     <div className="pin-preview">
       <p className="pin-preview-subject">{pin.subject}</p>
-      {pin.note && <p className="pin-preview-body">{pin.note}</p>}
+      {pin.note && (
+        <div className="pin-preview-body rich-text">
+          <RichText text={pin.note} />
+        </div>
+      )}
       {when && <time className="muted small" dateTime={when}>{date.format(new Date(when))}</time>}
     </div>
   );
