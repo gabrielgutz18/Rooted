@@ -1,6 +1,7 @@
 // Rooted's service worker: makes the installed app open instantly and work offline.
 //  - The page itself: network first (so new versions show up), cached copy when offline.
 //  - Built files (/assets, /icons) and the fonts: cache first; their names change per build.
+//  - The Bible (/bible): cache first; its text never changes.
 //  - Supabase (notes, accounts) is never cached: it always goes straight to the network.
 
 const CACHE = 'rooted-v1';
@@ -33,7 +34,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(page(req));
     return;
   }
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) event.respondWith(cacheFirst(req));
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/bible/')) event.respondWith(cacheFirst(req));
 });
 
 async function cacheFirst(req) {

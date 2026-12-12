@@ -3,7 +3,28 @@ import { createPortal } from 'react-dom';
 import { tagName, useT } from '../lib/i18n';
 import type { Entry } from '../lib/backend';
 import type { Desk } from '../lib/folders';
-import { drawPdf, FONT_STACK, INK, layout, loadPdfMaker, PAGE, pdfFileName, splitter, type Page, type PdfDoc, type PdfMaker } from '../lib/notes-pdf';
+import { plain } from '../lib/rich';
+import {
+  drawPdf,
+  FONT_STACK,
+  HIGHLIGHT,
+  highlightBox,
+  INK,
+  layout,
+  loadPdfMaker,
+  PAGE,
+  pdfFileName,
+  splitter,
+  underlineY,
+  type Page,
+  type PdfDoc,
+  type PdfMaker,
+} from '../lib/notes-pdf';
+
+const box = (y: number, size: number) => {
+  const b = highlightBox(y, size);
+  return { y: b.y, height: b.h };
+};
 
 /** One page, drawn from the same marks that go into the PDF file. */
 function Sheet({ page }: { page: Page }) {
@@ -14,9 +35,24 @@ function Sheet({ page }: { page: Page }) {
         m.kind === 'rule' ? (
           <line key={i} x1={m.x1} x2={m.x2} y1={m.y} y2={m.y} stroke={INK.rule} strokeWidth={0.6} />
         ) : (
-          <text key={i} x={m.x} y={m.y} fontSize={m.size} fontWeight={m.bold ? 700 : 400} fill={INK[m.ink]} textAnchor={m.align === 'right' ? 'end' : 'start'}>
-            {m.text}
-          </text>
+          <g key={i}>
+            {!!m.highlight && !!m.w && <rect className="pdf-highlight" x={m.x} {...box(m.y, m.size)} width={m.w} fill={HIGHLIGHT} />}
+            <text
+              x={m.x}
+              y={m.y}
+              fontSize={m.size}
+              fontWeight={m.bold ? 700 : 400}
+              fontStyle={m.italic ? 'italic' : undefined}
+              fill={INK[m.ink]}
+              textAnchor={m.align === 'right' ? 'end' : 'start'}
+              xmlSpace="preserve"
+            >
+              {m.text}
+            </text>
+            {!!m.underline && !!m.w && (
+              <line x1={m.x} x2={m.x + m.w} y1={underlineY(m.y, m.size)} y2={underlineY(m.y, m.size)} stroke={INK[m.ink]} strokeWidth={Math.max(0.5, m.size / 18)} />
+            )}
+          </g>
         ),
       )}
     </svg>
@@ -78,7 +114,7 @@ export default function ExportNotes({
     if (!q) return readable;
     // the same search as My notes (tags in either language), and the folder's name too
     return readable.filter((e) =>
-      `${e.subject} ${e.note} ${e.tags.join(' ')} ${e.tags.map((g) => tagName(t, g)).join(' ')} ${folderOf(e.id) ?? ''}`.toLowerCase().includes(q),
+      `${e.subject} ${plain(e.note)} ${e.tags.join(' ')} ${e.tags.map((g) => tagName(t, g)).join(' ')} ${folderOf(e.id) ?? ''}`.toLowerCase().includes(q),
     );
   }, [readable, query, t, folderOf]);
   const chosen = useMemo(

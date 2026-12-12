@@ -419,10 +419,12 @@ function BlockedWords({ onError }: { onError(msg: string): void }) {
 
 /** The blocked words in a note's subject and body, for the warnings under each. */
 export function useBadWords(subject: string, note: string) {
-  return useMemo(() => {
-    const inSubject = findBadWords(subject);
-    const inNote = findBadWords(note);
-    const all = [...inSubject, ...inNote.filter((w) => !inSubject.some((s) => s.toLowerCase() === w.toLowerCase()))];
-    return { inSubject, inNote, all };
-  }, [subject, note]);
+  return useMemo(() => badWords(subject, note), [subject, note]);
+}
+
+export function badWords(subject: string, note: string) {
+  const inSubject = findBadWords(subject);
+  const inNote = findBadWords(note);
+  const all = [...inSubject, ...inNote.filter((w) => !inSubject.some((s) => s.toLowerCase() === w.toLowerCase()))];
+  return { inSubject, inNote, all };
 }

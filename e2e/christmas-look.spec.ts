@@ -148,8 +148,10 @@ test.describe('the landing page', () => {
     await page.screenshot({ path: `${SHOTS}/9-event-revealed.png` });
     await xmas.screenshot({ path: `${SHOTS}/9b-event-revealed-close.png` });
 
-    // its update notice is with the others
-    await expect(page.locator('section#updates .upd-title', { hasText: 'Christmas in Rooted' })).toBeVisible();
+    // its update notice is with the others (in the scroll: the page itself has only the newest three)
+    await page.locator('section#updates').getByRole('button', { name: /^Unroll all \d+ updates$/ }).click();
+    await expect(page.locator('.scroll-update-title', { hasText: 'Christmas in Rooted' })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // and the way in
     await xmas.getByRole('button', { name: /^Join and start winning/ }).click();

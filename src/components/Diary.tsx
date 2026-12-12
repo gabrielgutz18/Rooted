@@ -3,7 +3,9 @@ import { analyze, type Part } from '../lib/analyze';
 import { errorText, tagName, useT, type Strings } from '../lib/i18n';
 import { backend, type Entry, type EntryEdit, type EntryInput } from '../lib/backend';
 import { checkNote, noteLimit, NOTES_PER_DAY, type LimitIssue, type NoteIssue } from '../lib/spam';
-import { BadWordWarning, useBadWords } from './Moderation';
+import { BadWordWarning, badWords, useBadWords } from './Moderation';
+import { confirmQuotes, ownWordsNow, useOwnWords } from '../lib/bible';
+import BibleReader, { BibleIcon } from './BibleReader';
 import { checkBan } from '../lib/ban';
 import { BlessedTag } from './Visitor';
 import { MAX_FOLDERS, newFolderId, type Desk, type DeskOp } from '../lib/folders';
@@ -12,6 +14,9 @@ import { clearDraft, keepDraft, readDraft } from '../lib/draft';
 import { FolderBar, FolderChip, FolderForm, FolderGrid, MoveChooser, NoteGhost } from './Folders';
 import ExportNotes from './ExportNotes';
 import { StarTag } from './Starlight';
+import { NoteEditor, type NoteEditorHandle } from './NoteEditor';
+import { plain } from '../lib/rich';
+import RichText from './RichText';
 
 const partLabel = (t: Strings, p: Part) =>
   p.kind === 'show'
@@ -23,6 +28,9 @@ const partLabel = (t: Strings, p: Part) =>
         : p.kind === 'offtopic'
           ? t.partOffTopic
           : tagName(t, p.label);
+
+/** The longest note. */
+const MAX_NOTE = 20000;
 
 type Problem = { empty: true } | { save: string } | { issue: NoteIssue | LimitIssue } | { bad: string[] };
 
@@ -111,19 +119,47 @@ export function Composer({
     };
   }, []);
 
-  const result = useMemo(() => analyze(subject, note), [subject, note]);
-  const bad = useBadWords(subject, note);
+  // verses added from the Bible aren't the writer's own words (src/lib/bible.ts)
+  // the words without the formatting marks (src/lib/rich.ts)
+  const own = useOwnWords(plain(note));
+  const result = useMemo(() => analyze(subject, own), [subject, own]);
+  const bad = useBadWords(subject, own);
+  const [bible, setBible] = useState(false);
+  const body = useRef<NoteEditorHandle>(null);
+  const [added, setAdded] = useState(0); // counts the verses added, to go on writing under each
+
+  useEffect(() => {
+    if (added) body.current?.focusEnd();
+  }, [added]);
+
+  /** + Note in the Bible: the verse goes under what's written, with room to write below it. */
+  function addVerse(text: string): boolean {
+    const before = note.trimEnd();
+    const next = `${before && `${before}\n\n`}${text}\n\n`;
+    if (next.length > MAX_NOTE) return false;
+    // known as the Bible's before it's in the note, so the points don't jump
+    void confirmQuotes(text).then(() => {
+      setNote(next);
+      setError(null);
+      setBible(false);
+      setAdded((n) => n + 1);
+    });
+    return true;
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!subject.trim() && !note.trim()) return setError({ empty: true });
-    if (bad.all.length) return setError(refuseBadWords(subject, note, bad.all));
-    const next = { subject: subject.trim() || t.prompts[prompt], note: note.trim() };
-    const issue = checkNote(subject, note) ?? noteLimit(entries, next);
-    if (issue) return setError({ issue });
     setBusy(true);
     setError(null);
     try {
+      const own = await ownWordsNow(plain(note));
+      const bad = badWords(subject, own).all;
+      if (bad.length) return setError(refuseBadWords(subject, note, bad));
+      const next = { subject: subject.trim() || t.prompts[prompt], note: note.trim() };
+      const issue = checkNote(subject, own) ?? noteLimit(entries, next);
+      if (issue) return setError({ issue });
+      const result = analyze(subject, own);
       await onSave({ ...next, points: result.points, tags: result.tags });
       clearDraft(userId);
       setSubject('');
@@ -140,10 +176,17 @@ export function Composer({
   }
 
   return (
+    <>
     <form className="px-panel composer" onSubmit={submit}>
       <div className="composer-head">
         <h2 className="panel-title">{t.todaysNote}</h2>
-        <time className="muted stamp">{clockFmt.format(now)}</time>
+        <span className="notes-head-side">
+          <time className="muted stamp">{clockFmt.format(now)}</time>
+          <button type="button" className="btn bible-btn" disabled={busy} onClick={() => setBible(true)}>
+            <BibleIcon />
+            {t.bibleTitle}
+          </button>
+        </span>
       </div>
       <label className="field">
         <span className="field-label">{t.subject}</span>
@@ -159,19 +202,20 @@ export function Composer({
         />
       </label>
       <BadWordWarning words={bad.inSubject} />
-      <label className="field">
-        <span className="field-label">{t.note}</span>
-        <textarea
+      <div className="field">
+        <span className="field-label" aria-hidden="true">{t.note}</span>
+        <NoteEditor
+          ref={body}
           value={note}
-          rows={6}
-          maxLength={20000}
+          label={t.note}
+          maxLength={MAX_NOTE}
           placeholder={t.notePlaceholder}
-          onChange={(e) => {
-            setNote(e.target.value);
+          onChange={(text) => {
+            setNote(text);
             setError(null);
           }}
         />
-      </label>
+      </div>
       <BadWordWarning words={bad.inNote} />
 
       <div className="analysis" aria-live="polite">
@@ -201,6 +245,9 @@ export function Composer({
         </button>
       </div>
     </form>
+    {/* outside the form: pressing Go in the Bible must not save the note */}
+    {bible && <BibleReader onAdd={addVerse} onClose={() => setBible(false)} />}
+    </>
   );
 }
 
@@ -218,31 +265,28 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
   const [note, setNote] = useState(entry.note);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Problem | null>(null);
-  const body = useRef<HTMLTextAreaElement>(null);
-  const bad = useBadWords(subject, note);
-
-  useEffect(() => {
-    const el = body.current;
-    if (!el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, []);
+  const bad = useBadWords(subject, useOwnWords(plain(note)));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!subject.trim() && !note.trim()) return setError({ empty: true });
-    if (bad.all.length) return setError(refuseBadWords(subject, note, bad.all));
-    const issue = checkNote(subject, note);
-    if (issue) return setError({ issue });
-    const next = { subject: subject.trim() || entry.subject, note: note.trim() };
-    if (next.subject === entry.subject && next.note === entry.note) return onCancel(); // nothing changed
     setBusy(true);
     setError(null);
-    try {
-      await onSave({ ...next, tags: analyze(next.subject, next.note).tags });
-    } catch (err) {
-      setError(saveError(err));
+    const own = await ownWordsNow(plain(note));
+    const stop = (problem: Problem) => {
+      setError(problem);
       setBusy(false);
+    };
+    const bad = badWords(subject, own).all;
+    if (bad.length) return stop(refuseBadWords(subject, note, bad));
+    const issue = checkNote(subject, own);
+    if (issue) return stop({ issue });
+    const next = { subject: subject.trim() || entry.subject, note: note.trim() };
+    if (next.subject === entry.subject && next.note === entry.note) return onCancel(); // nothing changed
+    try {
+      await onSave({ ...next, tags: analyze(next.subject, own).tags });
+    } catch (err) {
+      stop(saveError(err));
       afterSaveError();
     }
   }
@@ -270,20 +314,20 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
         />
       </label>
       <BadWordWarning words={bad.inSubject} />
-      <label className="field">
-        <span className="field-label">{t.note}</span>
-        <textarea
-          ref={body}
+      <div className="field">
+        <span className="field-label" aria-hidden="true">{t.note}</span>
+        <NoteEditor
+          autoFocus
           value={note}
-          rows={6}
-          maxLength={20000}
+          label={t.note}
+          maxLength={MAX_NOTE}
           placeholder={t.notePlaceholder}
-          onChange={(e) => {
-            setNote(e.target.value);
+          onChange={(text) => {
+            setNote(text);
             setError(null);
           }}
         />
-      </label>
+      </div>
       <BadWordWarning words={bad.inNote} />
       {error && (
         <p className="form-error" role="alert">
@@ -391,7 +435,7 @@ export function Notes({
     // not searching: the notes in the open folder, or the ones on the desktop
     if (!q) return filing ? entries.filter((e) => (placed[e.id] ?? null) === (current?.id ?? null)) : entries;
     // searching looks through every note, in every folder; tags match in either language
-    return entries.filter((e) => `${e.subject} ${e.note} ${e.tags.join(' ')} ${e.tags.map((g) => tagName(t, g)).join(' ')}`.toLowerCase().includes(q));
+    return entries.filter((e) => `${e.subject} ${plain(e.note)} ${e.tags.join(' ')} ${e.tags.map((g) => tagName(t, g)).join(' ')}`.toLowerCase().includes(q));
   }, [entries, query, t, filing, placed, current]);
   const waiting = entries.filter((e) => e.pending).length;
 
@@ -527,7 +571,11 @@ export function Notes({
                   {stampFmt.format(new Date(e.created_at))}
                 </time>
                 {e.locked && <p className="muted small">{t.lockedNoteBody}</p>}
-                {e.note && <p className={`note-body ${long && !expanded ? 'is-clamped' : ''}`}>{e.note}</p>}
+                {e.note && (
+                  <div className={`note-body rich-text ${long && !expanded ? 'is-clamped' : ''}`}>
+                    <RichText text={e.note} />
+                  </div>
+                )}
                 {moveAsk === e.id && desk && (
                   <MoveChooser
                     desk={desk}

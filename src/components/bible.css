@@ -1,0 +1,118 @@
+/* The Bible, opened from Today's note (BibleReader.tsx) */
+/* the button that opens it: the picture and the word */
+.btn.bible-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 8px;
+}
+/* (.picker too: styles.css comes later and would win) */
+.picker.bible {
+  width: min(680px, calc(100% - 32px));
+  height: calc(100vh - 40px);
+  height: calc(100dvh - 40px);
+  max-height: 860px;
+  overflow: hidden;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.bible-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bible-bar select {
+  margin: 2px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--input-bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.bible-book {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.bible-find {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+}
+.bible-find .search {
+  flex: 1;
+  min-width: 0;
+}
+.bible-page {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 2px;
+  background: var(--input-bg);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.bible-verse {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+}
+.bible-verse b {
+  color: var(--accent);
+  font-size: 14px;
+}
+.bible-verse:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.bible-verse[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+@media (hover: hover) {
+  .bible-verse[aria-pressed='false']:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+}
+.bible-turn {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+}
+.bible-status {
+  padding: 24px 16px;
+  text-align: center;
+}
+.bible-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  min-height: 44px;
+}
+.bible-foot .form-error {
+  flex: 1 1 100%;
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .picker.bible {
+    width: calc(100% - 6px);
+    height: calc(100vh - 6px);
+    height: calc(100dvh - 6px);
+    max-height: none;
+    padding: 12px;
+    gap: 10px;
+  }
+}
