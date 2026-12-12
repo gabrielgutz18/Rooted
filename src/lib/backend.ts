@@ -486,6 +486,35 @@ function cloud(): Backend {
     }
   }
 
+  /**
+   * Notes the admin left for this member (member_notices): the database can't write into a locked
+   * diary, so they're locked here with this member's own key, saved as normal notes (on the day and
+   * with the points the admin gave), and the waiting copy is removed. Never fails the notes loading.
+   */
+  async function deliverNotices(key: CryptoKey, have: Set<string>): Promise<Row[]> {
+    const done: Row[] = [];
+    try {
+      const { data, error } = await sb.from('member_notices').select('id, subject, note, day, points').order('day');
+      if (error || !data?.length) return done;
+      for (const n of data as { id: string; subject: string; note: string; day: string; points: number }[]) {
+        if (!have.has(n.id)) {
+          const input = { subject: n.subject, note: n.note, points: n.points, tags: [] as string[] };
+          const row = { id: n.id, points: n.points, subject: LOCKED_SUBJECT, note: '', tags: [], sealed: await vault.seal(key, n.id, input), created_at: n.day };
+          const { data: saved, error: e } = await sb.from('entries').insert(row).select(E).single();
+          if (e) {
+            if (e.code !== '23505') continue; // tried again next time the notes load
+          } else if (saved) {
+            done.push(saved as Row);
+          }
+        }
+        await sb.from('member_notices').delete().eq('id', n.id);
+      }
+    } catch {
+      /* the notices migration isn't run, or the connection dropped */
+    }
+    return done;
+  }
+
   // Until the tree-choice and usernames migrations have been run there are no `tree` and
   // `username` columns; fall back to the older columns so the app keeps working (everyone
   // shows as an oak, and nobody is asked for a username).
@@ -676,7 +705,9 @@ function cloud(): Backend {
       }
       const old = rows.filter((r) => !r.sealed);
       if (old.length) void lockOld(key, old);
-      return Promise.all(rows.map((r) => openRow(key, r)));
+      const arrived = await deliverNotices(key, new Set(rows.map((r) => r.id)));
+      if (arrived.length) rows.push(...arrived);
+      return Promise.all(rows.sort((x, y) => y.created_at.localeCompare(x.created_at)).map((r) => openRow(key, r)));
     },
     async addEntry(input, keep) {
       const key = await noteKey();
@@ -955,6 +986,8 @@ interface LocalDB {
   released?: Release[];
   /** the Christmas event: each person's days logged in (YYYY-MM-DD), by user id */
   checkIns?: Record<string, string[]>;
+  /** notes the admin left for someone, delivered into their diary when they open the app */
+  notices?: { id: string; user_id: string; subject: string; note: string; day: string; points: number }[];
   /** the Christmas event: the items each person has claimed, by user id */
   owned?: Record<string, string[]>;
   /** blocked words someone tried to save, for the admin */
@@ -1156,6 +1189,12 @@ function local(): Backend {
     async listEntries() {
       const db = read();
       const id = me(db);
+      const waiting = (db.notices ?? []).filter((n) => n.user_id === id);
+      if (waiting.length) {
+        for (const n of waiting) db.entries.push({ id: n.id, user_id: id, subject: n.subject, note: n.note, points: n.points, tags: [], created_at: n.day });
+        db.notices = (db.notices ?? []).filter((n) => n.user_id !== id);
+        write(db);
+      }
       return db.entries
         .filter((e) => e.user_id === id)
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
