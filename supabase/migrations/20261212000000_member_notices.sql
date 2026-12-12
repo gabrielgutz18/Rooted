@@ -4,7 +4,7 @@
 -- the member's own key, saves them as a normal note on the day given, and removes the row.
 -- Only that member can read their row, and nobody else ever sees it.
 --
--- It also restores rinurin's streak: she missed 10 Dec, so the note below waits for her and, the
+-- It also restores rinurin's streak: she missed 11 Dec, so the note below waits for her and, the
 -- moment she opens the app, lands on that day (5 points), which fills the gap.
 --
 -- Run after the earlier migrations (SQL Editor -> paste -> Run). Safe to run twice.
@@ -44,15 +44,18 @@ notify pgrst, 'reload schema';
 do $$
 declare
   rin constant uuid := 'c7d36388-3542-468d-88e1-724a3ff227a3';
-  missed constant timestamptz := '2026-12-10 12:00:00+08';
+  missed constant timestamptz := '2026-12-11 12:00:00+08';
 begin
   if not exists (select 1 from public.profiles where id = rin) then
     raise exception 'No member with that id';
   end if;
   -- the note that waits for her (once)
-  if not exists (select 1 from public.member_notices where id = 'c7d36388-0000-4000-8000-000000121001') then
+  -- (if it was queued for another day before, it moves to the right one; once she has opened the
+  -- app it is gone from here, and this adds nothing)
+  if not exists (select 1 from public.entries where id = 'c7d36388-0000-4000-8000-000000121001') then
     insert into public.member_notices (id, user_id, subject, note, day, points)
-    values ('c7d36388-0000-4000-8000-000000121001', rin, '🔒 Locked note', 'Dont forget your streak next time :D', missed, 5);
+    values ('c7d36388-0000-4000-8000-000000121001', rin, '🔒 Locked note', 'Dont forget your streak next time :D', missed, 5)
+    on conflict (id) do update set day = excluded.day;
   end if;
 end;
 $$;
