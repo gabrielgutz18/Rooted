@@ -107,7 +107,7 @@ test.describe('on a computer', () => {
     await open(page, [GRACE, MARK, JOY, ANA], 10);
     await expect(page.locator('.side-brand')).toContainText('Grace');
     await expect(page.getByRole('group', { name: /Daily streak: 23 days/ })).toBeVisible();
-    await expect(page.locator('.friend')).toHaveCount(3);
+    await expect(page.locator('.friend')).toHaveCount(4); // the three friends, and you
     await settle(page);
     await shoot(page, 'app-desktop');
   });

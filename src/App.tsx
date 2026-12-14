@@ -895,6 +895,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const points = useMemo(() => (open ? entries.reduce((s, e) => s + e.points, 0) : (me?.points ?? 0)), [open, entries, me]);
   const myDays = useMemo(() => (open ? dayStats(entries) : lockedDays), [open, entries, lockedDays]);
   const friends = useMemo(() => people.filter((p) => p.id !== userId), [people, userId]);
+  // you, as you are now: your points and notes from this device, not the copy in `people` (fetched
+  // once, so behind your latest note, and maybe without you at all past its 500 people)
+  const mine = useMemo(() => (me ? { ...me, points, entry_count: open ? entries.length : me.entry_count } : null), [me, points, open, entries.length]);
+  // the Friends list, you among them by points, so you can see where you stand
+  const ranked = useMemo(() => (mine ? [...friends, mine].sort((a, b) => b.points - a.points) : friends), [friends, mine]);
   const myStreak = useMemo(() => dayStreak(myDays), [myDays]);
   const today = dayKey(new Date());
   // Jesus visiting your tree: the note written now grows it 3× (needs the notes, to know if
@@ -1101,7 +1106,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       <aside id="side-menu" className={`side ${menuOpen ? 'is-open' : ''}`}>
         <div className="side-brand">
           <h1 className="brand-title">Rooted</h1>
-          <p className="muted small side-me" {...(me ? profileCard.bind({ ...me, points, entry_count: open ? entries.length : me.entry_count }) : {})}>
+          <p className="muted small side-me" {...(mine ? profileCard.bind(mine) : {})}>
             {me && <Avatar value={me.avatar} name={me.display_name} />}
             {me && <StatusDot id={me.id} />}
             {me?.display_name ?? '…'}
@@ -1332,27 +1337,33 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
             </nav>
             <h2 className="side-title">{t.friends}</h2>
             <ul className="friend-list">
-              {friends.length === 0 && <li className="muted small friend-empty">{t.noFriends}</li>}
-              {friends.map((p) => {
+              {ranked.map((p, i) => {
                 const cover = coverOf(p) ?? null; // their profile cover, behind them
+                const self = p.id === userId; // you, ranked among your friends: a click takes you home
                 return (
                 <li key={p.id}>
-                  <button {...profileCard.bind(p)} className={`friend ${visiting?.id === p.id ? 'is-on' : ''} ${cover ? 'has-cover' : ''}`} onClick={() => go({ kind: 'visit', profile: p })}>
+                  <button
+                    {...profileCard.bind(p)}
+                    className={`friend ${self ? 'is-me' : ''} ${visiting?.id === p.id ? 'is-on' : ''} ${cover ? 'has-cover' : ''}`}
+                    onClick={() => go(self ? { kind: 'home' } : { kind: 'visit', profile: p })}
+                  >
                     {cover && <Cover id={cover} className="cover-behind" />}
                     <Avatar value={p.avatar} name={p.display_name} />
                     <span className="friend-name">
                       {p.display_name}
                       <VerifiedBadge show={p.is_admin} />
+                      {self && <span className="friend-you">{t.you}</span>}
                     </span>
                     <ChurchLine church={p.church} />
                     <span className="friend-meta">
-                      {t.species[speciesOf(p.tree).id].name} · {t.stages[stageFor(p.points).index]} · {p.points}
+                      <b className="friend-rank">#{i + 1}</b> · {t.species[speciesOf(p.tree).id].name} · {t.stages[stageFor(p.points).index]} · {p.points}
                     </span>
                     <StatusDot id={p.id} />
                   </button>
                 </li>
                 );
               })}
+              {friends.length === 0 && <li className="muted small friend-empty">{t.noFriends}</li>}
             </ul>
           </>
         )}

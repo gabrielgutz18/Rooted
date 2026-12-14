@@ -26,7 +26,7 @@ async function open(page: Page, hour: number) {
   });
   await page.goto(`/?hour=${hour}`);
   await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
-  await expect(page.locator('#side-menu .friend.has-cover')).toHaveCount(3);
+  await expect(page.locator('#side-menu .friend.has-cover')).toHaveCount(4); // the three friends, and you (Grace has one too)
 }
 
 /** The menu and the card beside it, together. */
