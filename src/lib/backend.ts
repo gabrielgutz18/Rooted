@@ -131,6 +131,44 @@ export interface MyBan {
   appealsLeft: number;
 }
 
+/** A member asking the admin to send their recovery key back (20261214000000_recovery_backup_and_support.sql). */
+export interface RecoveryRequest {
+  id: string;
+  user_id: string;
+  status: 'pending' | 'sent' | 'declined';
+  created_at: string;
+  decided_at: string | null;
+  /** for the admin's list */
+  display_name?: string;
+  username?: string | null;
+}
+
+/** One message in a member's conversation with the admin ("Contact developer"). */
+export interface SupportMessage {
+  id: string;
+  /** whose conversation it is (also on the admin's replies) */
+  member_id: string;
+  from_admin: boolean;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+/** For the admin's inbox: one member's conversation. */
+export interface SupportThread {
+  member_id: string;
+  display_name: string;
+  username: string | null;
+  last: SupportMessage;
+  /** messages from the member the admin hasn't read */
+  unread: number;
+}
+
+export const NEEDS_SUPPORT =
+  'Recovery requests and messages need the latest database update (supabase/migrations/20261214000000_recovery_backup_and_support.sql). Run it in the SQL Editor.';
+const SUPPORT_LIMIT = 2000;
+export const BAD_MESSAGE = 'Write a message, up to 2000 characters.';
+
 /** Appeals one ban takes (the database holds the same number: 20261202000000_moderation.sql). */
 export const APPEALS_PER_BAN = 3;
 
@@ -209,6 +247,29 @@ export interface Backend {
   startOver(password: string): Promise<{ recoveryKey: string }>;
   /** A new recovery key (the old one stops working). */
   newRecoveryKey(password: string): Promise<string>;
+  /** Your latest request for the admin to send your recovery key, or null. */
+  myRecoveryRequest(): Promise<RecoveryRequest | null>;
+  /** Ask the admin to send your recovery key back (once; asking again while it waits does nothing). */
+  requestRecoveryKey(): Promise<void>;
+  /** The recovery key the admin sent you, waiting to be used, or null. */
+  deliveredRecoveryKey(): Promise<string | null>;
+  /** Admin only: which members have a kept recovery key (ids, never the keys). */
+  adminRecoveryBackups(): Promise<string[]>;
+  /** Admin only: members' requests, waiting ones first. */
+  adminRecoveryRequests(): Promise<RecoveryRequest[]>;
+  /** Admin only: hands a member their kept key, readable only by them (it never reaches this screen). */
+  adminSendRecoveryKey(userId: string): Promise<void>;
+  adminDeclineRecovery(requestId: string): Promise<void>;
+  /** Your conversation with the admin, oldest first; the admin passes whose. */
+  supportMessages(memberId?: string): Promise<SupportMessage[]>;
+  /** Writes to the admin; the admin passes whose conversation to reply in. */
+  sendSupportMessage(body: string, memberId?: string): Promise<SupportMessage>;
+  /** Admin only: every member's conversation, newest first. */
+  supportThreads(): Promise<SupportThread[]>;
+  /** Marks the other side's messages read (the admin passes whose conversation). */
+  markSupportRead(memberId?: string): Promise<void>;
+  /** Messages waiting to be read: the admin's replies for a member, every member's for the admin. */
+  supportUnread(): Promise<number>;
   /** Tell the admin someone tried to save blocked words. Best effort: never throws. */
   reportWords(report: { subject: string; note: string; words: string[] }): Promise<void>;
   /** Whether you're banned. null: not banned (or the update isn't run yet). */
@@ -328,6 +389,7 @@ function cloud(): Backend {
   const E = 'id, subject, note, points, tags, created_at, sealed';
   const K = 'salt, iterations, wrapped, recovery_salt, recovery';
   const S = 'entry_id, subject, note, tags, points, written_at, shared_at';
+  const M = 'id, member_id, from_admin, body, created_at, read_at';
   /** Missing table or column (a migration that hasn't been run yet). */
   const missing = (e: PostgrestError) => ['42703', '42P01', 'PGRST204', 'PGRST205'].includes(e.code);
   type Row = Omit<Entry, 'pending' | 'locked'> & { sealed: string | null };
@@ -416,9 +478,32 @@ function cloud(): Backend {
   async function saveResetCheck(userId: string, recoveryKey: string) {
     try {
       const check_hash = await vault.resetCheckHash(recoveryKey);
-      await sb.from('reset_checks').upsert({ user_id: userId, check_hash, updated_at: new Date().toISOString() });
+      const { error } = await sb.from('reset_checks').upsert({ user_id: userId, check_hash, updated_at: new Date().toISOString() });
+      // the server only keeps a key that matches the reset check, so that goes first
+      if (!error) await backupRecoveryKey(recoveryKey);
     } catch {
       /* offline, or the usernames migration isn't run yet */
+    }
+  }
+
+  /**
+   * Keeps a locked copy of this recovery key on the server, so the admin can send it back if
+   * it's lost (supabase/functions/account). Best effort: never throws.
+   */
+  async function backupRecoveryKey(recoveryKey: string) {
+    try {
+      await account({ action: 'backup-recovery', code: recoveryKey });
+    } catch {
+      /* offline, the function isn't updated, or its secret isn't set */
+    }
+  }
+
+  /** The key the admin sent has done its job: remove it. Best effort. */
+  async function clearDelivery(userId: string) {
+    try {
+      await sb.from('recovery_deliveries').delete().eq('user_id', userId);
+    } catch {
+      /* it's cleared next time */
     }
   }
 
@@ -611,6 +696,7 @@ function cloud(): Backend {
         try {
           // the same key reopens the notes, locked from now on with the new password
           await reopenWithRecovery(data.user.id, recoveryKey, password);
+          await backupRecoveryKey(recoveryKey);
         } catch {
           /* the unlock screen takes it from here */
         }
@@ -875,6 +961,7 @@ function cloud(): Backend {
       await checkPassword(password);
       await reopenWithRecovery(id, recoveryKey, password);
       await saveResetCheck(id, recoveryKey); // older keys: from now on this one resets the password too
+      await clearDelivery(id);
     },
     async startOver(password) {
       const { id } = await me();
@@ -899,6 +986,109 @@ function cloud(): Backend {
       await saveKeyRow(id, made.update, false);
       await saveResetCheck(id, made.recoveryKey); // the old key stops resetting the password too
       return made.recoveryKey;
+    },
+    async myRecoveryRequest() {
+      const { id } = await me();
+      const { data, error } = await sb
+        .from('recovery_requests')
+        .select('id, user_id, status, created_at, decided_at')
+        .eq('user_id', id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) {
+        if (missing(error)) return null;
+        throw error;
+      }
+      return (data as RecoveryRequest | null) ?? null;
+    },
+    async requestRecoveryKey() {
+      const { id } = await me();
+      const { error } = await sb.from('recovery_requests').insert({ user_id: id });
+      if (error && error.code !== '23505') throw missing(error) ? new Error(NEEDS_SUPPORT) : error; // 23505: already waiting
+    },
+    async deliveredRecoveryKey() {
+      const { id } = await me();
+      const { data, error } = await sb.from('recovery_deliveries').select('code').eq('user_id', id).maybeSingle();
+      if (error) {
+        if (missing(error)) return null;
+        throw error;
+      }
+      return (data as { code: string } | null)?.code ?? null;
+    },
+    async adminRecoveryBackups() {
+      return (await account<{ users: string[] }>({ action: 'admin-backups' })).users;
+    },
+    async adminRecoveryRequests() {
+      const { data, error } = await sb
+        .from('recovery_requests')
+        .select('id, user_id, status, created_at, decided_at, profiles(display_name, username)')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw missing(error) ? new Error(NEEDS_SUPPORT) : error;
+      type R = RecoveryRequest & { profiles: { display_name: string; username: string | null } | null };
+      const all = ((data ?? []) as unknown as R[]).map(({ profiles: p, ...r }) => ({ ...r, display_name: p?.display_name ?? '—', username: p?.username ?? null }));
+      return [...all.filter((r) => r.status === 'pending'), ...all.filter((r) => r.status !== 'pending')];
+    },
+    async adminSendRecoveryKey(userId) {
+      await account({ action: 'admin-send-recovery', user_id: userId });
+    },
+    async adminDeclineRecovery(requestId) {
+      const { error } = await sb
+        .from('recovery_requests')
+        .update({ status: 'declined', decided_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('status', 'pending');
+      if (error) throw missing(error) ? new Error(NEEDS_SUPPORT) : error;
+    },
+    async supportMessages(memberId) {
+      const who = memberId ?? (await me()).id;
+      const { data, error } = await sb
+        .from('support_messages')
+        .select(M)
+        .eq('member_id', who)
+        .order('created_at', { ascending: true })
+        .limit(500);
+      if (error) throw missing(error) ? new Error(NEEDS_SUPPORT) : error;
+      return (data ?? []) as SupportMessage[];
+    },
+    async sendSupportMessage(body, memberId) {
+      const text = body.trim();
+      if (!text || text.length > SUPPORT_LIMIT) throw new Error(BAD_MESSAGE);
+      const row = memberId ? { member_id: memberId, from_admin: true, body: text } : { member_id: (await me()).id, from_admin: false, body: text };
+      const { data, error } = await sb.from('support_messages').insert(row).select(M).single();
+      if (error) throw missing(error) ? new Error(NEEDS_SUPPORT) : error;
+      return data as SupportMessage;
+    },
+    async supportThreads() {
+      const { data, error } = await sb
+        .from('support_messages')
+        .select(`${M}, profiles(display_name, username)`)
+        .order('created_at', { ascending: false })
+        .limit(2000);
+      if (error) throw missing(error) ? new Error(NEEDS_SUPPORT) : error;
+      type R = SupportMessage & { profiles: { display_name: string; username: string | null } | null };
+      return threadsOf(((data ?? []) as unknown as R[]).map(({ profiles: p, ...m }) => ({ ...m, display_name: p?.display_name ?? '—', username: p?.username ?? null })));
+    },
+    async markSupportRead(memberId) {
+      const who = memberId ?? (await me()).id;
+      const { error } = await sb
+        .from('support_messages')
+        .update({ read_at: new Date().toISOString() })
+        .eq('member_id', who)
+        .eq('from_admin', !memberId) // a member reads the admin's replies; the admin reads the member's
+        .is('read_at', null);
+      if (error && !missing(error)) throw error;
+    },
+    async supportUnread() {
+      const user = await me();
+      const { data: p } = await sb.from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
+      const admin = !!(p as { is_admin?: boolean } | null)?.is_admin;
+      let q = sb.from('support_messages').select('id', { count: 'exact', head: true }).is('read_at', null).eq('from_admin', !admin);
+      if (!admin) q = q.eq('member_id', user.id);
+      const { count, error } = await q;
+      if (error) return 0; // before the update: nothing waiting
+      return count ?? 0;
     },
     async reportWords({ subject, note, words }) {
       try {
@@ -972,6 +1162,17 @@ function cloud(): Backend {
   };
 }
 
+/** Messages (newest first, with the member's name) grouped into conversations, newest first. */
+function threadsOf(rows: (SupportMessage & { display_name: string; username: string | null })[]): SupportThread[] {
+  const out = new Map<string, SupportThread>();
+  for (const { display_name, username, ...m } of rows) {
+    const t = out.get(m.member_id) ?? { member_id: m.member_id, display_name, username, last: m, unread: 0 };
+    if (!m.from_admin && !m.read_at) t.unread++;
+    out.set(m.member_id, t);
+  }
+  return [...out.values()];
+}
+
 // ---------------- local ----------------
 
 interface LocalDB {
@@ -997,6 +1198,8 @@ interface LocalDB {
   appeals?: Omit<BanAppeal, 'display_name' | 'username' | 'banned'>[];
   /** the admin's changes to the blocked words (until then, src/lib/blocked-words.local.json) */
   blockedWords?: BlockedWord[];
+  /** members' conversations with the admin, oldest first */
+  support?: SupportMessage[];
 }
 
 const KEY = 'rooted.v2';
@@ -1321,6 +1524,66 @@ function local(): Backend {
     },
     async newRecoveryKey() {
       throw new Error('Trial mode keeps notes in this browser only.');
+    },
+    // Trial mode keeps no recovery keys (notes never leave this browser).
+    async myRecoveryRequest() {
+      return null;
+    },
+    async requestRecoveryKey() {
+      throw new Error('Trial mode keeps notes in this browser only.');
+    },
+    async deliveredRecoveryKey() {
+      return null;
+    },
+    async adminRecoveryBackups() {
+      return [];
+    },
+    async adminRecoveryRequests() {
+      return [];
+    },
+    async adminSendRecoveryKey() {
+      throw new Error('Trial mode keeps notes in this browser only.');
+    },
+    async adminDeclineRecovery() {},
+    async supportMessages(memberId) {
+      const db = read();
+      if (memberId) admin(db);
+      const who = memberId ?? me(db);
+      return (db.support ?? []).filter((m) => m.member_id === who);
+    },
+    async sendSupportMessage(body, memberId) {
+      const db = read();
+      if (memberId) admin(db);
+      const text = body.trim();
+      if (!text || text.length > SUPPORT_LIMIT) throw new Error(BAD_MESSAGE);
+      const msg: SupportMessage = { id: uid(), member_id: memberId ?? me(db), from_admin: !!memberId, body: text, created_at: new Date().toISOString(), read_at: null };
+      db.support = [...(db.support ?? []), msg];
+      write(db);
+      return msg;
+    },
+    async supportThreads() {
+      const db = read();
+      admin(db);
+      return threadsOf(
+        [...(db.support ?? [])].reverse().map((m) => {
+          const w = who(db, m.member_id);
+          return { ...m, display_name: w.display_name, username: w.username };
+        }),
+      );
+    },
+    async markSupportRead(memberId) {
+      const db = read();
+      if (memberId) admin(db);
+      const whose = memberId ?? me(db);
+      const now = new Date().toISOString();
+      for (const m of db.support ?? []) if (m.member_id === whose && m.from_admin === !memberId && !m.read_at) m.read_at = now;
+      write(db);
+    },
+    async supportUnread() {
+      const db = read();
+      const id = me(db);
+      const isAdmin = !!db.users.find((u) => u.id === id)?.is_admin;
+      return (db.support ?? []).filter((m) => !m.read_at && (isAdmin ? !m.from_admin : m.member_id === id && m.from_admin)).length;
     },
     async reportWords({ subject, note, words }) {
       try {

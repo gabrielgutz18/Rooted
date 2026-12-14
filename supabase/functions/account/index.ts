@@ -5,6 +5,14 @@
 //   change-username  a member swaps their username for another, like a handle (signed in)
 //   reset            forgot password: a new one, for whoever holds the recovery key (signed out)
 //   admin-reset      the admin gives a member a new random password (admin only)
+//   backup-recovery  keeps a locked copy of the member's recovery key (signed in)
+//   admin-backups    which members have a kept recovery key, never the keys (admin only)
+//   admin-send-recovery  hands a member their kept key, readable only by them (admin only)
+//
+// The kept recovery keys are locked with RECOVERY_ESCROW_KEY, a secret only this function has.
+// Make one (32 random bytes, base64) and set it once, before deploying:
+//   npx supabase secrets set RECOVERY_ESCROW_KEY=$(openssl rand -base64 32) --project-ref <your-project-ref>
+// Keep a copy of it somewhere safe: without it the kept keys can't be unlocked.
 //
 // Deploy with the gateway's JWT check off (it checks the caller itself, and the project's
 // publishable key isn't a JWT):
@@ -183,6 +191,133 @@ async function reset(body: Record<string, unknown>) {
   return reply(200, { ok: true });
 }
 
+// ---------------- kept recovery keys ----------------
+// The same reading of a recovery key as src/lib/vault.ts (Crockford base32, 32 characters).
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function readRecoveryKey(text: string): Uint8Array<ArrayBuffer> | null {
+  const clean = text.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  if (clean.length !== 32 || /U/.test(clean)) return null;
+  const out = new Uint8Array(20);
+  let bits = 0;
+  let value = 0;
+  let i = 0;
+  for (const ch of clean) {
+    value = (value << 5) | B32.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) {
+      out[i++] = (value >>> (bits - 8)) & 255;
+      bits -= 8;
+    }
+  }
+  return out;
+}
+
+/** The key written the one way the app shows it: XXXX-XXXX-… */
+function tidyRecoveryKey(text: string): string {
+  const clean = text.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
+  return clean.match(/.{4}/g)!.join('-');
+}
+
+function toB64(bytes: Uint8Array<ArrayBuffer>): string {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+/** The same value as vault.resetCheckHash: proves a key is this member's without storing it. */
+async function resetCheckHash(code: Uint8Array<ArrayBuffer>): Promise<string> {
+  const base = await crypto.subtle.importKey('raw', code, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode('rooted reset v1') }, base, 256);
+  return sha256Hex(new Uint8Array(bits));
+}
+
+const NO_BACKUP_SECRET = "Keeping recovery keys isn't set up on the server yet (RECOVERY_ESCROW_KEY).";
+
+async function escrowKey(): Promise<CryptoKey | null> {
+  const raw = fromB64(Deno.env.get('RECOVERY_ESCROW_KEY') ?? '');
+  if (!raw || raw.length !== 32) return null;
+  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+// The member's id is mixed in, so a copy moved onto another account won't open.
+const escrowLabel = (userId: string) => enc.encode(`rooted:escrow:${userId}`);
+
+/** A member's app keeps its recovery key here: only one that really is theirs (it must match their reset check). */
+async function backupRecovery(req: Request, body: Record<string, unknown>) {
+  const user = await caller(req);
+  if (!user) return fail(401, 'Not signed in');
+  const code = readRecoveryKey(String(body.code ?? ''));
+  if (!code) return fail(400, 'A recovery key has 32 letters and numbers, like ABCD-EFGH-… — check it and try again.');
+  const key = await escrowKey();
+  if (!key) return fail(503, NO_BACKUP_SECRET);
+
+  const { data: row, error } = await admin.from('reset_checks').select('check_hash').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  if (!row || !same(await resetCheckHash(code), row.check_hash)) return fail(400, "That recovery key doesn't match this account.");
+
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const text = enc.encode(tidyRecoveryKey(String(body.code)));
+  const locked = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: escrowLabel(user.id) }, key, text));
+  const both = new Uint8Array(iv.length + locked.length);
+  both.set(iv);
+  both.set(locked, iv.length);
+  const { error: e2 } = await admin
+    .from('recovery_escrow')
+    .upsert({ user_id: user.id, sealed: `v1.${toB64(both)}`, updated_at: new Date().toISOString() });
+  if (e2) throw e2;
+  return reply(200, { ok: true });
+}
+
+async function isAdmin(req: Request) {
+  const user = await caller(req);
+  if (!user) return null;
+  const { data: me, error } = await admin.from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
+  if (error) throw error;
+  return me?.is_admin ? user : null;
+}
+
+/** Which members have a kept recovery key (their ids only). */
+async function adminBackups(req: Request) {
+  if (!(await isAdmin(req))) return fail(403, 'Admins only');
+  const { data, error } = await admin.from('recovery_escrow').select('user_id');
+  if (error) throw error;
+  return reply(200, { users: (data ?? []).map((r: { user_id: string }) => r.user_id) });
+}
+
+/**
+ * Unlocks a member's kept key and leaves it where only their app can read it. The key is never
+ * in the reply, so the admin's screen can't show it.
+ */
+async function adminSendRecovery(req: Request, body: Record<string, unknown>) {
+  if (!(await isAdmin(req))) return fail(403, 'Admins only');
+  const target = String(body.user_id ?? '');
+  const key = await escrowKey();
+  if (!key) return fail(503, NO_BACKUP_SECRET);
+  const { data: row, error } = await admin.from('recovery_escrow').select('sealed').eq('user_id', target).maybeSingle();
+  if (error) throw error;
+  if (!row) return fail(404, "There's no kept recovery key for this member. They need their own copy, or to start over.");
+
+  let code: string;
+  try {
+    const bytes = fromB64(String(row.sealed).slice(3))!;
+    const text = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: escrowLabel(target) }, key, bytes.slice(12));
+    code = dec.decode(text);
+  } catch {
+    return fail(500, "The kept recovery key couldn't be unlocked (was RECOVERY_ESCROW_KEY changed?).");
+  }
+  const { error: e2 } = await admin.from('recovery_deliveries').upsert({ user_id: target, code, created_at: new Date().toISOString() });
+  if (e2) throw e2;
+  await admin
+    .from('recovery_requests')
+    .update({ status: 'sent', decided_at: new Date().toISOString() })
+    .eq('user_id', target)
+    .eq('status', 'pending');
+  return reply(200, { ok: true });
+}
+
 async function adminReset(req: Request, body: Record<string, unknown>) {
   const user = await caller(req);
   if (!user) return fail(401, 'Not signed in');
@@ -217,6 +352,12 @@ Deno.serve(async (req) => {
         return await reset(body);
       case 'admin-reset':
         return await adminReset(req, body);
+      case 'backup-recovery':
+        return await backupRecovery(req, body);
+      case 'admin-backups':
+        return await adminBackups(req);
+      case 'admin-send-recovery':
+        return await adminSendRecovery(req, body);
       default:
         return fail(400, 'Unknown action');
     }

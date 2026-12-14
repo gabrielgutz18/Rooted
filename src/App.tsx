@@ -55,6 +55,7 @@ import { useVisitText } from './components/Visitor';
 import { applyOp, applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
 import { useProfileCard } from './components/ProfileCard';
 import { Banned, Moderation, ModerationAlert, useModerationCount } from './components/Moderation';
+import { Inbox, RecoveryRequests, Support, useSupportUnread } from './components/Support';
 import { checkBan, forgetBan, useBan } from './lib/ban';
 import { loadBlockedWords } from './lib/blocked-words';
 
@@ -164,7 +165,7 @@ export default function App() {
   );
 }
 
-type View = { kind: 'home' } | { kind: 'visit'; profile: Profile } | { kind: 'admin' } | { kind: 'moderation' };
+type View = { kind: 'home' } | { kind: 'visit'; profile: Profile } | { kind: 'admin' } | { kind: 'moderation' } | { kind: 'support' } | { kind: 'inbox' };
 
 function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const t = useT();
@@ -191,6 +192,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [shareFocus, setShareFocus] = useState(0); // "Change" on your pinned note opens it in your profile
   const [menuOpen, setMenuOpen] = useState(false);
   const moderation = useModerationCount(!!me?.is_admin);
+  const support = useSupportUnread(!!me);
   const [picking, setPicking] = useState(false);
   const [installHelp, setInstallHelp] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
@@ -1078,7 +1080,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   }, [visitingId]);
   const theirDecor = visiting ? releasedDecor(readTreeDecor(visitDecor?.id === visiting.id ? visitDecor.decor : visiting.decor), released) : null;
   // Menu → More: the links used now and then, in a folder (open while the admin page shows)
-  const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin' || view.kind === 'moderation');
+  const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin' || view.kind === 'moderation' || view.kind === 'support' || view.kind === 'inbox');
   // Decorations / Profile customization (coming soon): until Christmas, a peek at the Christmas ones
   const peekChristmas = christmasOn()
     ? () => {
@@ -1304,6 +1306,19 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                     {moderation.reports + moderation.appeals > 0 && <span className="mod-count">{moderation.reports + moderation.appeals}</span>}
                   </button>
                 )}
+                {me?.is_admin ? (
+                  <button className={`side-sub ${view.kind === 'inbox' ? 'is-on' : ''}`} onClick={() => go({ kind: 'inbox' })}>
+                    {t.inboxMenu}
+                    {support.count > 0 && <span className="mod-count">{support.count}</span>}
+                  </button>
+                ) : (
+                  me && (
+                    <button className={`side-sub ${view.kind === 'support' ? 'is-on' : ''}`} onClick={() => go({ kind: 'support' })}>
+                      {t.contactMenu}
+                      {support.count > 0 && <span className="mod-count">{support.count}</span>}
+                    </button>
+                  )
+                )}
                 <button
                   className="side-sub"
                   onClick={() => {
@@ -1472,6 +1487,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
 
           {view.kind === 'admin' && <Admin selfId={userId} onError={setError} />}
           {view.kind === 'moderation' && <Moderation onError={setError} onChange={moderation.refresh} />}
+          {view.kind === 'support' && <Support onRead={support.refresh} />}
+          {view.kind === 'inbox' && me?.is_admin && <Inbox onRead={support.refresh} />}
         </div>
       </div>
 
@@ -1533,6 +1550,10 @@ function Admin({ selfId, onError }: { selfId: string; onError(msg: string): void
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [resetting, setResetting] = useState<string | null>(null);
   const [issued, setIssued] = useState<{ name: string; password: string } | null>(null);
+  // who has a kept recovery key (ids only; the keys never reach this screen). null: unknown
+  const [backups, setBackups] = useState<Set<string> | null>(null);
+  const [giving, setGiving] = useState<string | null>(null);
+  const [given, setGiven] = useState<string | null>(null);
   const dateFmt = useMemo(() => new Intl.DateTimeFormat(t.locale, { month: 'short', day: 'numeric', year: 'numeric' }), [t.locale]);
 
   useEffect(() => {
@@ -1542,9 +1563,34 @@ function Admin({ selfId, onError }: { selfId: string; onError(msg: string): void
     });
   }, [onError]);
 
+  const loadBackups = useCallback(() => {
+    if (!cloud) return;
+    backend.adminRecoveryBackups().then(
+      (ids) => setBackups(new Set(ids)),
+      () => setBackups(null), // the account function isn't updated yet: say nothing either way
+    );
+  }, []);
+  useEffect(loadBackups, [loadBackups]);
+
+  // Sends a member their kept recovery key, straight to their app (it isn't shown here).
+  async function giveKey(u: AdminUser) {
+    if (!window.confirm(t.giveKeyConfirm(u.display_name))) return;
+    setGiving(u.id);
+    try {
+      await backend.adminSendRecoveryKey(u.id);
+      setGiven(t.keyGiven(u.display_name));
+    } catch (err) {
+      onError(message(err));
+    } finally {
+      setGiving(null);
+    }
+  }
+
   // A new random password for someone who forgot theirs and has no recovery key to reset it.
   async function resetFor(u: AdminUser) {
-    if (!window.confirm(t.adminResetConfirm(u.display_name))) return;
+    // a new password never opens notes: warn harder when there's no kept key to send afterwards
+    const kept = backups?.has(u.id);
+    if (!window.confirm(kept === false ? t.adminResetConfirmNoKey(u.display_name) : t.adminResetConfirm(u.display_name))) return;
     setResetting(u.id);
     try {
       setIssued({ name: u.display_name, password: await backend.adminResetPassword(u.id) });
@@ -1563,6 +1609,12 @@ function Admin({ selfId, onError }: { selfId: string; onError(msg: string): void
         </h2>
         <span className="muted">{users ? t.total(users.length) : t.loading}</span>
       </div>
+      {cloud && <RecoveryRequests backups={backups} onError={onError} onSent={loadBackups} />}
+      {given && (
+        <p className="form-info" role="status">
+          {given}
+        </p>
+      )}
       {issued && (
         <div className="form-info" role="status">
           <p>{t.adminResetDone(issued.name)}</p>
@@ -1585,6 +1637,7 @@ function Admin({ selfId, onError }: { selfId: string; onError(msg: string): void
               <th className="num">{t.col.notes}</th>
               <th>{t.col.last}</th>
               <th>{t.col.joined}</th>
+              {cloud && <th>{t.col.recovery}</th>}
               {cloud && <th>{t.col.password}</th>}
             </tr>
           </thead>
@@ -1602,6 +1655,20 @@ function Admin({ selfId, onError }: { selfId: string; onError(msg: string): void
                 <td className="num">{u.entry_count}</td>
                 <td>{u.last_entry_at ? dateFmt.format(new Date(u.last_entry_at)) : '—'}</td>
                 <td>{dateFmt.format(new Date(u.created_at))}</td>
+                {cloud && (
+                  <td>
+                    {u.id !== selfId && backups && (
+                      <span className="request-actions">
+                        <span className="tag">{backups.has(u.id) ? t.keySaved : t.keyNotSaved}</span>
+                        {backups.has(u.id) && (
+                          <button className="btn btn-small" disabled={giving === u.id} onClick={() => giveKey(u)}>
+                            {giving === u.id ? t.pleaseWait : t.giveKey}
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                )}
                 {cloud && (
                   <td>
                     {u.id !== selfId && (

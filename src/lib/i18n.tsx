@@ -96,12 +96,41 @@ const en = {
   // admin
   users: 'Users',
   total: (n: number) => `${n} total`,
-  col: { name: 'Name', username: 'Username', email: 'Email', stage: 'Stage', growth: 'Growth', notes: 'Notes', last: 'Last note', joined: 'Joined', password: 'Password' },
+  col: { name: 'Name', username: 'Username', email: 'Email', stage: 'Stage', growth: 'Growth', notes: 'Notes', last: 'Last note', joined: 'Joined', password: 'Password', recovery: 'Recovery key' },
   adminReset: 'Reset',
   adminResetConfirm: (name: string) =>
     `Give ${name} a new password?\n\nTheir old password stops working. If they still have their recovery key, their notes reopen with it; if not, the notes written so far stay locked.`,
   adminResetDone: (name: string) => `New password for ${name}:`,
   adminResetHint: 'Give it to them in person or by message. It is shown only once.',
+  adminResetConfirmNoKey: (name: string) =>
+    `Give ${name} a new password?\n\nThere is NO kept recovery key for ${name}. Unless they have their own copy, the notes they have written so far stay locked for good — a new password won't open them.`,
+  keySaved: 'Kept',
+  keyNotSaved: 'Not kept',
+  recoveryRequests: 'Recovery key requests',
+  noRecoveryRequests: 'No requests yet.',
+  giveKey: 'Give recovery key',
+  giveKeyConfirm: (name: string) =>
+    `Send ${name} their recovery key?\n\nOnly ${name}'s app can read it — it won't be shown here. Do this only if you're sure it's really them asking.`,
+  keyGiven: (name: string) => `Sent. ${name} will see the key on their unlock screen.`,
+  decline: 'Decline',
+  requestStatus: { pending: 'Waiting', sent: 'Sent', declined: 'Declined' } as Record<'pending' | 'sent' | 'declined', string>,
+  askedOn: (date: string) => `asked ${date}`,
+
+  // contact the developer (src/components/Support.tsx)
+  contactMenu: 'Contact developer',
+  inboxMenu: 'Admin · messages',
+  contactTitle: 'Contact developer',
+  contactIntro: 'Questions, problems, ideas: write to the developer here. Replies show up in this conversation.',
+  noMessages: 'No messages yet.',
+  messagePlaceholder: 'Write a message…',
+  send: 'Send',
+  sending: 'Sending…',
+  you: 'You',
+  developer: 'Developer',
+  inboxTitle: 'Messages',
+  inboxEmpty: 'No messages from members yet.',
+  pickThread: 'Pick a conversation.',
+  replyTo: (name: string) => `Reply to ${name}…`,
 
   // writing a note
   todaysNote: 'Today’s note',
@@ -584,9 +613,9 @@ const en = {
   unlock: 'Unlock',
   recoveryTitle: 'Your recovery key',
   recoveryWhy:
-    'If you ever forget your password, this key resets it and opens your notes again (Sign in → Forgot password?). Nobody else has it — not even the admin.',
+    'If you ever forget your password, this key resets it and opens your notes again (Sign in → Forgot password?). A locked copy is also kept on the server, so the admin can send it back to you if you lose it. No screen shows it to the admin.',
   recoveryKeep:
-    "Keep it somewhere safe: a password manager, or written on paper. If you lose both your password and this key, your notes can't be opened by anyone.",
+    'Keep it somewhere safe: a password manager, or written on paper. If you lose it, ask the admin for it from the unlock screen or Menu → Contact developer.',
   copy: 'Copy',
   copied: 'Copied',
   savedIt: "I've saved it",
@@ -596,6 +625,11 @@ const en = {
   lockedNote: 'Locked note',
   lockedNoteBody: "Locked with an older key, so it can't be opened.",
   autoDatePrivate: 'Locked so only you can read it. Date and time are saved automatically.',
+  askAdminKey: 'Lost your recovery key? Ask the admin to send it',
+  asking: 'Asking…',
+  askAdminWaiting: 'You asked the admin for your recovery key. It shows up here once they send it.',
+  askAdminDeclined: "The admin couldn't send your key. Message them from Menu → Contact developer.",
+  keyArrived: 'The admin sent your recovery key. Enter the password you sign in with now, then press Unlock.',
 
   // installing (browser menu names stay as the browser shows them)
   installTitle: 'Install Rooted',
@@ -712,12 +746,40 @@ const tl: Strings = {
 
   users: 'Mga user',
   total: (n) => `${n} lahat`,
-  col: { name: 'Pangalan', username: 'Username', email: 'Email', stage: 'Yugto', growth: 'Paglago', notes: 'Tala', last: 'Huling tala', joined: 'Sumali', password: 'Password' },
+  col: { name: 'Pangalan', username: 'Username', email: 'Email', stage: 'Yugto', growth: 'Paglago', notes: 'Tala', last: 'Huling tala', joined: 'Sumali', password: 'Password', recovery: 'Recovery key' },
   adminReset: 'I-reset',
   adminResetConfirm: (name) =>
     `Bigyan si ${name} ng bagong password?\n\nHindi na gagana ang luma niyang password. Kung nasa kanya pa ang recovery key, mabubuksan ulit ang kanyang mga tala gamit iyon; kung wala, mananatiling naka-lock ang mga talang naisulat na.`,
   adminResetDone: (name) => `Bagong password ni ${name}:`,
   adminResetHint: 'Ibigay ito sa kanya nang personal o sa mensahe. Isang beses lang ito ipapakita.',
+  adminResetConfirmNoKey: (name) =>
+    `Bigyan si ${name} ng bagong password?\n\nWALANG nakatagong recovery key si ${name}. Maliban kung may sarili siyang kopya, mananatiling naka-lock habambuhay ang mga talang naisulat na niya — hindi ito mabubuksan ng bagong password.`,
+  keySaved: 'Nakatago',
+  keyNotSaved: 'Wala',
+  recoveryRequests: 'Mga hiling ng recovery key',
+  noRecoveryRequests: 'Wala pang hiling.',
+  giveKey: 'Ibigay ang recovery key',
+  giveKeyConfirm: (name) =>
+    `Ipadala kay ${name} ang kanyang recovery key?\n\nAng app lang ni ${name} ang makakabasa nito — hindi ito ipapakita rito. Gawin lang ito kung sigurado kang siya talaga ang humihiling.`,
+  keyGiven: (name) => `Naipadala na. Makikita ni ${name} ang key sa kanyang unlock screen.`,
+  decline: 'Tanggihan',
+  requestStatus: { pending: 'Naghihintay', sent: 'Naipadala', declined: 'Tinanggihan' },
+  askedOn: (date) => `humiling noong ${date}`,
+
+  contactMenu: 'Kontakin ang developer',
+  inboxMenu: 'Admin · mga mensahe',
+  contactTitle: 'Kontakin ang developer',
+  contactIntro: 'Mga tanong, problema, ideya: sumulat sa developer dito. Lalabas ang mga sagot sa usapang ito.',
+  noMessages: 'Wala pang mensahe.',
+  messagePlaceholder: 'Sumulat ng mensahe…',
+  send: 'Ipadala',
+  sending: 'Ipinapadala…',
+  you: 'Ikaw',
+  developer: 'Developer',
+  inboxTitle: 'Mga mensahe',
+  inboxEmpty: 'Wala pang mensahe mula sa mga miyembro.',
+  pickThread: 'Pumili ng usapan.',
+  replyTo: (name) => `Sumagot kay ${name}…`,
 
   todaysNote: 'Tala ngayong araw',
   subject: 'Paksa',
@@ -1237,9 +1299,9 @@ const tl: Strings = {
   unlock: 'Buksan',
   recoveryTitle: 'Ang iyong recovery key',
   recoveryWhy:
-    'Kung makalimutan mo ang iyong password, nire-reset ito ng key na ito at nabubuksan muli ang iyong mga tala (Mag-sign in → Nakalimutan ang password?). Walang ibang may hawak nito — kahit ang admin.',
+    'Kung makalimutan mo ang iyong password, nire-reset ito ng key na ito at nabubuksan muli ang iyong mga tala (Mag-sign in → Nakalimutan ang password?). May naka-lock na kopya rin nito sa server, kaya maipapadala ito ulit sa iyo ng admin kapag nawala mo. Walang screen na nagpapakita nito sa admin.',
   recoveryKeep:
-    'Itago ito sa ligtas na lugar: sa isang password manager, o isulat sa papel. Kapag nawala pareho ang password mo at ang key na ito, wala nang makakabukas sa iyong mga tala.',
+    'Itago ito sa ligtas na lugar: sa isang password manager, o isulat sa papel. Kapag nawala mo ito, hingin ito sa admin mula sa unlock screen o Menu → Kontakin ang developer.',
   copy: 'Kopyahin',
   copied: 'Nakopya na',
   savedIt: 'Naitago ko na',
@@ -1249,6 +1311,11 @@ const tl: Strings = {
   lockedNote: 'Naka-lock na tala',
   lockedNoteBody: 'Naka-lock ito gamit ang lumang key, kaya hindi na ito mabubuksan.',
   autoDatePrivate: 'Naka-lock para ikaw lang ang makabasa. Kusang nase-save ang petsa at oras.',
+  askAdminKey: 'Nawala ang recovery key? Hilingin sa admin na ipadala ito',
+  asking: 'Humihiling…',
+  askAdminWaiting: 'Hiniling mo na sa admin ang iyong recovery key. Lalabas ito rito kapag naipadala na.',
+  askAdminDeclined: 'Hindi naipadala ng admin ang iyong key. Mag-mensahe sa kanya mula sa Menu → Kontakin ang developer.',
+  keyArrived: 'Ipinadala ng admin ang iyong recovery key. Ilagay ang password na ginagamit mo ngayon sa pag-sign in, saka pindutin ang Buksan.',
 
   installTitle: 'I-install ang Rooted',
   installIntro: 'Bubukas ang Rooted sa sarili nitong window mula sa iyong home screen o desktop, at mananatili kang naka-sign in.',
@@ -1354,6 +1421,12 @@ const tl: Strings = {
     'This account has no note key yet — unlock with your password to set one up.':
       'Wala pang note key ang account na ito — buksan gamit ang iyong password para makagawa nito.',
     'Unlock your notes first.': 'Buksan muna ang iyong mga tala.',
+    // recovery keys kept for the admin to send back, and messages (20261214000000_recovery_backup_and_support.sql)
+    'Recovery requests and messages need the latest database update (supabase/migrations/20261214000000_recovery_backup_and_support.sql). Run it in the SQL Editor.':
+      'Kailangan ng pinakabagong database update (supabase/migrations/20261214000000_recovery_backup_and_support.sql) para sa mga hiling ng recovery key at mga mensahe. Patakbuhin ito sa SQL Editor.',
+    "There's no kept recovery key for this member. They need their own copy, or to start over.":
+      'Walang nakatagong recovery key ang miyembrong ito. Kailangan niya ang sarili niyang kopya, o magsimula ulit.',
+    'Write a message, up to 2000 characters.': 'Sumulat ng mensahe, hanggang 2000 character.',
     "That isn't the password your notes are locked with.": 'Hindi iyan ang password na ginamit sa pag-lock ng iyong mga tala.',
     'Trial mode keeps notes in this browser only.': 'Sa browser na ito lang nakatago ang mga tala sa trial mode.',
     'Too many notes in 24 hours. Try again later.': 'Masyadong maraming tala sa loob ng 24 oras. Subukan ulit mamaya.',
