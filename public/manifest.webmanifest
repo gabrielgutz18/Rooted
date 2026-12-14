@@ -5,14 +5,59 @@
   "id": "/",
   "start_url": "/",
   "scope": "/",
+  "lang": "en",
+  "dir": "ltr",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#120b18",
   "theme_color": "#120b18",
   "categories": ["lifestyle", "productivity"],
+  "prefer_related_applications": false,
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "edge_side_panel": { "preferred_width": 400 },
+  "note_taking": { "new_note_url": "/?open=note" },
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Write today's note",
+      "short_name": "New note",
+      "description": "Open Rooted ready to write today's note",
+      "url": "/?open=note",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Read the Bible",
+      "short_name": "Bible",
+      "description": "Open the Bible to read, and add a verse to today's note",
+      "url": "/?open=bible",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/app-phone.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Your tree, your daily streak and today's note on a phone"
+    },
+    {
+      "src": "/screenshots/app-desktop.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Your tree grows with every note, beside your friends' trees"
+    },
+    {
+      "src": "/screenshots/picker.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Choose the kind of tree you grow"
+    }
   ]
 }

@@ -70,7 +70,7 @@ test('any styled text survives saving and reading back (random)', () => {
       return run;
     });
     const kind = (['p', 'h1', 'h2'] as const)[rand(3)];
-    const want = fromEditor(toEditor([{ kind, runs } as Block])); // merged the way the editor gives them
+    const want = fromEditor(toEditor([{ kind, runs } as unknown as Block])); // merged the way the editor gives them
     const text = serialize(want);
     assert.deepEqual(parse(text), want, `stored as ${JSON.stringify(text)}`);
     assert.equal(plain(text), want[0].runs.map((r) => r.text).join(''));

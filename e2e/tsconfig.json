@@ -1,0 +1,10 @@
+{
+  // The tests run in Node (Playwright, node --test), so they get Node's types: fs, process...
+  // The app's own tsconfig (../tsconfig.json) leaves them out, so the app can't use them by mistake.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["."]
+}

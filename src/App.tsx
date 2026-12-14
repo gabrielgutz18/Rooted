@@ -35,7 +35,7 @@ import CustomizePanel from './components/Customize';
 import { Cover } from './components/Cover';
 import { keepLocalCover, localCover, readCover, type CoverId } from './lib/covers';
 import { ChurchLine } from './components/Church';
-import { decorValue, readTreeDecor, releasedDecor, sameDecor } from './lib/shared-decor';
+import { decorPending, decorValue, fromProfile, markDecorPending, readTreeDecor, releasedDecor, sameDecor, showsAnything } from './lib/shared-decor';
 import { hasKeptBalls, keepBalls, readBalls, type Balls } from './lib/balls';
 import { DECOS, ORNAMENTS, RELEASE_OF, hasKeptDecos, keepDecos, readDecos, type Deco, type Decos, type Ornament } from './lib/decor';
 import { hasKeptLights, keepLights, readLights, type Lights } from './lib/lights';
@@ -171,6 +171,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // Start from the copy saved on this device last time, so the tree shows instantly.
   const [snap] = useState(() => (cloud ? readSnapshot(userId) : null));
   const [me, setMe] = useState<Profile | null>(snap?.me ?? null);
+  const [profileFresh, setProfileFresh] = useState(false); // me is the profile itself now, not the copy from last time
   // notes waiting on this device to upload are shown with the saved ones
   const [entries, setEntries] = useState<Entry[]>(() =>
     cloud ? withPending((snap?.entries ?? []).filter((e) => !e.pending), readOutbox(userId)) : [],
@@ -395,7 +396,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     // the pinned note is extra: if it can't load, the last-seen copy (or none) stays
     backend.sharedNote(userId).then(setMyPin, () => setMyPin((p) => (p === undefined ? null : p)));
     void loadReleased();
-    withTimeout(Promise.all([backend.profile(userId).then(setMe), notes, loadPeople()]), 10000)
+    const fresh = backend.profile(userId).then((p) => {
+      setMe(p);
+      setProfileFresh(true);
+    });
+    withTimeout(Promise.all([fresh, notes, loadPeople()]), 10000)
       .then(() => syncNow())
       .catch((err) => setError(snap ? strings().showingCached : message(err)))
       .finally(() => setLoading(false));
@@ -729,7 +734,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     setDecos(next);
     keepDecos(userId, next);
   }
+  // A change made here goes up to the profile, and the profile doesn't overwrite it on the way
+  // (src/lib/shared-decor.ts).
   function changeLights(next: Lights) {
+    markDecorPending(userId, true);
     setLights(next);
     keepLights(userId, next);
     if (!next.on) return;
@@ -737,6 +745,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (d !== decos) saveDecos(d);
   }
   function changeBalls(next: Balls) {
+    markDecorPending(userId, true);
     setBalls(next);
     keepBalls(userId, next);
     if (!next.on) return;
@@ -744,6 +753,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (d !== decos) saveDecos(d);
   }
   function changeDecos(next: Decos) {
+    markDecorPending(userId, true);
     const hung = ORNAMENTS.find((o) => next[o] && !decos[o]); // the one just hung, if any
     saveDecos(hung ? takeDown(hung, next) : next);
   }
@@ -753,10 +763,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const showSnowman = hasDeco.snowman && decos.snowman;
   const showGifts = hasDeco.gifts && decos.gifts;
   const showSnowfield = hasDeco.snowfield && decos.snowfield; // the snowy plain (scenery)
-  // What's showing on your tree is saved on your profile too, so friends who visit see it
-  // (src/lib/shared-decor.ts). Only once what's released and what you've won have loaded, so the
-  // moment of "nothing yet" while the app starts never takes them down for your friends. Before
-  // that database update (decor undefined) they stay on your own tree, as before.
+  // What's showing on your tree is saved on your profile too, so friends who visit see it, and
+  // so your other devices show the same (src/lib/shared-decor.ts). Only once what's released and
+  // what you've won have loaded, so the moment of "nothing yet" while the app starts never takes
+  // them down. Before that database update (decor undefined) they stay on each device, as before.
   const myDecor = decorValue({
     lights: showLights ? lights : null,
     balls: showBalls ? balls : null,
@@ -766,8 +776,12 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     snowfield: showSnowfield,
   });
   const myDecorKey = JSON.stringify(myDecor);
+  const latestDecorKey = useRef(myDecorKey);
+  latestDecorKey.current = myDecorKey;
+  const profileDecorKey = me?.decor === undefined ? 'undefined' : JSON.stringify(me.decor);
   const decorReady = !!me && me.decor !== undefined && releasedReady && (me.is_admin || event !== null || eventMissing || !christmasOn());
   const decorStopped = useRef(false); // the database turned it away: try again after a change, or on coming back
+  const decorSavedAt = useRef(0); // when this device last saved them: a read of the profile from before can't undo it
   const [decorRetry, setDecorRetry] = useState(0);
   useEffect(() => {
     decorStopped.current = false;
@@ -785,13 +799,24 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       window.removeEventListener('online', again);
     };
   }, []);
+  // Up to the profile: a change made here, or, when nothing is saved there yet, what this device
+  // has (once the profile itself has loaded, not the copy from last time).
   useEffect(() => {
-    if (!decorReady || !me || decorStopped.current || sameDecor(myDecor, me.decor)) return;
+    if (!decorReady || !me || decorStopped.current) return;
+    const pending = decorPending(userId);
+    if (sameDecor(myDecor, me.decor)) {
+      if (pending) markDecorPending(userId, false); // already there
+      return;
+    }
+    if (!pending && !(me.decor === null && profileFresh && showsAnything(myDecor))) return;
     const id = me.id;
     const value = myDecor;
+    const key = myDecorKey;
     const t = setTimeout(() => {
       backend.setDecor(value).then(
         () => {
+          decorSavedAt.current = Date.now();
+          if (latestDecorKey.current === key) markDecorPending(userId, false); // (changed again since: that goes up next)
           setMe((m) => (m && m.id === id ? { ...m, decor: value } : m));
           setPeople((list) => list.map((p) => (p.id === id ? { ...p, decor: value } : p)));
         },
@@ -803,8 +828,46 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       );
     }, 1200); // a moment after the last change, not on every click
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- myDecor is followed by its key
-  }, [decorReady, myDecorKey, me?.decor, decorRetry]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- myDecor and me.decor are followed by their keys
+  }, [decorReady, myDecorKey, profileDecorKey, profileFresh, decorRetry]);
+  // Down from the profile: what was put up on another device (or taken down there) shows here too,
+  // unless a change made here is still on its way up.
+  useEffect(() => {
+    if (!decorReady || !me || me.decor == null) return;
+    if (decorPending(userId) || sameDecor(myDecor, me.decor)) return;
+    const next = fromProfile(readTreeDecor(me.decor), { lights, balls, decos });
+    const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+    if (differs(next.lights, lights)) {
+      setLights(next.lights);
+      keepLights(userId, next.lights);
+    }
+    if (differs(next.balls, balls)) {
+      setBalls(next.balls);
+      keepBalls(userId, next.balls);
+    }
+    if (differs(next.decos, decos)) {
+      setDecos(next.decos);
+      keepDecos(userId, next.decos);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- me.decor is followed by its key
+  }, [decorReady, profileDecorKey]);
+  // Coming back to the app: what's on the profile now, in case it was changed on another device.
+  useEffect(() => {
+    if (!cloud) return;
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      const asked = Date.now();
+      backend.profile(userId).then(
+        (p) => {
+          if (decorSavedAt.current > asked) return; // saved from here since: that's newer
+          setMe((m) => (m && m.id === p.id && !sameDecor(m.decor, p.decor) ? { ...m, decor: p.decor } : m));
+        },
+        () => {}, // offline: the next time
+      );
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [userId]);
   // the first time it's opened, the first decoration goes straight up on the tree, so you see it as you choose
   function openDecor() {
     setProfileOf(null);

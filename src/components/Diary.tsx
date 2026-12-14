@@ -11,6 +11,7 @@ import { BlessedTag } from './Visitor';
 import { MAX_FOLDERS, newFolderId, type Desk, type DeskOp } from '../lib/folders';
 import { useHoldDrag } from '../lib/drag';
 import { clearDraft, keepDraft, readDraft } from '../lib/draft';
+import { takeLaunch } from '../lib/launch';
 import { FolderBar, FolderChip, FolderForm, FolderGrid, MoveChooser, NoteGhost } from './Folders';
 import ExportNotes from './ExportNotes';
 import { StarTag } from './Starlight';
@@ -126,11 +127,22 @@ export function Composer({
   const bad = useBadWords(subject, own);
   const [bible, setBible] = useState(false);
   const body = useRef<NoteEditorHandle>(null);
+  const subjectBox = useRef<HTMLInputElement>(null);
   const [added, setAdded] = useState(0); // counts the verses added, to go on writing under each
 
   useEffect(() => {
     if (added) body.current?.focusEnd();
   }, [added]);
+
+  // opened from an app shortcut (src/lib/launch.ts): ready to write, or with the Bible open
+  useEffect(() => {
+    const asked = takeLaunch();
+    if (asked === 'bible') setBible(true);
+    else if (asked === 'note' && subjectBox.current) {
+      subjectBox.current.scrollIntoView({ block: 'center' });
+      subjectBox.current.focus({ preventScroll: true });
+    }
+  }, []);
 
   /** + Note in the Bible: the verse goes under what's written, with room to write below it. */
   function addVerse(text: string): boolean {
@@ -191,6 +203,7 @@ export function Composer({
       <label className="field">
         <span className="field-label">{t.subject}</span>
         <input
+          ref={subjectBox}
           type="text"
           value={subject}
           maxLength={200}

@@ -127,12 +127,14 @@ test('friends who visit see your decorations once they’re released, and you se
   expect(await magenta(page)).toBe(0);
   expect(await count(page, BLUE)).toBeLessThan(5);
 
-  // Joy puts her snowman away: it's gone from her tree for Grace too
-  await page.addInitScript(() =>
-    localStorage.setItem('rooted.decor.v1.e2e-user-1', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: false, gifts: false, snowfield: false })),
-  );
+  // Joy puts her snowman away (a change made on her device, so marked as on its way up): it's
+  // gone from her tree for Grace too, saved as nothing up ({})
+  await page.addInitScript(() => {
+    localStorage.setItem('rooted.decor.v1.e2e-user-1', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: false, gifts: false, snowfield: false }));
+    localStorage.setItem('rooted.decor-pending.v1.e2e-user-1', '1');
+  });
   await signInAs(page, 'e2e-user-1');
-  await expect.poll(() => savedDecor(page, 1), { timeout: 8000 }).toBeNull();
+  await expect.poll(() => savedDecor(page, 1), { timeout: 8000 }).toEqual({});
   await signInAs(page, 'e2e-user-0');
   await visit(page, 'Joy');
   await page.waitForTimeout(1500);
@@ -167,4 +169,123 @@ test('taken back by the admin, an item no longer shows on anyone else’s tree',
   await visit(page, 'Grace');
   await poll(() => count(page, SNOW)).toBeGreaterThan(100);
   expect(await count(page, BLUE)).toBeLessThan(5);
+});
+
+// Your decorations live on your profile, not only on the device you set them up on: signing in
+// on another phone or computer shows the same tree, and doesn't take them down for your friends.
+/** Opening the app on another device: the same account, but nothing of this device's kept. */
+async function onAnotherDevice(page: Page, id: string) {
+  await page.evaluate((who) => {
+    for (const k of ['rooted.lights.v1.', 'rooted.balls.v1.', 'rooted.decor.v1.']) localStorage.removeItem(k + who);
+  }, id);
+  await page.reload();
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+}
+
+test('on another device your tree has the same decorations, and your friends still see them', async ({ page }) => {
+  failOnErrors(page);
+  await duringTheEvent(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]); // the admin
+  await page.goto('/?hour=12');
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  // set up on the first device: the snowman and the gifts
+  await page.evaluate(() =>
+    localStorage.setItem('rooted.decor.v1.e2e-user-0', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: true, gifts: true, snowfield: false })),
+  );
+  await page.reload();
+  await expect.poll(() => savedDecor(page, 0), { timeout: 8000 }).toEqual({ snowman: true, gifts: true });
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+
+  await onAnotherDevice(page, 'e2e-user-0');
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  await poll(() => count(page, BLUE)).toBeGreaterThan(5);
+  await page.waitForTimeout(2000); // longer than the wait before what's showing is saved
+  expect(await savedDecor(page, 0)).toEqual({ snowman: true, gifts: true });
+});
+
+/** What's on the profile, as if saved from another device. */
+async function savedElsewhere(page: Page, k: number, decor: unknown) {
+  await page.evaluate(
+    ([id, value]) => {
+      const db = JSON.parse(localStorage.getItem('rooted.v2')!);
+      db.users.find((u: { id: string }) => u.id === id).decor = value;
+      localStorage.setItem('rooted.v2', JSON.stringify(db));
+    },
+    [`e2e-user-${k}`, decor] as const,
+  );
+}
+
+const keptHere = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('rooted.decor.v1.e2e-user-0') ?? 'null'));
+
+test('a change made on another device shows on this one too, and this one doesn’t undo it', async ({ page }) => {
+  failOnErrors(page);
+  await duringTheEvent(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]); // the admin
+  await page.goto('/?hour=12');
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem('rooted.decor.v1.e2e-user-0', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: true, gifts: false, snowfield: false })),
+  );
+  await page.reload();
+  await expect.poll(() => savedDecor(page, 0), { timeout: 8000 }).toEqual({ snowman: true });
+
+  // on her phone she takes the snowman down and puts the gifts up; this device still has the snowman
+  await savedElsewhere(page, 0, { gifts: true });
+  await page.reload();
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await poll(() => count(page, BLUE)).toBeGreaterThan(5);
+  await poll(() => count(page, SNOW)).toBeLessThan(60);
+  await expect.poll(() => keptHere(page), { timeout: 8000 }).toMatchObject({ snowman: false, gifts: true });
+  await page.waitForTimeout(2000);
+  expect(await savedDecor(page, 0)).toEqual({ gifts: true });
+
+  // then she takes everything down there: it comes down here too
+  await savedElsewhere(page, 0, {});
+  await page.reload();
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await expect.poll(() => keptHere(page), { timeout: 8000 }).toMatchObject({ snowman: false, gifts: false });
+  await poll(() => count(page, BLUE)).toBeLessThan(5);
+  await page.waitForTimeout(2000);
+  expect(await savedDecor(page, 0)).toEqual({});
+});
+
+test('decorations wiped from the profile by an older version come back from the device that has them', async ({ page }) => {
+  failOnErrors(page);
+  await duringTheEvent(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]); // the admin
+  await page.goto('/?hour=12');
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem('rooted.decor.v1.e2e-user-0', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: true, gifts: true, snowfield: false })),
+  );
+  await savedElsewhere(page, 0, null);
+  await page.reload();
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  await expect.poll(() => savedDecor(page, 0), { timeout: 8000 }).toEqual({ snowman: true, gifts: true });
+});
+
+test('a change made here goes up even if the profile changed meanwhile, and nothing is saved for nothing', async ({ page }) => {
+  failOnErrors(page);
+  await duringTheEvent(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, [{ name: 'Grace', streak: 3, lastNoteDaysAgo: 0 }]); // the admin
+  await page.goto('/?hour=12');
+  await expect(page.getByText('Trial mode · this browser only')).toBeVisible();
+  // a new account with nothing up anywhere: the profile stays empty
+  await page.waitForTimeout(2000);
+  expect(await savedDecor(page, 0)).toBeNull();
+
+  // put up here while offline (still waiting to go up), and the profile has something older
+  await page.evaluate(() => {
+    localStorage.setItem('rooted.decor.v1.e2e-user-0', JSON.stringify({ star: false, canes: false, lanterns: false, snowman: true, gifts: false, snowfield: false }));
+    localStorage.setItem('rooted.decor-pending.v1.e2e-user-0', '1');
+  });
+  await savedElsewhere(page, 0, { gifts: true });
+  await page.reload();
+  await expect.poll(() => savedDecor(page, 0), { timeout: 8000 }).toEqual({ snowman: true });
+  await poll(() => count(page, SNOW)).toBeGreaterThan(100);
+  expect(await page.evaluate(() => localStorage.getItem('rooted.decor-pending.v1.e2e-user-0'))).toBeNull();
 });

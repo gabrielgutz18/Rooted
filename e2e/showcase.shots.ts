@@ -9,14 +9,22 @@
 //
 // Each scene sets its hour (?hour=), so they look the same whenever they're taken.
 
+import { writeFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { UPDATES_READ } from './storage';
 
 const OUT = 'src/assets/landing';
 const RETAKE = !!process.env.SHOWCASE;
 
+// These are also the pictures in the install dialog (the "screenshots" in
+// public/manifest.webmanifest), which need a copy in public/ whose name doesn't change per build.
+const INSTALL_OUT = 'public/screenshots';
+const INSTALL_SHOTS = new Set(['app-desktop', 'app-phone', 'picker']);
+
 async function shoot(target: Page | Locator, name: string, style?: string) {
-  if (RETAKE) await target.screenshot({ path: `${OUT}/${name}.png`, animations: 'allow', style });
+  if (!RETAKE) return;
+  const png = await target.screenshot({ path: `${OUT}/${name}.png`, animations: 'allow', style });
+  if (INSTALL_SHOTS.has(name)) writeFileSync(`${INSTALL_OUT}/${name}.png`, png);
 }
 
 // Pictures cropped to the tree on the landing page: just the scene, without the stage card,
