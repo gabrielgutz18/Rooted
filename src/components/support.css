@@ -1,0 +1,136 @@
+/* Contact the developer, the admin's inbox, and recovery key requests (src/components/Support.tsx) */
+
+.support .chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 10px;
+  margin: 12px 0;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line);
+}
+
+.chat-msg {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 8px 12px;
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.chat-msg.is-mine {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.chat-who {
+  display: block;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.chat-body {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-compose {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.chat-compose textarea {
+  flex: 1;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--input-bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  box-shadow: 0 0 0 2px var(--line);
+  resize: vertical;
+}
+
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 2fr;
+  gap: 16px;
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .inbox {
+    grid-template-columns: 1fr;
+  }
+}
+.inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.inbox-thread {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 0;
+  box-shadow: 0 0 0 2px var(--line);
+  cursor: pointer;
+}
+.inbox-thread.is-on {
+  background: var(--panel-2);
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.inbox-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.inbox-last {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.inbox-open .chat-log {
+  margin-top: 0;
+}
+
+.recovery-requests {
+  margin: 8px 0 16px;
+}
+.panel-subtitle {
+  font-family: var(--font-px);
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.request-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.request-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 2px dashed var(--panel-2);
+}
+.request-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

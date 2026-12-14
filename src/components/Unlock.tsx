@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { backend } from '../lib/backend';
+import { backend, type RecoveryRequest } from '../lib/backend';
 import { errorText, useT } from '../lib/i18n';
 
 const message = (err: unknown) =>
@@ -25,6 +25,56 @@ export function UnlockPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(problem);
   const first = hasKey === false;
+  // asking the admin to send the recovery key back (cloud only; the key itself is never shown to the admin)
+  const [request, setRequest] = useState<RecoveryRequest | null>(null);
+  const [arrived, setArrived] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const canAsk = backend.mode === 'cloud' && !first;
+  const waiting = request?.status === 'pending' && !arrived;
+
+  // A key the admin sent: fill it in. While a request waits, look again every 30 s.
+  useEffect(() => {
+    if (!canAsk) return;
+    let stop = false;
+    async function look() {
+      try {
+        const sent = await backend.deliveredRecoveryKey();
+        if (stop) return;
+        if (sent) {
+          setArrived(true);
+          setMode('recovery');
+          setCode(sent);
+          return true;
+        }
+        const r = await backend.myRecoveryRequest();
+        if (!stop) setRequest(r);
+      } catch {
+        /* offline: the panel still works with a key typed in */
+      }
+      return false;
+    }
+    void look();
+    const timer = window.setInterval(() => {
+      void look().then((done) => done && window.clearInterval(timer));
+    }, 30000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [canAsk]);
+
+  async function askAdmin() {
+    setAsking(true);
+    setError(null);
+    try {
+      await backend.requestRecoveryKey();
+      setRequest(await backend.myRecoveryRequest());
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setAsking(false);
+    }
+  }
 
   async function run(task: () => Promise<string | null>) {
     setBusy(true);
@@ -69,6 +119,17 @@ export function UnlockPanel({
       </div>
       <p className="muted">{first ? t.lockIntro : mode === 'password' ? t.unlockIntro : t.recoverIntro}</p>
       {hasKey === null && !problem && <p className="muted small">{t.unlockOffline}</p>}
+      {arrived && (
+        <p className="form-info" role="status">
+          {t.keyArrived}
+        </p>
+      )}
+      {waiting && (
+        <p className="form-info" role="status">
+          {t.askAdminWaiting}
+        </p>
+      )}
+      {!arrived && request?.status === 'declined' && <p className="muted small">{t.askAdminDeclined}</p>}
       {mode === 'recovery' && (
         <label className="field">
           <span className="field-label">{t.recoveryKey}</span>
@@ -106,6 +167,11 @@ export function UnlockPanel({
               <button type="button" className="link" onClick={() => switchTo('password')}>
                 {t.back}
               </button>
+              {canAsk && !arrived && !waiting && (
+                <button type="button" className="link" disabled={asking} onClick={askAdmin}>
+                  {asking ? t.asking : t.askAdminKey}
+                </button>
+              )}
               <button type="button" className="link danger" disabled={busy} onClick={startOver}>
                 {t.startOver}
               </button>
