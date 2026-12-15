@@ -4,6 +4,7 @@
 // closing it in the background).
 
 import { expect, test, type Page } from '@playwright/test';
+import { RECOVERY_CARD, RECOVERY_CARD_KEY } from '../src/lib/recovery-card';
 
 const SESSION_KEY = 'sb-e2e-offline-auth-token';
 const USER = 'e2e-draft-user';
@@ -57,6 +58,8 @@ test('offline: a note being written stays through the offline notice and a reloa
   await page.route('https://e2e-offline.supabase.co/**', (route) => route.abort('internetdisconnected'));
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
   await page.addInitScript(restore, { sessionKey: SESSION_KEY, userId: USER });
+  // the recovery key reminder already seen, so it doesn't cover the note (e2e/recovery-card-offline.spec.ts)
+  await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [RECOVERY_CARD_KEY + USER, RECOVERY_CARD]);
   await page.goto('/');
   await expect(page.locator('.side-brand')).toContainText('Grace');
   await page.evaluate(keepNoteKey, USER);

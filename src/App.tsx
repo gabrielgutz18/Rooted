@@ -20,6 +20,8 @@ import { christmasOn, markRevealSeen, markTeaserSeen, revealDue, teaserDue } fro
 import { TASKS, coverItem, taskFor, taskProgress, type EventItem, type EventProgress } from './lib/event';
 import Letter, { useLetterMenuLabel } from './components/Letter';
 import { letterDue, markLetterSeen } from './lib/letter';
+import RecoveryCard from './components/RecoveryCard';
+import { markRecoveryCardSeen, recoveryCardDue } from './lib/recovery-card';
 import { RecoveryDialog, UnlockPanel } from './components/Unlock';
 import UsernameDialog from './components/UsernameDialog';
 import ProfilePanel from './components/ProfilePanel';
@@ -202,6 +204,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [teaserOpen, setTeaserOpen] = useState(false);
   const [letterUnseen, setLetterUnseen] = useState(letterDue); // the letter from the developer
   const [letterOpen, setLetterOpen] = useState(false);
+  const [cardUnseen, setCardUnseen] = useState(() => recoveryCardDue(userId)); // the recovery key reminder
+  const [cardOpen, setCardOpen] = useState(false);
   const letterMenu = useLetterMenuLabel();
   const christmasMenu = useChristmasMenuLabel();
   const eventMenu = useEventWords().menu;
@@ -382,7 +386,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       setLock(s);
       locked.current = !s.open;
       if (s.open) {
-        if (s.recoveryKey) setRecovery({ code: s.recoveryKey }); // just made at sign-up: show it once
+        if (s.recoveryKey) {
+          setRecovery({ code: s.recoveryKey }); // just made at sign-up: show it once
+          markRecoveryCardSeen(userId); // so the reminder about it doesn't follow
+          setCardUnseen(false);
+        }
         // folders are extra: if they can't load, the last-seen copy stays
         loadDesk()
           .then(flushDesk)
@@ -411,7 +419,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   function unlocked(recoveryKey: string | null) {
     setLock({ open: true, recoveryKey: null });
     locked.current = false;
-    if (recoveryKey) setRecovery({ code: recoveryKey });
+    if (recoveryKey) {
+      setRecovery({ code: recoveryKey });
+      markRecoveryCardSeen(userId); // just made and shown: no reminder about it
+      setCardUnseen(false);
+    }
     setLoading(true);
     loadDesk()
       .then(flushDesk)
@@ -549,14 +561,35 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // first (see below), and before the newest update. Its Christmas card opens the teaser, so the
   // teaser doesn't open by itself as well. A brand-new account sees it once they've chosen a tree.
   useEffect(() => {
-    if (!letterUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen) return;
+    if (!letterUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen || cardOpen) return;
     markLetterSeen();
     setLetterUnseen(false);
     setLetterOpen(true);
     markTeaserSeen();
     setTeaserUnseen(false);
-  }, [letterUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen]);
+  }, [letterUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, cardOpen]);
   const closeLetter = useCallback(() => setLetterOpen(false), []);
+
+  // The recovery key reminder (src/lib/recovery-card.ts) opens by itself once for each member, in
+  // the cloud with the notes unlocked on this device: after the letter, and before the Christmas
+  // pages and the update notice. Those wait for it, and while the app is still finding out whether
+  // the notes are unlocked, they wait for that too, so they always come in this order.
+  const lockKnown = !cloud || lock !== null;
+  const cardWaiting = cardUnseen && cloud && !!lock?.open && !!me && me.tree != null;
+  const cardFirst = !lockKnown || cardWaiting || cardOpen;
+  useEffect(() => {
+    if (!cardWaiting || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen || eventOpen) return;
+    if (letterUnseen || letterOpen) return;
+    markRecoveryCardSeen(userId);
+    setCardUnseen(false);
+    setCardOpen(true);
+  }, [cardWaiting, userId, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, eventOpen, letterUnseen, letterOpen]);
+  const closeCard = useCallback(() => setCardOpen(false), []);
+  // its button opens Menu → More → Recovery key's window, ready to make a new key
+  const makeKeyFromCard = useCallback(() => {
+    setCardOpen(false);
+    setRecovery({ code: null });
+  }, []);
 
   // The Christmas special's teaser opens by itself, once, as the garden opens, after whatever asks
   // first (see below), and before the newest update. A brand-new account sees it once they've
@@ -564,11 +597,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   useEffect(() => {
     if (eventOut) return; // the event itself opens instead (below)
     if (!teaserUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen) return;
-    if (letterUnseen || letterOpen) return;
+    if (letterUnseen || letterOpen || cardFirst) return;
     markTeaserSeen();
     setTeaserUnseen(false);
     setTeaserOpen(true);
-  }, [eventOut, teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, letterUnseen, letterOpen]);
+  }, [eventOut, teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, letterUnseen, letterOpen, cardFirst]);
 
   // Once the admin has released the Christmas event, it opens by itself once for each member (the
   // teaser's items revealed), as the garden opens: signing in, a new account once its tree is
@@ -576,11 +609,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   useEffect(() => setRevealUnseen(revealDue(userId)), [userId, eventOut]);
   useEffect(() => {
     if (!eventOut || !revealUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen) return;
-    if (letterUnseen || letterOpen) return;
+    if (letterUnseen || letterOpen || cardFirst) return;
     markRevealSeen(userId);
     setRevealUnseen(false);
     setEventOpen(true);
-  }, [eventOut, revealUnseen, userId, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, letterUnseen, letterOpen]);
+  }, [eventOut, revealUnseen, userId, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, letterUnseen, letterOpen, cardFirst]);
   // an update about something being tried out (the event, Starlight) shows, and opens by itself,
   // only once it's out: looked at again whenever the updates someone can see change
   const updatesOut = updatesFor(released).map((u) => u.id).join();
@@ -594,6 +627,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (!updateUnseen || !me || hidden || needsName || picking || recovery || installHelp) return;
     if (teaserOpen || eventOpen || (xmasUnseen && me.tree != null)) return;
     if (letterOpen || (letterUnseen && me.tree != null)) return; // after the letter, too
+    if (cardFirst) return; // and after the recovery key reminder
     // at the one that's new: the newest, or an older one whose release has just come out
     const fresh = unseenUpdate(released);
     markUpdatesSeen(released);
@@ -601,7 +635,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (me.tree == null) return;
     setUpdateAt(fresh && fresh !== updatesFor(released)[0].id ? fresh : undefined);
     setUpdatesOpen(true);
-  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, eventOpen, xmasUnseen, letterOpen, letterUnseen, released]);
+  }, [updateUnseen, me, hidden, needsName, picking, recovery, installHelp, teaserOpen, eventOpen, xmasUnseen, letterOpen, letterUnseen, released, cardFirst]);
 
   /** A username added (older email accounts) or changed; the display name may follow it. */
   function namePicked(username: string, displayName?: string) {
@@ -1529,6 +1563,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           }}
         />
       )}
+      {cardOpen && <RecoveryCard onClose={closeCard} onMake={makeKeyFromCard} />}
       {installHelp && <InstallDialog platform={install.platform} onClose={() => setInstallHelp(false)} />}
       {recovery && <RecoveryDialog key={recovery.code ?? 'new'} code={recovery.code} onClose={closeRecovery} />}
 

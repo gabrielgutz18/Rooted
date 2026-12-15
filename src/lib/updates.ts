@@ -104,6 +104,31 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-15-recovery-key',
+    date: '2026-12-15',
+    title: { en: 'Keep your recovery key safe', tl: 'Ingatan ang iyong recovery key' },
+    intro: {
+      en: 'Your recovery key is how you get back into your notes if you ever forget your password. If you’ve already saved it somewhere safe, you don’t need to do anything.',
+      tl: 'Ang iyong recovery key ang paraan para mabuksan muli ang iyong mga tala kapag nakalimutan mo ang iyong password. Kung naitago mo na ito sa ligtas na lugar, wala ka nang kailangang gawin.',
+    },
+    sections: [
+      {
+        heading: { en: 'Haven’t saved it? Make a new one', tl: 'Hindi pa naitatago? Gumawa ng bago' },
+        text: {
+          en: 'Open Menu → More → Recovery key (it shows once your notes are unlocked on this device). Enter the password you sign in with now, and press Make new key. Your old key stops working, so the new one is the one to keep. If the admin reset your password and the new one isn’t accepted, try your old password.',
+          tl: 'Buksan ang Menu → Iba pa → Recovery key (lalabas ito kapag nakabukas ang iyong mga tala sa device na ito). Ilagay ang password na ginagamit mo ngayon sa pag-sign in, at pindutin ang Gumawa ng bagong key. Hindi na gagana ang luma, kaya ang bago ang itago mo. Kung ni-reset ng admin ang password mo at hindi tinatanggap ang bago, subukan ang luma mong password.',
+        },
+      },
+      {
+        heading: { en: 'Save it where you can find it', tl: 'Itago ito kung saan mo ito mahahanap' },
+        text: {
+          en: 'Press Copy and keep it in a password manager, or write it on paper. Then press I’ve saved it. A locked copy of your new key is also kept on the server, so the admin can send it back if you ever lose it. Keys made before this update may not have one, so a new key is the surest way.',
+          tl: 'Pindutin ang Kopyahin at itago ito sa isang password manager, o isulat sa papel. Pagkatapos, pindutin ang Naitago ko na. May naka-lock na kopya rin ng bagong key sa server, kaya maipapadala ito ulit sa iyo ng admin kapag nawala mo. Maaaring walang ganitong kopya ang mga key na ginawa bago ang update na ito, kaya pinakasigurado ang gumawa ng bago.',
+        },
+      },
+    ],
+  },
+  {
     id: '2026-12-08-bible',
     date: '2026-12-08',
     title: { en: 'The Bible is now in Rooted', tl: 'Nasa Rooted na ang Bibliya' },
