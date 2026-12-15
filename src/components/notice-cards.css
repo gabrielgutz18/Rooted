@@ -1,0 +1,145 @@
+/* Notices from the developer (src/components/NoticeCards.tsx): the letter's cards and deck
+   (src/components/letter.css) without the envelope, over the dimmed page. */
+
+.ncards {
+  position: fixed;
+  z-index: 41;
+  inset: 0;
+  margin: auto;
+  width: min(450px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 16px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  outline: none;
+  font-variant-ligatures: no-common-ligatures; /* the pixel font's "fi" reads as "A" */
+}
+/* focus is put on the cards themselves so they're read out; they aren't something to press */
+.ncards:focus-visible {
+  outline: none;
+}
+.ncards-x {
+  justify-self: end;
+}
+/* the cards: as tall as the screen allows (the letter's are shorter), the words a little smaller */
+.ncards .letter-card {
+  max-height: calc(100dvh - 130px);
+  padding: 18px 20px 16px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.ncards .letter-card p {
+  margin: 0 0 10px;
+}
+.ncards .letter-card.is-only {
+  cursor: default;
+}
+.ncards .letter-hint {
+  padding: 2px 10px;
+}
+
+/* ---------- what's on them ---------- */
+.ncard-mark {
+  display: block;
+  margin: 0 auto 8px;
+  image-rendering: pixelated;
+}
+.ncard-key {
+  width: 45px;
+  height: 18px;
+}
+.ncard-clock {
+  width: 27px;
+  height: 24px;
+}
+.ncards .letter-card .ncard-kicker {
+  margin-bottom: 4px;
+  text-align: center;
+  font-family: var(--font-px);
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #7a2e1f;
+}
+.ncards .letter-card .ncard-greeting {
+  margin: 8px 0 2px;
+  text-align: center;
+  font-family: var(--font-px);
+  font-size: 17px;
+  font-weight: 700;
+}
+.ncard-title {
+  margin: 0 0 10px;
+  text-align: center;
+  font-family: var(--font-px);
+  font-size: 21px;
+  line-height: 1.2;
+}
+.ncard-ask {
+  font-weight: 700;
+}
+
+/* the maintenance: its day and hours stand out */
+.ncard-maintenance {
+  display: grid;
+  align-content: center;
+}
+.ncards .letter-card .ncard-when {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 2px 0 14px;
+  padding: 10px 12px;
+  background: #fbe5a8;
+  box-shadow: 0 0 0 2px var(--line);
+  text-align: center;
+}
+.ncard-day {
+  font-weight: 700;
+}
+.ncard-hours {
+  font-family: var(--font-px);
+  font-size: 22px;
+  color: #7a2e1f;
+}
+.ncard-now {
+  margin-top: 4px;
+  padding: 1px 8px;
+  font-family: var(--font-px);
+  font-size: 12px;
+  background: #c8382e;
+  color: #fffaf0;
+}
+
+/* the Recovery key window, as wide as the card */
+.ncard-shot {
+  margin: 2px 0 10px;
+}
+.ncard-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #faf8ee;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.ncard-shot figcaption {
+  margin-top: 8px;
+  text-align: center;
+  font-family: var(--font-px);
+  font-size: 13px;
+  color: #6b5640;
+}
+.ncard-steps {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+.ncard-steps li + li {
+  margin-top: 2px;
+}
+.ncard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

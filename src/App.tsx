@@ -20,8 +20,9 @@ import { christmasOn, markRevealSeen, markTeaserSeen, revealDue, teaserDue } fro
 import { TASKS, coverItem, taskFor, taskProgress, type EventItem, type EventProgress } from './lib/event';
 import Letter, { useLetterMenuLabel } from './components/Letter';
 import { letterDue, markLetterSeen } from './lib/letter';
-import RecoveryCard from './components/RecoveryCard';
+import NoticeCards, { type NoticeId } from './components/NoticeCards';
 import { markRecoveryCardSeen, recoveryCardDue } from './lib/recovery-card';
+import { maintenanceAhead, maintenanceDue, markMaintenanceSeen } from './lib/maintenance';
 import { RecoveryDialog, UnlockPanel } from './components/Unlock';
 import UsernameDialog from './components/UsernameDialog';
 import ProfilePanel from './components/ProfilePanel';
@@ -204,8 +205,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [teaserOpen, setTeaserOpen] = useState(false);
   const [letterUnseen, setLetterUnseen] = useState(letterDue); // the letter from the developer
   const [letterOpen, setLetterOpen] = useState(false);
-  const [cardUnseen, setCardUnseen] = useState(() => recoveryCardDue(userId)); // the recovery key reminder
-  const [cardOpen, setCardOpen] = useState(false);
+  // notices from the developer, on cards like the letter's: the recovery key reminder, and the
+  // database maintenance (src/components/NoticeCards.tsx)
+  const [cardUnseen, setCardUnseen] = useState(() => recoveryCardDue(userId));
+  const [maintUnseen, setMaintUnseen] = useState(() => maintenanceDue(userId));
+  const [notices, setNotices] = useState<NoticeId[] | null>(null); // the cards showing
   const letterMenu = useLetterMenuLabel();
   const christmasMenu = useChristmasMenuLabel();
   const eventMenu = useEventWords().menu;
@@ -561,33 +565,53 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // first (see below), and before the newest update. Its Christmas card opens the teaser, so the
   // teaser doesn't open by itself as well. A brand-new account sees it once they've chosen a tree.
   useEffect(() => {
-    if (!letterUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen || cardOpen) return;
+    if (!letterUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen || notices) return;
     markLetterSeen();
     setLetterUnseen(false);
     setLetterOpen(true);
     markTeaserSeen();
     setTeaserUnseen(false);
-  }, [letterUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, cardOpen]);
+  }, [letterUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, notices]);
   const closeLetter = useCallback(() => setLetterOpen(false), []);
 
-  // The recovery key reminder (src/lib/recovery-card.ts) opens by itself once for each member, in
-  // the cloud with the notes unlocked on this device: after the letter, and before the Christmas
-  // pages and the update notice. Those wait for it, and while the app is still finding out whether
-  // the notes are unlocked, they wait for that too, so they always come in this order.
-  const lockKnown = !cloud || lock !== null;
-  const cardWaiting = cardUnseen && cloud && !!lock?.open && !!me && me.tree != null;
-  const cardFirst = !lockKnown || cardWaiting || cardOpen;
+  // The notices from the developer open by themselves, on cards like the letter's, once for each
+  // member in the cloud: the database maintenance until it's over (src/lib/maintenance.ts), and the
+  // recovery key reminder once the notes are unlocked on this device (src/lib/recovery-card.ts).
+  // After the letter, and before the Christmas pages and the update notice. Those wait for them,
+  // and while the app is still finding out whether the notes are unlocked, they wait for that too
+  // (so both cards come together, and always in this order).
+  // (only for a moment: offline with the notes locked, finding out can take half a minute)
+  const [lockWaitOver, setLockWaitOver] = useState(false);
   useEffect(() => {
-    if (!cardWaiting || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen || eventOpen) return;
+    const timer = window.setTimeout(() => setLockWaitOver(true), 2000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const lockKnown = !cloud || lock !== null || lockWaitOver;
+  const settled = cloud && !!me && me.tree != null;
+  const cardWaiting = settled && cardUnseen && !!lock?.open;
+  const maintWaiting = settled && maintUnseen && maintenanceAhead();
+  const cardFirst = !lockKnown || cardWaiting || maintWaiting || !!notices;
+  useEffect(() => {
+    if (!lockKnown || !(cardWaiting || maintWaiting) || notices) return;
+    if (hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen || eventOpen) return;
     if (letterUnseen || letterOpen) return;
-    markRecoveryCardSeen(userId);
-    setCardUnseen(false);
-    setCardOpen(true);
-  }, [cardWaiting, userId, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, eventOpen, letterUnseen, letterOpen]);
-  const closeCard = useCallback(() => setCardOpen(false), []);
-  // its button opens Menu → More → Recovery key's window, ready to make a new key
+    const cards: NoticeId[] = [];
+    if (maintWaiting) {
+      markMaintenanceSeen(userId);
+      setMaintUnseen(false);
+      cards.push('maintenance');
+    }
+    if (cardWaiting) {
+      markRecoveryCardSeen(userId);
+      setCardUnseen(false);
+      cards.push('recovery');
+    }
+    setNotices(cards);
+  }, [lockKnown, cardWaiting, maintWaiting, notices, userId, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, eventOpen, letterUnseen, letterOpen]);
+  const closeNotices = useCallback(() => setNotices(null), []);
+  // the recovery card's button opens Menu → More → Recovery key's window, ready to make a new key
   const makeKeyFromCard = useCallback(() => {
-    setCardOpen(false);
+    setNotices(null);
     setRecovery({ code: null });
   }, []);
 
@@ -627,7 +651,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (!updateUnseen || !me || hidden || needsName || picking || recovery || installHelp) return;
     if (teaserOpen || eventOpen || (xmasUnseen && me.tree != null)) return;
     if (letterOpen || (letterUnseen && me.tree != null)) return; // after the letter, too
-    if (cardFirst) return; // and after the recovery key reminder
+    if (cardFirst) return; // and after the notices from the developer
     // at the one that's new: the newest, or an older one whose release has just come out
     const fresh = unseenUpdate(released);
     markUpdatesSeen(released);
@@ -1563,7 +1587,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           }}
         />
       )}
-      {cardOpen && <RecoveryCard onClose={closeCard} onMake={makeKeyFromCard} />}
+      {notices && <NoticeCards cards={notices} onClose={closeNotices} onMake={makeKeyFromCard} />}
       {installHelp && <InstallDialog platform={install.platform} onClose={() => setInstallHelp(false)} />}
       {recovery && <RecoveryDialog key={recovery.code ?? 'new'} code={recovery.code} onClose={closeRecovery} />}
 

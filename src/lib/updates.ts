@@ -104,6 +104,24 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
   {
+    id: '2026-12-15-maintenance',
+    date: '2026-12-15',
+    title: { en: 'Database maintenance on December 15', tl: 'Maintenance ng database sa Disyembre 15' },
+    intro: {
+      en: 'Rooted’s database is getting maintenance on Tuesday, December 15, from 10:15 to 11:15 PM, Philippine time. Thank you for your patience!',
+      tl: 'Magkakaroon ng maintenance ang database ng Rooted sa Martes, Disyembre 15, mula 10:15 hanggang 11:15 ng gabi, oras sa Pilipinas. Salamat po sa inyong pasensya!',
+    },
+    sections: [
+      {
+        heading: { en: 'During that hour', tl: 'Sa oras na iyon' },
+        text: {
+          en: 'Rooted may not open, sign in or save your notes. A note that can’t be saved isn’t lost: Rooted keeps it on your device to send later, or leaves it in the box for you to save again once the maintenance is over.',
+          tl: 'Maaaring hindi magbukas ang Rooted, hindi maka-sign in, o hindi ma-save ang inyong mga tala. Hindi mawawala ang talang hindi na-save: itatago ito ng Rooted sa inyong device para maipadala mamaya, o iiwan sa kahon para i-save ninyo ulit pagkatapos ng maintenance.',
+        },
+      },
+    ],
+  },
+  {
     id: '2026-12-15-recovery-key',
     date: '2026-12-15',
     title: { en: 'Keep your recovery key safe', tl: 'Ingatan ang iyong recovery key' },

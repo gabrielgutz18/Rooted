@@ -6,6 +6,7 @@
 // from last time: not hang on "Planting…", not ask you to sign in, not forget the sign-in.
 
 import { expect, test, type Page } from '@playwright/test';
+import { MAINTENANCE, MAINTENANCE_KEY } from '../src/lib/maintenance';
 
 const SESSION_KEY = 'sb-e2e-offline-auth-token'; // supabase-js: sb-<project ref>-auth-token
 const USER = 'e2e-offline-user';
@@ -38,6 +39,8 @@ async function open(page: Page, { online }: { online: boolean }) {
   await page.route('https://e2e-offline.supabase.co/**', (route) => route.abort('internetdisconnected'));
   if (!online) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
   await page.addInitScript(restore, { sessionKey: SESSION_KEY, userId: USER });
+  // the maintenance notice already seen, so it doesn't cover the tree (e2e/notice-cards-offline.spec.ts)
+  await page.addInitScript(([key, id]) => localStorage.setItem(key, id), [MAINTENANCE_KEY + USER, MAINTENANCE.id]);
   await page.goto('/');
 }
 
