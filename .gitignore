@@ -32,6 +32,7 @@ Thumbs.db
 
 # admin-only SQL notes (usernames, owner-level scripts) — keep local
 supabase/sqleditor.md   
+supabase/streak-recovery.sql
 # Facebook post pictures (kept on this computer only)
 facebook post/
 # security and speed reviews (kept on this computer only)
