@@ -15,19 +15,23 @@ const OUT = 'public/og-image.png';
 const RETAKE = !!process.env.SHOWCASE;
 
 const SHARE_STYLE = `
-  .landing-nav, .landing-stage, .upd-pill, .landing-signin { display: none !important; }
+  .landing-nav, .landing-stage, .upd-pill, .landing-signin, .dl-ios { display: none !important; }
   .landing-hero { padding: 0 64px !important; }
   .landing-card { width: 520px !important; padding: 32px 36px !important; gap: 16px !important; }
   .landing-title { font-size: 96px !important; }
   .landing-tagline { font-size: 30px !important; }
   .landing-card > p.muted { font-size: 21px !important; }
   .landing-actions .btn { font-size: 22px !important; padding: 14px 30px !important; }
+  .dl-for { font-size: 15px !important; }
+  .dl-name { font-size: 22px !important; }
+  .dl-btn .dl-logo { width: 34px; height: 34px; }
 `;
 
 // reduced motion: the tree starts fully grown, and holds still for the picture
 test.use({ viewport: { width: 1200, height: 630 }, reducedMotion: 'reduce' });
 
 test('the picture for shared links', async ({ page }) => {
+  await page.clock.setFixedTime('2027-06-15T13:00:00'); // not at Christmas: the picture is used all year
   await page.goto('/?tree=sakura&hour=18');
   await page.addStyleTag({ content: SHARE_STYLE });
   await expect(page.locator('.landing-stage')).toHaveText('Growing · Grown Tree'); // (hidden, but there)

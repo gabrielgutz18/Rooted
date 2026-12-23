@@ -31,7 +31,8 @@ self.addEventListener('fetch', (event) => {
     if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') event.respondWith(cacheFirst(req));
     return; // everything else (Supabase) is left alone
   }
-  if (req.mode === 'navigate') {
+  // (a file opened by its own address, such as /rooted.apk, isn't the page: it mustn't be kept as it)
+  if (req.mode === 'navigate' && !/\.\w+$/.test(url.pathname)) {
     event.respondWith(page(req));
     return;
   }

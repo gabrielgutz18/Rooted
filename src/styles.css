@@ -1561,7 +1561,7 @@ p {
 @media (max-width: 720px) {
   .landing-hero {
     align-content: start;
-    padding: 70px 16px 16px;
+    padding: 70px 16px 280px; /* under the card: room for the tree */
   }
   .landing-card {
     width: 100%;
@@ -1947,6 +1947,14 @@ p {
   padding-left: 22px;
   display: grid;
   gap: 8px;
+}
+.install-way {
+  margin: 6px 0 0;
+  font-size: 17px;
+}
+.install-apk {
+  text-align: center;
+  text-decoration: none;
 }
 .picker-grid {
   display: grid;

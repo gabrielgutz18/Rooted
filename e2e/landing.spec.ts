@@ -1,5 +1,5 @@
 // The landing page: someone who isn't signed in opens the link and sees what Rooted is, with
-// Try now and Install. Try now / Sign in open the form, and Back returns to the landing page.
+// Try now and the downloads (e2e/downloads.spec.ts). Try now / Sign in open the form, and Back returns to the landing page.
 // Someone signed in, or the installed app, never sees it.
 
 import { expect, test, type Page } from '@playwright/test';
@@ -20,7 +20,7 @@ test('a visitor sees the landing page; Try now opens sign-up and Back returns', 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Rooted', level: 1 })).toBeVisible();
   await expect(card(page).getByRole('button', { name: 'Try now' })).toBeVisible();
-  await expect(card(page).getByRole('button', { name: 'Install' })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Download for Android' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeAttached();
   await expect(page.getByRole('tab', { name: 'Sign in' })).toHaveCount(0);
 

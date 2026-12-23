@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Scene, type FreeArea } from '../scene/engine';
 import { SPECIES } from '../scene/species';
 import { stageFor } from '../lib/growth';
-import { useInstall } from '../lib/install';
+import { useInstall, type InstallView } from '../lib/install';
 import { useLang, useT } from '../lib/i18n';
 import { backend, type Profile } from '../lib/backend';
 import { markTeaserSeen } from '../lib/christmas';
@@ -10,6 +10,7 @@ import { lastReleased, type Release } from '../lib/releases';
 import { navigate } from '../lib/route';
 import LangSwitch from '../components/LangSwitch';
 import InstallDialog from '../components/InstallDialog';
+import { DownloadButtons } from '../components/Downloads';
 import ChristmasTeaser from '../components/ChristmasTeaser';
 import Garland from '../components/Garland';
 import LandingEvents, { ChristmasPill, hasEvents, useEventsLabel } from './landing-events';
@@ -61,13 +62,13 @@ function freeAreaFor(box: HTMLElement, card: HTMLElement, nav: HTMLElement): Fre
 }
 
 /**
- * The first page a visitor sees: what Rooted is, and Try now / Install. `tree` and `hour` come
+ * The first page a visitor sees: what Rooted is, Try now, and the downloads. `tree` and `hour` come
  * from ?tree= and ?hour= (as in the app), so a picture of the page looks the same every time.
  */
 export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup' | 'signin'): void; tree?: string; hour?: number }) {
   const t = useT();
   const install = useInstall();
-  const [installHelp, setInstallHelp] = useState(false);
+  const [installHelp, setInstallHelp] = useState<InstallView | null>(null);
   // what's been released: the Christmas event's and Starlight's cards, and the update notices about them
   const released = useReleased();
   const revealed = released.includes('christmas_event');
@@ -162,22 +163,20 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
     return () => clearTimeout(timer);
   }, [step]);
 
-  async function installApp() {
-    if (install.canPrompt) await install.prompt();
-    else setInstallHelp(true);
+  function download(view: InstallView) {
+    if (install.promptsFor(view)) void install.prompt();
+    else setInstallHelp(view);
   }
 
   const actions = (
-    <div className="landing-actions">
-      <button className="btn btn-primary" onClick={() => onStart('signup')}>
-        {t.tryNow}
-      </button>
-      {!install.installed && (
-        <button className="btn" onClick={installApp}>
-          {t.installShort}
+    <>
+      <div className="landing-actions">
+        <button className="btn btn-primary" onClick={() => onStart('signup')}>
+          {t.tryNow}
         </button>
-      )}
-    </div>
+      </div>
+      <DownloadButtons install={install} onPick={download} />
+    </>
   );
 
   return (
@@ -320,7 +319,7 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
         </footer>
       </div>
 
-      {installHelp && <InstallDialog platform={install.platform} onClose={() => setInstallHelp(false)} />}
+      {installHelp && <InstallDialog view={installHelp} onClose={() => setInstallHelp(null)} />}
       {updates.scroll}
       {teaser && <ChristmasTeaser me={demo} points={DEMO_POINTS} onClose={closeTeaser} />}
     </div>

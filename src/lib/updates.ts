@@ -52,6 +52,8 @@ import jesusNote3x from '../assets/updates/jesus-note-3x.png';
 import landCoconut from '../assets/updates/land-coconut.png';
 import noteFolders from '../assets/updates/note-folders.png';
 import folderOpen from '../assets/updates/folder-open.png';
+import androidApp from '../assets/updates/android-app.png';
+import iphoneSave from '../assets/updates/iphone-save.png';
 import dragNotes from '../assets/updates/drag-notes.png';
 import wateringPour from '../assets/updates/watering-pour.png';
 import wateringHealthy from '../assets/updates/watering-healthy.png';
@@ -108,6 +110,56 @@ const days = (n: number): Text => ({ en: `${n} ${n === 1 ? 'day' : 'days'}`, tl:
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
+  {
+    id: '2026-12-23-downloads',
+    date: '2026-12-23',
+    title: { en: 'Download Rooted', tl: 'I-download ang Rooted' },
+    intro: {
+      en: 'Rooted is now an Android app too, and every way to get it is in one place: Menu → Downloads. It’s the same Rooted everywhere, with the same account, tree and notes.',
+      tl: 'Android app na rin ang Rooted, at nasa iisang lugar na ang lahat ng paraan para makuha ito: Menu → Mga download. Ito pa rin ang Rooted saanman, na may parehong account, puno at mga tala.',
+    },
+    sections: [
+      {
+        heading: { en: 'On an Android phone', tl: 'Sa Android phone' },
+        text: {
+          en: 'Choose Android (APK) to download the app. Your phone may ask you to allow the install, because the file isn’t from the Play Store. Already installed Rooted from your browser? Then you don’t need this one: with both, you get two Rooted icons.',
+          tl: 'Piliin ang Android (APK) para i-download ang app. Maaaring hingin ng phone mo na payagan ang pag-install, dahil hindi galing sa Play Store ang file. Na-install mo na ang Rooted mula sa browser? Hindi mo na kailangan ito: kapag pareho, dalawang icon ng Rooted ang lalabas.',
+        },
+        pictures: [
+          {
+            src: androidApp,
+            alt: {
+              en: 'The Rooted for Android window on a phone, with two ways: from the browser, or as an APK file',
+              tl: 'Ang window na Rooted para sa Android sa isang phone, na may dalawang paraan: mula sa browser, o bilang APK file',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'On a Windows computer', tl: 'Sa Windows computer' },
+        text: {
+          en: 'Choose Windows, in Edge or Chrome. Rooted then opens in its own window from your Start menu.',
+          tl: 'Piliin ang Windows, sa Edge o Chrome. Bubukas na ang Rooted sa sarili nitong window mula sa iyong Start menu.',
+        },
+      },
+      {
+        heading: { en: 'Save it on your iPhone or iPad', tl: 'I-save sa iyong iPhone o iPad' },
+        text: {
+          en: 'Choose Web-based to see how to save Rooted to your Home Screen, step by step.',
+          tl: 'Piliin ang Web-based para makita ang bawat hakbang sa pag-save ng Rooted sa iyong Home Screen.',
+        },
+        pictures: [
+          {
+            src: iphoneSave,
+            alt: {
+              en: 'The four steps on an iPhone: open Safari, tap Share, tap Add to Home Screen, then open Rooted',
+              tl: 'Ang apat na hakbang sa iPhone: buksan ang Safari, i-tap ang Share, i-tap ang Add to Home Screen, saka buksan ang Rooted',
+            },
+          },
+        ],
+      },
+    ],
+  },
   {
     id: '2026-12-23-drag-notes',
     date: '2026-12-23',

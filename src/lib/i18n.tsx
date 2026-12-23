@@ -34,7 +34,8 @@ const en = {
   mainNav: 'Main',
   myTree: 'My tree',
   chooseTree: 'Choose tree',
-  installApp: 'Install app',
+  downloads: 'Downloads',
+  downloadWeb: 'Web-based',
   updatesMenu: 'Updates',
   developerMenu: 'About the developer',
   adminUsers: 'Admin · users',
@@ -446,6 +447,9 @@ const en = {
   landingLead: 'Write a few lines about church, cell group, Bible study or prayer, and a pixel tree grows from your words.',
   tryNow: 'Try now',
   installShort: 'Install',
+  /** Small, over the name on a button: Download for / Android. */
+  downloadFor: 'Download for',
+  downloadIos: 'On an iPhone or iPad? Save Rooted to your Home Screen',
   landingInstalled: 'Installed — open Rooted from your home screen or desktop.',
   haveTree: 'Already planted a tree?',
   howItWorks: 'How it works',
@@ -646,7 +650,7 @@ const en = {
         Open this page in <strong>Safari</strong>.
       </>,
       <>
-        Tap the <strong>Share</strong> button (the square with an arrow pointing up).
+        Tap the <strong>Share</strong> button (the square with an arrow pointing up). Can’t see it? Tap <strong>•••</strong> first.
       </>,
       <>
         Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
@@ -676,6 +680,41 @@ const en = {
     ],
   } as Record<Platform, ReactNode[]>,
 
+  // the Android app (public/rooted.apk); Android's own words stay as the phone shows them
+  apkTitle: 'Rooted for Android',
+  installBrowserWay: 'From the browser (easiest)',
+  apkWay: 'As a file (APK)',
+  apkOnComputer: 'Open this site on your Android phone and download it there, or download it here and send the file to your phone.',
+  apkDownload: 'Download the APK (1 MB)',
+  apkSteps: [
+    <>
+      Open <strong>Rooted.apk</strong> from your notifications or your <strong>Downloads</strong>.
+    </>,
+    <>If your phone asks, allow installing from that app. It asks because the file isn’t from the Play Store.</>,
+    <>
+      Tap <strong>Install</strong>, then open Rooted.
+    </>,
+  ] as ReactNode[],
+  apkOnlyOne: 'One way is enough: with both, you get two Rooted icons.',
+
+  // on Windows (the browser installs it: there's no file), on an iPhone, and from any browser
+  iosTitle: 'On an iPhone or iPad',
+  installHere: 'On this device',
+  windowsTitle: 'Rooted for Windows',
+  windowsHow: 'Edge or Chrome installs it for you, so there’s no file to open, and it updates by itself.',
+  windowsElsewhere: 'On your Windows computer, open this site in Edge or Chrome, then:',
+  windowsSteps: [
+    <>
+      <strong>Edge:</strong> open the menu <strong>…</strong>, then Apps → <strong>Install this site as an app</strong>.
+    </>,
+    <>
+      <strong>Chrome:</strong> open the menu <strong>⋮</strong>, then Cast, save and share → <strong>Install page as app</strong>.
+    </>,
+    <>
+      Press <strong>Install</strong>. Rooted is in your Start menu from then on.
+    </>,
+  ] as ReactNode[],
+
   /** Tags are stored in English; this shows them in the chosen language. */
   tags: {} as Record<string, string>,
   /** Known English error messages (ours and Supabase's), shown in the chosen language. */
@@ -696,7 +735,8 @@ const tl: Strings = {
   mainNav: 'Pangunahin',
   myTree: 'Aking puno',
   chooseTree: 'Pumili ng puno',
-  installApp: 'I-install ang app',
+  downloads: 'Mga download',
+  downloadWeb: 'Web-based',
   updatesMenu: 'Mga update',
   developerMenu: 'Tungkol sa developer',
   adminUsers: 'Admin · mga user',
@@ -1136,6 +1176,8 @@ const tl: Strings = {
     'Magsulat ng ilang linya tungkol sa simbahan, cell group, pag-aaral ng Biblia o panalangin, at lalago ang isang pixel na puno mula sa iyong mga salita.',
   tryNow: 'Subukan ngayon',
   installShort: 'I-install',
+  downloadFor: 'I-download sa',
+  downloadIos: 'Naka-iPhone o iPad? I-save ang Rooted sa iyong Home Screen',
   landingInstalled: 'Na-install na — buksan ang Rooted mula sa iyong home screen o desktop.',
   haveTree: 'May puno ka na?',
   howItWorks: 'Paano ito gumagana',
@@ -1337,7 +1379,8 @@ const tl: Strings = {
         Buksan ang page na ito sa <strong>Safari</strong>.
       </>,
       <>
-        I-tap ang <strong>Share</strong> button (ang parisukat na may arrow na nakaturo pataas).
+        I-tap ang <strong>Share</strong> button (ang parisukat na may arrow na nakaturo pataas). Hindi mo makita? I-tap muna ang{' '}
+        <strong>•••</strong>.
       </>,
       <>
         Mag-scroll pababa at i-tap ang <strong>Add to Home Screen</strong>, saka ang <strong>Add</strong>.
@@ -1366,6 +1409,39 @@ const tl: Strings = {
       </>,
     ],
   },
+
+  apkTitle: 'Rooted para sa Android',
+  installBrowserWay: 'Mula sa browser (pinakamadali)',
+  apkWay: 'Bilang file (APK)',
+  apkOnComputer: 'Buksan ang site na ito sa iyong Android phone at doon i-download, o i-download dito at ipadala ang file sa iyong phone.',
+  apkDownload: 'I-download ang APK (1 MB)',
+  apkSteps: [
+    <>
+      Buksan ang <strong>Rooted.apk</strong> mula sa iyong notifications o <strong>Downloads</strong>.
+    </>,
+    <>Kung magtanong ang phone mo, payagan ang pag-install mula sa app na iyon. Nagtatanong ito dahil hindi galing sa Play Store ang file.</>,
+    <>
+      I-tap ang <strong>Install</strong>, saka buksan ang Rooted.
+    </>,
+  ],
+  apkOnlyOne: 'Isang paraan lang ang kailangan: kapag pareho, dalawang icon ng Rooted ang lalabas.',
+
+  iosTitle: 'Sa iPhone o iPad',
+  installHere: 'Sa device na ito',
+  windowsTitle: 'Rooted para sa Windows',
+  windowsHow: 'Ang Edge o Chrome ang mag-i-install nito para sa iyo, kaya walang file na bubuksan, at kusa itong nag-a-update.',
+  windowsElsewhere: 'Sa iyong Windows computer, buksan ang site na ito sa Edge o Chrome, saka:',
+  windowsSteps: [
+    <>
+      <strong>Edge:</strong> buksan ang menu <strong>…</strong>, saka Apps → <strong>Install this site as an app</strong>.
+    </>,
+    <>
+      <strong>Chrome:</strong> buksan ang menu <strong>⋮</strong>, saka Cast, save and share → <strong>Install page as app</strong>.
+    </>,
+    <>
+      Pindutin ang <strong>Install</strong>. Makikita na ang Rooted sa iyong Start menu.
+    </>,
+  ],
 
   tags: {
     Church: 'Simbahan',

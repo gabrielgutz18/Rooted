@@ -96,10 +96,11 @@ async function open(page: Page, people: Person[], hour: number) {
 /** Let the scene settle: the camera eases in and the animals arrive. */
 const settle = (page: Page) => page.waitForTimeout(2500);
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
   page.on('pageerror', (err) => {
     throw err;
   });
+  await page.clock.setFixedTime('2027-06-15T13:00:00'); // not at Christmas: the pictures are used all year
 });
 
 test.describe('on a computer', () => {

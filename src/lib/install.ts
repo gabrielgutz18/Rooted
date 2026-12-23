@@ -12,9 +12,15 @@ interface BeforeInstallPromptEvent extends Event {
 
 export type Platform = 'ios' | 'android' | 'desktop';
 
+/** The Android app (public/rooted.apk), made by PWABuilder: the README, "The Android app". */
+export const APK = '/rooted.apk';
+/** What the install window shows: one kind of device, or `web`: from the browser, on any of them. */
+export type InstallView = 'android' | 'windows' | 'ios' | 'web';
+
 const ua = navigator.userAgent;
 export const platform: Platform =
   /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /android/i.test(ua) ? 'android' : 'desktop';
+export const isWindows = /Windows NT/.test(ua);
 
 let deferred: BeforeInstallPromptEvent | null = null;
 let installed = false;
@@ -53,10 +59,16 @@ export function useInstall() {
       mq.removeEventListener('change', l);
     };
   }, []);
+  const here = installed || isStandalone();
+  const canPrompt = deferred !== null;
   return {
-    installed: installed || isStandalone(),
-    canPrompt: deferred !== null,
+    installed: here,
+    canPrompt,
     platform,
+    /** Whether to offer this one: all of them, less what's already installed on this device. */
+    offers: (view: InstallView) => !here || !(view === 'web' || view === platform || (view === 'windows' && isWindows)),
+    /** Picking this one needs no window: the browser's own install dialog is all there is to it. */
+    promptsFor: (view: InstallView) => canPrompt && view === 'windows' && isWindows,
     /** Show the browser's own install dialog. Resolves true if the user installed. */
     async prompt(): Promise<boolean> {
       const e = deferred;

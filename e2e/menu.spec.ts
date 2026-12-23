@@ -1,5 +1,5 @@
 // The side menu (src/App.tsx, src/components/MenuFolder.tsx): three big links for you and your
-// tree, and the rest tucked into a More folder that opens and shuts and is remembered.
+// tree, and the rest tucked into folders: Downloads, and More, which opens and shuts and is remembered.
 
 import { expect, test, type Page } from '@playwright/test';
 import { seed } from './seed';
@@ -27,8 +27,8 @@ const xmas = (label: string) => (christmasOn() ? [label] : []);
 
 test('the menu shows three links and a More folder; the folder opens, shuts, and is remembered', async ({ page }) => {
   await open(page);
-  // shut: just the three big links, the two coming soon (e2e/coming-soon.spec.ts), the Notifications switch (the admin has it), and the folder
-  await expect(nav(page).locator('.side-link')).toHaveText([/^My tree/, /^My profile/, /^Profile customization/, /^Choose tree · Oak/, /^Decorations/, /^Notifications/, /^More/]);
+  // shut: just the three big links, the two coming soon (e2e/coming-soon.spec.ts), the Notifications switch (the admin has it), and the two folders (Downloads: e2e/downloads.spec.ts)
+  await expect(nav(page).locator('.side-link')).toHaveText([/^My tree/, /^My profile/, /^Profile customization/, /^Choose tree · Oak/, /^Decorations/, /^Notifications/, /^Downloads/, /^More/]);
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'false');
   // no New: the newest update opens by itself once, so it has been read (e2e/updates.spec.ts)
   await expect(folder(page).locator('.new-tag')).toHaveCount(0);
@@ -39,7 +39,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // open: the rest, as a light list under it
   await folder(page).click();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveText(['Updates', 'A letter for you', ...xmas('Christmas special'), ...xmas('Christmas event'), 'Install app', 'Admin · users', 'Admin · reports', 'Admin · messages', 'About the developer']);
+  await expect(inside(page)).toHaveText(['Updates', 'A letter for you', ...xmas('Christmas special'), ...xmas('Christmas event'), 'Admin · users', 'Admin · reports', 'Admin · messages', 'About the developer']);
   // the folder's links are lighter than the big ones: no box around them until hovered
   const shadow = await inside(page).first().evaluate((el) => getComputedStyle(el).boxShadow);
   expect(shadow).toBe('none');
@@ -49,7 +49,7 @@ test('the menu shows three links and a More folder; the folder opens, shuts, and
   // remembered after a reload
   await page.reload();
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(inside(page)).toHaveCount(christmasOn() ? 9 : 7);
+  await expect(inside(page)).toHaveCount(christmasOn() ? 8 : 6);
 
   // and shut again
   await folder(page).click();
@@ -78,7 +78,7 @@ test('in the phone menu, and in Tagalog', async ({ page }) => {
   const more = nav(page).getByRole('button', { name: /^Iba pa/ });
   await expect(more).toBeVisible();
   await more.click();
-  await expect(inside(page)).toHaveText([/^Mga update/, 'Isang liham para sa iyo', ...xmas('Pamaskong espesyal'), ...xmas('Pamaskong event'), 'I-install ang app', 'Admin · mga user', 'Admin · mga ulat', 'Admin · mga mensahe', 'Tungkol sa developer']);
+  await expect(inside(page)).toHaveText([/^Mga update/, 'Isang liham para sa iyo', ...xmas('Pamaskong espesyal'), ...xmas('Pamaskong event'), 'Admin · mga user', 'Admin · mga ulat', 'Admin · mga mensahe', 'Tungkol sa developer']);
   // everything fits the drawer
   const drawer = (await side(page).boundingBox())!;
   for (const b of await inside(page).all()) {

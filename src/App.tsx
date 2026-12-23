@@ -11,6 +11,7 @@ import { Composer, Notes } from './components/Diary';
 import AuthScreen from './components/AuthScreen';
 import TreePicker from './components/TreePicker';
 import InstallDialog from './components/InstallDialog';
+import { DownloadLinks } from './components/Downloads';
 import UpdateNotice from './components/UpdateNotice';
 import { markUpdatesSeen, unseenUpdate, updatesFor } from './lib/updates';
 import ChristmasTeaser, { useChristmasMenuLabel } from './components/ChristmasTeaser';
@@ -44,7 +45,7 @@ import { DECOS, ORNAMENTS, RELEASE_OF, hasKeptDecos, keepDecos, readDecos, type 
 import { hasKeptLights, keepLights, readLights, type Lights } from './lib/lights';
 import { DECOR_RELEASES, EVENT_RELEASES, EVENT_TAKE_BACK, canHave, canUse, keepReleased, lastReleased, type Release } from './lib/releases';
 import { speciesOf } from './scene/species';
-import { isStandalone, useInstall } from './lib/install';
+import { isStandalone, useInstall, type InstallView } from './lib/install';
 import Landing from './pages/landing';
 import Developer from './pages/developer';
 import { navigate, usePage } from './lib/route';
@@ -201,7 +202,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const moderation = useModerationCount(!!me?.is_admin);
   const support = useSupportUnread(!!me);
   const [picking, setPicking] = useState(false);
-  const [installHelp, setInstallHelp] = useState(false);
+  const [installHelp, setInstallHelp] = useState<InstallView | null>(null);
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [updateAt, setUpdateAt] = useState<string>(); // the update the scroll opens at (left out: the top)
   const [updateUnseen, setUpdateUnseen] = useState(() => !!unseenUpdate());
@@ -482,11 +483,14 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     backend.signOut();
   }
 
-  async function installApp() {
+  /** Menu → Downloads. */
+  function download(view: InstallView) {
     setMenuOpen(false);
-    if (install.canPrompt) await install.prompt();
-    else setInstallHelp(true);
+    if (install.promptsFor(view)) void install.prompt();
+    else setInstallHelp(view);
   }
+  /** Notifications on an iPhone need Rooted on the Home Screen first: how to do that. */
+  const installApp = () => download('ios');
 
   useEffect(() => {
     if (!error) return;
@@ -1213,6 +1217,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const theirDecor = visiting ? releasedDecor(readTreeDecor(visitDecor?.id === visiting.id ? visitDecor.decor : visiting.decor), released) : null;
   // Menu → More: the links used now and then, in a folder (open while the admin page shows)
   const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin' || view.kind === 'moderation' || view.kind === 'support' || view.kind === 'inbox');
+  const [downloadsOpen, toggleDownloads] = useFolderOpen(false, 'downloads');
   // Decorations / Profile customization (coming soon): until Christmas, a peek at the Christmas ones
   const peekChristmas = christmasOn()
     ? () => {
@@ -1361,6 +1366,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                 released={me?.is_admin ? releasedCount === DECOR_RELEASES.length : releasedCount > 0}
               />
               {hasWater && <NotificationSwitch push={push} onInstall={installApp} />}
+              <MenuFolder id="side-downloads" label={t.downloads} open={downloadsOpen} onToggle={toggleDownloads}>
+                <DownloadLinks install={install} onPick={download} />
+              </MenuFolder>
               <MenuFolder
                 id="side-more"
                 label={t.moreMenu}
@@ -1410,11 +1418,6 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                     }}
                   >
                     {eventMenu}
-                  </button>
-                )}
-                {!install.installed && (
-                  <button className="side-sub" onClick={installApp}>
-                    {t.installApp}
                   </button>
                 )}
                 {cloud && open && (
@@ -1693,7 +1696,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
         />
       )}
       {notices && <NoticeCards cards={notices} onClose={closeNotices} onMake={makeKeyFromCard} />}
-      {installHelp && <InstallDialog platform={install.platform} onClose={() => setInstallHelp(false)} />}
+      {installHelp && <InstallDialog view={installHelp} onClose={() => setInstallHelp(null)} />}
       {recovery && <RecoveryDialog key={recovery.code ?? 'new'} code={recovery.code} onClose={closeRecovery} />}
 
       {error ? (

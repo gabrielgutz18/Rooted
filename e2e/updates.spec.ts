@@ -36,24 +36,25 @@ test('a new update opens by itself, with pictures, once', async ({ page }) => {
   expect(await seen(page)).toBe(UPDATES_READ);
   // watering waits until the admin releases it (the test further down)
   await expect(scroll.getByText('Water a friend’s tree')).toHaveCount(0);
-  // the newest: moving many notes at once; then the database maintenance on December 15, and a reminder to keep your recovery key; before them the Bible in Today's note, your church, notes as a PDF, the bombax, folders for notes, Jesus visiting your tree, and the coconut palm
-  await expect(scroll.locator('.scroll-update-title').first()).toHaveText('Move many notes at once');
+  // the newest: the downloads (the Android app, Windows, iPhone); before it moving many notes at once; then the database maintenance on December 15, and a reminder to keep your recovery key; before them the Bible in Today's note, your church, notes as a PDF, the bombax, folders for notes, Jesus visiting your tree, and the coconut palm
+  await expect(scroll.locator('.scroll-update-title').first()).toHaveText('Download Rooted');
+  await expect(scroll.locator('.scroll-update-title').nth(1)).toHaveText('Move many notes at once');
   await expect(scroll.getByRole('heading', { name: 'Pick them, then drag' })).toBeVisible();
-  await expect(scroll.locator('.scroll-update-title').nth(1)).toHaveText('Database maintenance on December 15');
+  await expect(scroll.locator('.scroll-update-title').nth(2)).toHaveText('Database maintenance on December 15');
   await expect(scroll.getByRole('heading', { name: 'During that hour' })).toBeVisible();
-  await expect(scroll.locator('.scroll-update-title').nth(2)).toHaveText('Keep your recovery key safe');
+  await expect(scroll.locator('.scroll-update-title').nth(3)).toHaveText('Keep your recovery key safe');
   await expect(scroll.getByRole('heading', { name: 'Haven’t saved it? Make a new one' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'Save it where you can find it' })).toBeVisible();
-  await expect(scroll.locator('.scroll-update-title').nth(3)).toHaveText('The Bible is now in Rooted');
+  await expect(scroll.locator('.scroll-update-title').nth(4)).toHaveText('The Bible is now in Rooted');
   await expect(scroll.getByRole('heading', { name: 'Where to find it' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'Pick a verse' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'Write what it says to you' })).toBeVisible();
-  await expect(scroll.locator('.scroll-update-title').nth(4)).toHaveText('Put your church on your profile');
+  await expect(scroll.locator('.scroll-update-title').nth(5)).toHaveText('Put your church on your profile');
   await expect(scroll.getByRole('heading', { name: 'Your church, beside your name' })).toBeVisible();
   // its parts about Starlight and the Christmas covers wait until those are released
   await expect(scroll.getByRole('heading', { name: 'Starlight is here to stay' })).toHaveCount(0);
   await expect(scroll.getByRole('heading', { name: 'Two new legendary covers' })).toHaveCount(0);
-  await expect(scroll.locator('.scroll-update-title').nth(5)).toHaveText('Save your notes as a PDF');
+  await expect(scroll.locator('.scroll-update-title').nth(6)).toHaveText('Save your notes as a PDF');
   await expect(scroll.getByRole('heading', { name: 'Choose the notes' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'Made on your device' })).toBeVisible();
   await expect(scroll.getByRole('heading', { name: 'A new tree: the bombax', exact: true })).toBeVisible();
@@ -179,14 +180,15 @@ test('someone who read the Starlight notice before (only the newest id was kept 
   const scroll = scrollOf(page);
   await expect(scroll).toBeVisible();
   const titles = scroll.locator('.scroll-update-title');
-  await expect(titles.first()).toHaveText('Move many notes at once');
+  await expect(titles.first()).toHaveText('Download Rooted');
+  await expect(titles.nth(1)).toHaveText('Move many notes at once');
   await expect(titles.first()).toBeInViewport();
-  await expect(titles.nth(1)).toHaveText('Database maintenance on December 15');
+  await expect(titles.nth(2)).toHaveText('Database maintenance on December 15');
   await expect(scroll.getByRole('heading', { name: 'Starlight is here to stay' })).toBeVisible();
-  await expect(titles.nth(2)).toHaveText('Keep your recovery key safe');
-  await expect(titles.nth(3)).toHaveText('The Bible is now in Rooted');
-  await expect(titles.nth(4)).toHaveText('Put your church on your profile');
-  await expect(titles.nth(5)).toHaveText('Starlight: a big star over your tree');
+  await expect(titles.nth(3)).toHaveText('Keep your recovery key safe');
+  await expect(titles.nth(4)).toHaveText('The Bible is now in Rooted');
+  await expect(titles.nth(5)).toHaveText('Put your church on your profile');
+  await expect(titles.nth(6)).toHaveText('Starlight: a big star over your tree');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${SHOTS}/6-church-and-starlight.png` });
   await page.keyboard.press('Escape');

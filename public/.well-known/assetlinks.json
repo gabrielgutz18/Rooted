@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.rooted_coral_six.twa",
+        "sha256_cert_fingerprints": ["51:81:7A:31:93:13:65:9E:FE:91:98:96:AC:0D:C1:2D:35:DE:E7:07:9E:2D:76:E1:0F:D5:36:C9:73:EA:0B:35"]
+      }
+    }]

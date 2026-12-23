@@ -1,0 +1,96 @@
+/* The ways to get Rooted (src/components/Downloads.tsx): the landing page's buttons, the links in
+   Menu → Downloads, and the steps for an iPhone in the install window. */
+
+.dl-logo {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.dl {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.dl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.btn.dl-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px 7px 11px;
+  text-align: left;
+}
+.dl-words {
+  display: grid;
+  line-height: 1.15;
+}
+.dl-for {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.dl-name {
+  font-size: 17px;
+}
+.dl-ios {
+  font-style: italic;
+  text-align: left;
+}
+/* on a phone: the width shared evenly, so they stay side by side */
+@media (max-width: 480px) {
+  .dl-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-self: stretch;
+  }
+  .btn.dl-btn {
+    gap: 8px;
+    padding-inline: 9px;
+  }
+  .dl-for {
+    font-size: 11px;
+  }
+}
+.landing-cta .dl {
+  justify-items: center;
+}
+.landing-cta .dl-row {
+  justify-content: center;
+}
+.landing-cta .dl-ios {
+  text-align: center;
+}
+
+.dl-link {
+  gap: 9px;
+}
+.dl-link .dl-logo {
+  width: 18px;
+  height: 18px;
+}
+
+/* the iPhone steps, each beside a drawing of what to look for */
+.ios-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.ios-steps li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.ios-pic {
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--panel-2);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line);
+}

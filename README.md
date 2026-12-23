@@ -207,7 +207,7 @@ treated as an email).
 
 ## Install it like an app
 
-Rooted is a web app that can also be installed (a PWA): menu → **Install app**. It then
+Rooted is a web app that can also be installed (a PWA): menu → **Downloads**. It then
 opens in its own window from the home screen, Start menu or Dock, works offline with the
 last tree it saw, and keeps you signed in until you press Sign out.
 
@@ -221,6 +221,33 @@ Supabase automatically when the connection comes back, keeping the time they wer
   `e2e/installed.spec.ts` tests that on the built app.
 - The built page registers `public/sw.js` itself (`vite.config.ts`), where PWABuilder looks for it.
 - Icons live in `public/icons/` and are drawn by `npm run icons` (`scripts/make-icons.mjs`).
+
+### The downloads
+
+Menu → **Downloads** has **Android (APK)**, **Web-based** and **Windows**. The landing page has
+Android and Windows buttons, and under them a small link for an iPhone or iPad
+(`src/components/Downloads.tsx`). Each opens the install window at its own part
+(`src/components/InstallDialog.tsx`); `e2e/downloads.spec.ts` tests them.
+
+- **Windows** has no file of its own: Edge or Chrome installs the site. On a Windows computer the
+  button opens the browser's install dialog straight away when it can, and shows the steps when not.
+- **Web-based** installs it on the device in hand, and shows the steps for an iPhone.
+- **An iPhone or iPad** saves it to the Home Screen from Safari, which the app can only explain.
+- Once Rooted is installed on a device, the ways for that device are left out.
+
+### The Android app
+
+`public/rooted.apk` is Rooted as an Android app, made by [PWABuilder](https://www.pwabuilder.com)
+(Package for Stores → Android → Google Play). It opens the live site, so what's pushed reaches it
+by itself. It's under **Android** in the downloads, beside the browser's own install on a phone.
+
+- `public/.well-known/assetlinks.json` says the site and the APK belong together. Without it, the
+  app shows a browser address bar. `e2e/installed.spec.ts` checks that it matches the APK.
+- A new APK is only needed when the app's name, icon, shortcuts or web address change. Make it with
+  the same package ID (`app.vercel.rooted_coral_six.twa`) and the **same signing key** ("Use mine"),
+  raise the version code, and replace `public/rooted.apk`.
+- **Never commit the signing key** (`signing.keystore`, `signing-key-info.txt`): `.gitignore` leaves
+  out the whole package folder. Whoever has it can make updates to the app, and without it you can't.
 
 ## Connect Supabase
 

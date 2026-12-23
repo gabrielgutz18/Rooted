@@ -144,6 +144,7 @@ test.describe('on a phone', () => {
 
   /** A finger on the middle of `sel` for `ms`, then lifted (a real touch, through Chrome). */
   async function press(page: Page, sel: string, ms: number) {
+    await page.locator(sel).scrollIntoViewIfNeeded(); // the menu can be longer than the screen
     const b = (await page.locator(sel).boundingBox())!;
     const cdp = await page.context().newCDPSession(page);
     const at = { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };

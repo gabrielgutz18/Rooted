@@ -46,3 +46,11 @@ supabase/blocked-words.seed.sql
 # graphify (code graph tool): the skill and the graph it builds stay on this computer only
 .claude/skills/graphify/
 graphify-out/
+
+# the Android package from PWABuilder: it holds the signing key, which must never be public.
+# Only the APK and assetlinks.json are copied from it, into public/.
+*Google Play package*/
+*.keystore
+*.jks
+signing-key-info.txt
+*.aab

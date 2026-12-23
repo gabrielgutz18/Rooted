@@ -4,26 +4,30 @@ import './menu-folder.css';
 // A folder in the side menu: one button that opens to show the links tucked inside it, so the
 // menu shows a few big links and keeps the rest out of the way. It remembers being left open.
 
-const KEY = 'rooted.menuFolder';
+const KEY = 'rooted.menuFolder'; // More's; another folder adds its own name
 
-function readOpen(): boolean {
+function readOpen(key: string): boolean {
   try {
-    return localStorage.getItem(KEY) === 'open';
+    return localStorage.getItem(key) === 'open';
   } catch {
     return false;
   }
 }
 
-/** Whether the folder is open, remembered in this browser; `force` opens it (e.g. its page is showing). */
-export function useFolderOpen(force = false): [boolean, () => void] {
-  const [open, setOpen] = useState(readOpen);
+/**
+ * Whether the folder is open, remembered in this browser; `force` opens it (e.g. its page is
+ * showing). `name` tells a folder apart from More, so each is remembered by itself.
+ */
+export function useFolderOpen(force = false, name = ''): [boolean, () => void] {
+  const key = name ? `${KEY}.${name}` : KEY;
+  const [open, setOpen] = useState(() => readOpen(key));
   useEffect(() => {
     if (force) setOpen(true);
   }, [force]);
   const toggle = () =>
     setOpen((was) => {
       try {
-        localStorage.setItem(KEY, was ? 'closed' : 'open');
+        localStorage.setItem(key, was ? 'closed' : 'open');
       } catch {
         // private mode: it just won't be remembered
       }
