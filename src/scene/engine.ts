@@ -135,6 +135,7 @@ export interface SceneState {
   species?: string;
   hour?: number; // override the clock (for previews)
   bare?: number; // 0 = full leaves, 1 = bare branches (no notes for a long while)
+  watered?: number; // 0 to 5 pours from friends (src/lib/watering.ts): a few twigs wake on the bare parts
   lights?: Lights | null; // Christmas lights hung on the tree (src/lib/lights.ts); null or left out: none
   balls?: Balls | null; // or Christmas balls (src/lib/balls.ts): one hanging decoration per tree, so never both
   ornament?: Ornament | null; // or the hanging star, candy canes or lanterns (src/lib/decor.ts)
@@ -223,6 +224,7 @@ export class Scene {
   private t = 0;
   private g = -1;
   private bare = 0;
+  private watered = 0;
   private viewH = 0;
   private free: FreeArea | null = null;
   private cxNow = -1; // where the trunk stands, in art pixels (eases when the free area moves)
@@ -338,9 +340,72 @@ export class Scene {
     this.frame(dt);
   };
 
+  /**
+   * What friends' watering brings back (src/lib/watering.ts), a little with each pour: damp soil and
+   * fresh grass at the foot, and on the bare twigs buds, then tiny leaves, sprigs and a few small
+   * tufts. Each twig wakes in its own turn, and even after 5 pours most are still asleep.
+   */
+  private drawWatered(
+    p: Pix, n: number, asleep: number[], tree: Tree, x1: Float32Array, y1: Float32Array, ang: Float32Array,
+    cx: number, gy: number, z: number, sp: Species, period: Period,
+  ) {
+    const G = GRADE[period], pal = this.palette(sp, period), lv = pal.leaves, m = lv.length - 1; // fresh leaves, not dried ones
+    const dark = lv[Math.round(m * 0.3)], mid = lv[Math.round(m * 0.6)], lite = lv[m];
+    if (!this.state.snowfield) {
+      const w = 7 + n * 4, wet = grade(hex('#3b2a1e'), G);
+      for (let y = gy; y <= gy + 2; y++)
+        for (let x = Math.round(cx - w); x <= cx + w; x++) {
+          const u = (x - cx) / w;
+          p.blend(x, y, wet, (1 - u * u) * 0.7 * Math.min(1, n));
+        }
+      const blade = pal.grass[pal.grass.length - 1], stem = pal.grass[Math.floor(pal.grass.length / 2)];
+      for (let i = 0; i < Math.floor(n * 5); i++) {
+        const x = Math.round(cx + (i % 2 ? 1 : -1) * (6 + h2(i, 31) * 28)), h = 2 + Math.floor(h2(i, 32) * 3);
+        for (let k = 0; k < h; k++) p.put(x + (k === h - 1 ? (i % 2 ? 1 : -1) : 0), gy - k, k === h - 1 ? blade : stem);
+      }
+      // from the third pour, a small flower each
+      for (let i = 0; i < Math.floor(n) - 2; i++) {
+        const x = Math.round(cx + [-19, 22, -27][i]), y = gy - 5, c = pal.flowers[i % pal.flowers.length];
+        for (let k = 1; k < 5; k++) p.put(x, gy - k, stem);
+        for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) p.put(x + a, y + b, c);
+        p.put(x, y, grade(hex('#ffe27a'), G));
+      }
+    }
+    // they wake one after another in a mixed order, the first with the first pour. A tree with many
+    // twigs (a sakura) takes longer to go through them than one with few (a pine)
+    const turns = asleep.map((i) => ({ i, k: h2(tree.nodes[i].ls, 17) })).sort((a, b) => a.k - b.k);
+    const spread = 18 * Math.max(0.5, tree.nodes.filter((nd) => nd.leaf).length / 150);
+    for (const [turn, { i }] of turns.entries()) {
+      const age = n - ((turn / turns.length) * spread + 0.1); // pours since this twig woke
+      if (age <= 0) break;
+      const x = Math.round(cx + x1[i] * z), y = Math.round(gy + y1[i] * z);
+      const sprig = (px: number, py: number, open: boolean) => {
+        p.put(px, py, dark);
+        p.put(px - 1, py - 1, mid);
+        p.put(px + 1, py - 1, lite);
+        if (!open) return;
+        p.put(px - 2, py - 1, dark);
+        p.put(px - 2, py - 2, mid);
+        p.put(px + 2, py - 1, mid);
+        p.put(px + 2, py - 2, lite);
+        p.put(px, py - 2, lite);
+        p.put(px, py - 3, mid);
+      };
+      if (age < 0.9) {
+        p.put(x, y, mid);
+        p.put(x, y - 1, lite);
+      } else sprig(x, y, age >= 1.9);
+      if (age >= 3.1) {
+        const c = Math.cos(ang[i]), s = Math.sin(ang[i]);
+        sprig(Math.round(x - c * 5 - 2), Math.round(y - s * 5), true);
+        sprig(Math.round(x - c * 3 + 3), Math.round(y - s * 3 + 2), true);
+      }
+    }
+  }
+
   /** How far the leaves have dried, in 5 steps (so the baked clumps can be reused). */
-  private dryLevel(): number {
-    return Math.round(clamp(this.bare * 1.6, 0, 1) * 4);
+  private dryLevel(fresh = 0): number {
+    return Math.round(clamp(this.bare * 1.6 * (1 - fresh * 0.12), 0, 1) * 4);
   }
 
   private palette(sp: Species, period: Period, dry = 0): Pal {
@@ -442,6 +507,7 @@ export class Scene {
       this.seed = hashStr(this.state.seed);
       this.g = target;
       this.bare = clamp(this.state.bare ?? 0, 0, 1);
+      this.watered = this.state.watered ?? 0;
       this.viewH = 0;
       this.walkers = [];
       this.flyers = [];
@@ -461,6 +527,10 @@ export class Scene {
     this.bare += (bareTarget - this.bare) * Math.min(1, dt * (bareTarget < this.bare ? 0.9 : 0.35));
     if (Math.abs(bareTarget - this.bare) < 0.002) this.bare = bareTarget;
     const bare = this.bare;
+    // each pour takes a couple of seconds to show
+    const waterTo = this.state.watered ?? 0;
+    this.watered += clamp(waterTo - this.watered, -dt * 0.6, this.reduced ? 5 : dt * 0.6);
+    const watered = bare > 0 ? this.watered : 0;
     const stage = Math.floor(g * (STAGES.length - 1) + 1e-6);
     const tree = buildTree(sp, this.seed, g);
 
@@ -539,7 +609,7 @@ export class Scene {
       star = { x: cx, y, u };
     }
     const sky = SKY[period];
-    const dry = this.dryLevel();
+    const dry = this.dryLevel(sp.foliage === 'palm' || tree.sprout ? watered : 0);
     const pal = this.palette(sp, period, dry);
 
     const wintry = !!this.state.snowfield;
@@ -604,20 +674,26 @@ export class Scene {
     const pine = sp.foliage === 'pine', willow = sp.foliage === 'willow', hang = sp.hang, palm = sp.foliage === 'palm';
     const beach = !!landOf(sp.id).beach;
     const clumps: ClumpAt[] = [];
+    const asleep: number[] = []; // twigs whose clump has fallen
     for (let i = 0; i < n; i++) {
       const nd = tree.nodes[i];
       if (!nd.leaf || tree.sprout) continue;
       // a neglected tree loses its clumps one by one, each shrinking before it goes
       const keep = bare > 0 ? clamp((h2(nd.ls, 91) - bare * 1.1 + 0.1) / 0.1, 0, 1) : 1;
-      if (keep <= 0) continue;
+      if (keep <= 0) {
+        asleep.push(i);
+        continue;
+      }
       const R = Math.max(1, Math.round(nd.leaf * z * (willow ? 0.7 : 1) * (0.35 + 0.65 * keep)));
       clumps.push({
         x: Math.round(cx + x1[i] * z), y: Math.round(gy + y1[i] * z - R * 0.2), r: R, ls: nd.ls,
         back: pine ? nd.ls % 4 === 0 : nd.ls % 2 === 0, squash: nd.squash,
       });
     }
+    // a palm and a sprout have no twigs to wake: a little of what fell comes back instead
+    const woken = bare * (1 - watered * 0.032);
     // a palm has fronds instead of clumps (stand-ins along them still drop leaves and hold birds)
-    const fronds = palm && !tree.sprout && n ? layFronds(tree, cx + x1[n - 1] * z, gy + y1[n - 1] * z, z, ft, gust, bare, gy, windOn) : null;
+    const fronds = palm && !tree.sprout && n ? layFronds(tree, cx + x1[n - 1] * z, gy + y1[n - 1] * z, z, ft, gust, woken, gy, windOn) : null;
     if (fronds) clumps.push(...frondClumps(fronds));
     this.clumps = clumps;
 
@@ -734,7 +810,7 @@ export class Scene {
       const lean = Math.sign((tree.nodes[0]?.off ?? 0) + Math.PI / 2) || 1;
       if (tree.sprout) {
         drawCoconut(p, cx, gy, nut, L, G, nutSeed);
-        if (this.state.points > 0 || g >= 0.002) drawShoot(p, cx, gy, nut, g, pal.sproutLeaves, lxs, ft, gust, bare);
+        if (this.state.points > 0 || g >= 0.002) drawShoot(p, cx, gy, nut, g, pal.sproutLeaves, lxs, ft, gust, woken);
       } else if (fronds) {
         if (g < 0.3) drawCoconut(p, cx - lean * nut * 0.5, gy, nut, L, G, nutSeed, clamp((0.3 - g) / 0.06, 0, 1));
         drawFronds(p, fronds, true, pal.leavesBack, L, ft, gust, gy, windOn);
@@ -752,7 +828,7 @@ export class Scene {
       this.drawSeed(cx, gy, z, L, period);
     } else if (tree.sprout) {
       limbs(1);
-      this.drawSprout(cx + x1[0] * z, gy + y1[0] * z, cx + x0[0] * z, gy + y0[0] * z, tree, g, z, pal, lxs, ft, gust, bare);
+      this.drawSprout(cx + x1[0] * z, gy + y1[0] * z, cx + x0[0] * z, gy + y0[0] * z, tree, g, z, pal, lxs, ft, gust, woken);
     } else {
       for (const c of clumps) if (c.back) this.drawClump(c, true, pal, keyBase, style, L, lxs, leafLen, leafWid, ft, gust);
       if (willow) for (const c of clumps) if (c.back) this.drawStrands(c, pal.leavesBack, L, lxs, leafLen, ft, gust, gy, cx);
@@ -791,6 +867,7 @@ export class Scene {
       if (hang) for (const c of clumps) if (!c.back && stage >= 2) this.drawStrands(c, pal.hang, L, lxs, leafLen, ft, gust, gy, cx, hang.len);
       if (pal.bloom && stage >= 3) for (const c of clumps) if (!c.back && c.r >= 3 && c.ls % 3 !== 0) this.drawBlooms(c, pal.bloom, gust, ft);
     }
+    if (watered > 0) this.drawWatered(p, watered, asleep, tree, x1, y1, ang, cx, gy, z, sp, period);
     // snow lying on a palm's fronds, a sprout or a seed (a tree with clumps has it already), under
     // the lights, balls and ornaments
     if (wintry && !capped) this.snowOnTree(gy, pal.snowCap);

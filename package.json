@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "icons": "node scripts/make-icons.mjs",
-    "test:unit": "node --test e2e/rich.unit.ts",
+    "test:unit": "node --test e2e/rich.unit.ts e2e/webpush.unit.ts",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
     "test:e2e:growth": "playwright test e2e/growth.spec.ts --headed --reporter=list"

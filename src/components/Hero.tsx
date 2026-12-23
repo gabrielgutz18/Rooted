@@ -8,6 +8,7 @@ import LampPost from './LampPost';
 import { fireColors } from './lantern';
 import Visitor, { VisitChip, type ChipKind } from './Visitor';
 import Garland from './Garland';
+import { Pour } from './Watering';
 import { VISIT_MULTIPLIER } from '../lib/visit';
 import { STAR_MULTIPLIER } from '../lib/starlight';
 import type { Balls } from '../lib/balls';
@@ -76,6 +77,11 @@ interface Props {
   todayDone: boolean;
   /** Whole days since the last note (null: never wrote one). The leaves fall after a while. */
   idle: number | null;
+  /** How watered it is, 0 to 5 (src/lib/watering.ts), and on your own tree the line saying by whom. */
+  watered?: number;
+  wateredBy?: string;
+  /** The can is pouring on it now: when it soaks in, and when it's over. */
+  pour?: { key: number; onSoak(): void; onDone(): void } | null;
   /** Jesus is visiting this tree: the visit's start time (src/lib/visit.ts), or null. */
   visit?: number | null;
   /** Christmas lights hung on this tree (src/lib/lights.ts), or none. */
@@ -91,6 +97,8 @@ interface Props {
   snowfield?: boolean;
   /** Starlight is shining (src/lib/starlight.ts): a dark sky, the big star, the Milky Way, shooting stars. */
   starlight?: boolean;
+  /** On a friend's tree, under "Visiting": the Water button. */
+  under?: ReactNode;
   /** Small buttons beside the greeting in the top-left corner (the Christmas event's, src/components/EventButtons.tsx). */
   corner?: ReactNode;
   onBack?: () => void;
@@ -98,7 +106,7 @@ interface Props {
   ref?: Ref<HeroHandle>;
 }
 
-export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, visit = null, lights = null, balls = null, ornament = null, snowman = false, gifts = false, snowfield = false, starlight = false, corner, onBack, onPeriod, ref }: Props) {
+export default function Hero({ points, seed, species, hour, owner, streak, todayDone, idle, watered = 0, wateredBy, pour = null, visit = null, lights = null, balls = null, ornament = null, snowman = false, gifts = false, snowfield = false, starlight = false, under, corner, onBack, onPeriod, ref }: Props) {
   const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -127,7 +135,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }
 
   useEffect(() => {
-    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield, starlight });
+    const s = new Scene(canvasRef.current!, { points, seed, species, hour, bare, watered, lights, balls, ornament, snowman, gifts, snowfield, starlight });
     s.onPeriod = (p) => {
       setPeriod(p);
       onPeriod(p);
@@ -148,8 +156,8 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
   }, []);
 
   useEffect(() => {
-    if (scene.current) scene.current.state = { points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield, starlight };
-  }, [points, seed, species, hour, bare, lights, balls, ornament, snowman, gifts, snowfield, starlight]);
+    if (scene.current) scene.current.state = { points, seed, species, hour, bare, watered, lights, balls, ornament, snowman, gifts, snowfield, starlight };
+  }, [points, seed, species, hour, bare, watered, lights, balls, ornament, snowman, gifts, snowfield, starlight]);
 
   // the cards change: showing or hiding the streak card, visiting a friend
   useEffect(() => {
@@ -221,6 +229,8 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
       {/* Jesus visiting, His hand on the trunk (only on your own tree); the cards stay over Him */}
       <Visitor visit={owner ? null : visit} blessed={blessings} trunk={trunk} onTouch={lightFlows} onChip={setVisitChip} />
 
+      {pour && <Pour key={pour.key} trunk={trunk} onSoak={pour.onSoak} onDone={pour.onDone} />}
+
       <div className="hero-top">
         {owner ? (
           <div className="hero-chip">
@@ -236,6 +246,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
         )}
         {corner}
       </div>
+      {under}
 
       <div className="hero-hud">
         <div className="hud-row">
@@ -254,6 +265,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
         </div>
         <p className="hud-next">{info.next ? t.toNext(info.toNext, t.stages[info.index + 1]) : t.fullyGrown}</p>
         {bare > 0 && idle != null && <p className="hud-wilt">{owner ? t.wiltingTheirs(owner) : t.wilting(idle)}</p>}
+        {bare > 0 && wateredBy && <p className="hud-watered">{wateredBy}</p>}
       </div>
 
       {/* the lamp hangs on a post beside every tree; on your own there's also the streak card,

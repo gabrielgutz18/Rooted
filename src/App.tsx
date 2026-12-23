@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { backend, NEEDS_COVERS, NEEDS_EVENT, type AdminUser, type Entry, type EntryEdit, type EntryInput, type NoteLock, type Profile, type SharedNote } from './lib/backend';
 import { ARRIVALS, dayKey, dayStats, dayStreak, stageFor, type DayStat } from './lib/growth';
 import { dayOf, daysIdle, lastDayOf } from './lib/streak';
-import { errorText, strings, useT } from './lib/i18n';
+import { errorText, strings, useLang, useT } from './lib/i18n';
 import LangSwitch from './components/LangSwitch';
 import type { Period } from './scene/engine';
 import Hero, { type HeroHandle } from './components/Hero';
@@ -55,6 +55,10 @@ import { previewVisit, useVisit, VISIT_MULTIPLIER } from './lib/visit';
 import { starMode, starPoints, STAR_MULTIPLIER, useStarlight } from './lib/starlight';
 import { StarButton } from './components/Starlight';
 import { useVisitText } from './components/Visitor';
+import { WaterButton, WateringAdmin, useWaterWords } from './components/Watering';
+import { NotificationCard, NotificationSwitch } from './components/Notifications';
+import { THIRSTY_DAYS, type PourResult, type WaterState } from './lib/watering';
+import { markPushCardSeen, pushCardDue, usePush } from './lib/push';
 import { applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
 import { useProfileCard } from './components/ProfileCard';
 import { Banned, Moderation, ModerationAlert, useModerationCount } from './components/Moderation';
@@ -968,6 +972,58 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const star = useStarlight(canHave(me, cloud, released.includes('starlight')), starPlan);
   const starRelease = me?.is_admin ? { everyone: released.includes('starlight'), onChange: (on: boolean) => release('starlight', on) } : undefined;
   const vt = useVisitText();
+  // Watering friends' trees (src/lib/watering.ts) and notifications (src/lib/push.ts): one release
+  const waterOut = released.includes('watering');
+  const hasWater = canHave(me, cloud, waterOut);
+  const ww = useWaterWords();
+  const [waters, setWaters] = useState<Record<string, WaterState>>({}); // by tree, as they're looked at
+  const [watering, setWatering] = useState(false); // from the press until the can has gone
+  const [pour, setPour] = useState<{ key: number; tree: string; result: PourResult } | null>(null);
+  const [wateredNow, setWateredNow] = useState<string | null>(null); // the friend just watered: Tell them
+  const push = usePush(hasWater, useLang());
+  const [pushCard, setPushCard] = useState(false);
+  const shownTree = view.kind === 'visit' ? view.profile.id : userId;
+  useEffect(() => {
+    if (!hasWater) return;
+    let live = true;
+    const load = () =>
+      backend.wateringState(shownTree).then(
+        (w) => live && w && setWaters((all) => ({ ...all, [shownTree]: w })),
+        () => {}, // offline: the tree shows without it
+      );
+    void load();
+    // back in the app, maybe from "Grace watered your tree"
+    const back = () => document.visibilityState === 'visible' && void load();
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [hasWater, shownTree, savedNotes]);
+  // left the tree while the can was pouring: no can to wait for
+  useEffect(() => {
+    if (!pour || pour.tree === shownTree) return;
+    setPour(null);
+    setWatering(false);
+  }, [pour, shownTree]);
+  async function waterFriend(friend: Profile) {
+    if (watering) return;
+    setWatering(true);
+    try {
+      const result = await withTimeout(backend.water(friend.id), 12000);
+      if (result.refused) {
+        setWaters((all) => ({ ...all, [friend.id]: result }));
+        setNotice(ww.refused[result.refused]);
+        setWatering(false);
+        return;
+      }
+      setPour({ key: Date.now(), tree: friend.id, result });
+      backend.notifyWatered(friend.id).catch(() => {});
+    } catch (err) {
+      setError(message(err));
+      setWatering(false);
+    }
+  }
   // a card about someone, from hovering over (or holding) them in the menu
   const profileCard = useProfileCard({
     selfId: userId,
@@ -1023,6 +1079,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (!created.pending) loadPeople().catch(() => {});
+    // the first note since notifications came out: offer them, once
+    if (!created.pending && hasWater && (push.state === 'off' || push.state === 'install') && pushCardDue(userId)) {
+      markPushCardSeen(userId);
+      setPushCard(true);
+    }
   }
 
   /** Throws so the edit form stays open (with the words) when it can't be saved. */
@@ -1133,6 +1194,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // the lamp and the leaves, for whichever tree is showing
   const shownStreak = visiting ? (visitDays ? dayStreak(visitDays) : undefined) : loading ? undefined : myStreak;
   const lastDay = visiting ? (visitDays ? lastDayOf(visitDays) : dayOf(visiting.last_entry_at)) : lastDayOf(myDays);
+  const idle = daysIdle(lastDay);
   // a friend's tree you visit has their decorations, asked for again as you arrive (they may have
   // changed them since the list loaded); only what the admin has released shows
   const [visitDecor, setVisitDecor] = useState<{ id: string; decor: unknown } | null>(null);
@@ -1298,6 +1360,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                 // the admin's still trying some out until every one is released; a member has a way in once any is
                 released={me?.is_admin ? releasedCount === DECOR_RELEASES.length : releasedCount > 0}
               />
+              {hasWater && <NotificationSwitch push={push} onInstall={installApp} />}
               <MenuFolder
                 id="side-more"
                 label={t.moreMenu}
@@ -1452,7 +1515,39 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           owner={visiting?.display_name}
           streak={shownStreak}
           todayDone={lastDay === today}
-          idle={daysIdle(lastDay)}
+          idle={idle}
+          watered={waters[shownTree]?.level}
+          wateredBy={!visiting && waters[userId]?.by.length ? ww.by(waters[userId].by) : undefined}
+          pour={
+            pour && visiting?.id === pour.tree
+              ? {
+                  key: pour.key,
+                  onSoak: () => setWaters((all) => ({ ...all, [pour.tree]: pour.result })),
+                  onDone: () => {
+                    setPour(null);
+                    setWatering(false);
+                    setWateredNow(pour.tree);
+                    setNotice(ww.done(visiting.display_name, pour.result.left));
+                  },
+                }
+              : null
+          }
+          under={
+            visiting &&
+            hasWater &&
+            waters[visiting.id] &&
+            visiting.points > 0 &&
+            (idle ?? 0) >= THIRSTY_DAYS && (
+              <WaterButton
+                name={visiting.display_name}
+                water={waters[visiting.id]}
+                pouring={watering}
+                watered={wateredNow === visiting.id}
+                onWater={() => void waterFriend(visiting)}
+                onNotice={setNotice}
+              />
+            )
+          }
           visit={visit?.start ?? null}
           // your own tree only (friends don't see them while they're being tried out)
           lights={theirDecor ? theirDecor.lights : showLights ? lights : null}
@@ -1500,6 +1595,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           {view.kind === 'home' && me?.is_admin && (
             <ModerationAlert reports={moderation.reports} appeals={moderation.appeals} onReview={() => go({ kind: 'moderation' })} />
           )}
+          {view.kind === 'home' && pushCard && <NotificationCard push={push} onInstall={installApp} onClose={() => setPushCard(false)} />}
           {view.kind === 'home' && (
             <>
               {lock && !lock.open ? <UnlockPanel hasKey={lock.hasKey} problem={lock.problem} onOpen={unlocked} /> : <Composer
@@ -1561,6 +1657,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
             </section>
           )}
 
+          {view.kind === 'admin' && me?.is_admin && <WateringAdmin everyone={waterOut} onChange={(on) => release('watering', on)} onTest={() => backend.testPush()} />}
           {view.kind === 'admin' && <Admin selfId={userId} onError={setError} />}
           {view.kind === 'moderation' && <Moderation onError={setError} onChange={moderation.refresh} />}
           {view.kind === 'support' && <Support onRead={support.refresh} />}

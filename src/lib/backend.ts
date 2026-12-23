@@ -4,7 +4,9 @@
 
 import type { PostgrestError } from '@supabase/supabase-js';
 import { storedUser, supabase } from './supabase';
-import { dayStats, type DayStat } from './growth';
+import { dayKey, dayStats, type DayStat } from './growth';
+import { dayOf as localDay, daysIdle } from './streak';
+import { POURS_A_DAY, POUR_DAYS, THIRSTY_DAYS, TREE_HOLDS, type PourResult, type Refused, type WaterState } from './watering';
 import * as vault from './vault';
 import { isAvatarValue } from './avatars';
 import { isCoverId } from './covers';
@@ -229,6 +231,19 @@ export interface Backend {
   adminUsers(): Promise<AdminUser[]>;
   /** What the admin has released to everyone (src/lib/releases.ts). None before that database update. */
   released(): Promise<Release[]>;
+  /** Your pours left today and how watered a tree is (src/lib/watering.ts); null when you can't water yet. */
+  wateringState(tree: string): Promise<WaterState | null>;
+  /** One pour on a friend's tree, or why it was refused. */
+  water(tree: string): Promise<PourResult>;
+  /** Tells the friend you watered them, if they have notifications on (src/lib/push.ts). Best effort. */
+  notifyWatered(tree: string): Promise<void>;
+  /** Notifications: the key a browser needs, and keeping this device's address. */
+  pushKey(): Promise<string>;
+  savePush(sub: PushSubscriptionJSON, lang: string): Promise<void>;
+  /** Turns notifications off on this device, here and on the server. */
+  forgetPush(): Promise<void>;
+  /** Admin only: a notification to your own devices. How many got it. */
+  testPush(): Promise<number>;
   /** Admin only: releases something being tried out to every member (`on`), or takes it back to the admin only. */
   setReleased(what: Release, on: boolean): Promise<void>;
   /** The Christmas event (src/lib/event.ts): today counts as a day logged in (during the event); returns the progress. Throws NEEDS_EVENT before that database update. */
@@ -311,6 +326,8 @@ const NEEDS_SHARING =
 const NEEDS_FOLDERS = 'Folders need the latest database update (supabase/migrations/20261123000000_note_folders.sql) — ask the admin to run it.';
 const NEEDS_RELEASES =
   'Giving it to everyone needs the latest database update (supabase/migrations/20261124000000_releases.sql). Run it in the SQL Editor.';
+const NEEDS_WATERING = 'Watering and notifications need the latest database update (supabase/migrations/20261223000000_watering_and_notifications.sql). Run it in the SQL Editor.';
+const NEEDS_PUSH = "Notifications aren't set up on the server yet. Ask the admin to deploy the push function.";
 const NOT_PINNABLE = "That note can't be pinned yet — it's still waiting to upload.";
 const NEEDS_AVATARS = 'Profile icons need the latest database update (supabase/migrations/20261121000000_avatars.sql) — ask the admin to run it.';
 const NEEDS_AVATAR_FIX = 'Profile icons need a database fix (supabase/migrations/20261122000001_avatar_check_fix.sql) — ask the admin to run it.';
@@ -517,16 +534,31 @@ function cloud(): Backend {
   }
 
   /** Calls the `account` server function (anything that changes how someone signs in). */
-  async function account<T>(body: Record<string, unknown>): Promise<T> {
-    const { data, error } = await sb.functions.invoke('account', { body });
+  const account = <T>(body: Record<string, unknown>) => server<T>('account', body, NEEDS_ACCOUNT_SERVER);
+
+  async function server<T>(name: string, body: Record<string, unknown>, notThere: string): Promise<T> {
+    const { data, error } = await sb.functions.invoke(name, { body });
     if (!error) return data as T;
     const res = (error as { context?: unknown }).context;
     if (res instanceof Response) {
-      if (res.status === 404) throw new Error(NEEDS_ACCOUNT_SERVER);
+      if (res.status === 404) throw new Error(notThere);
       const said = (await res.json().catch(() => null)) as { error?: unknown } | null;
       if (said && typeof said.error === 'string') throw new Error(said.error);
     }
     throw error;
+  }
+
+  const noFunction = (e: PostgrestError) => missing(e) || e.code === 'PGRST202' || e.code === '42883';
+
+  /** Turns notifications off in this browser and forgets its address on the server. */
+  async function dropDevice() {
+    if (!('serviceWorker' in navigator)) return;
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription();
+    if (!sub) return;
+    // the browser first: even if the server can't be reached, nothing arrives here any more
+    await sub.unsubscribe();
+    const { error } = await sb.rpc('drop_push', { endpoint: sub.endpoint });
+    if (error) throw error;
   }
 
   /** Right after signing in. If it can't unlock (offline, password was reset…) the app asks later. */
@@ -706,6 +738,8 @@ function cloud(): Backend {
       return (await account<{ password: string }>({ action: 'admin-reset', user_id: userId })).password;
     },
     async signOut() {
+      // whoever uses this device next mustn't get this person's notifications
+      await withTimeout(dropDevice(), 3000).catch(() => {});
       await vault.forgetKeys(); // the next person on this device can't open the notes
       // this device only, and it works offline (a global sign-out needs the server)
       await sb.auth.signOut({ scope: 'local' });
@@ -918,6 +952,33 @@ function cloud(): Backend {
       // only the admin may: the database's own rules check that, not just the app
       const { error } = await sb.from('app_releases').upsert({ key: what, released: on }, { onConflict: 'key' });
       if (error) throw missing(error) ? new Error(NEEDS_RELEASES) : error;
+    },
+    async wateringState(tree) {
+      const { data, error } = await sb.rpc('watering_state', { target: tree });
+      if (error) {
+        if (noFunction(error)) return null;
+        throw error;
+      }
+      return data as WaterState | null;
+    },
+    async water(tree) {
+      const { data, error } = await sb.rpc('water_tree', { target: tree });
+      if (error) throw noFunction(error) ? new Error(NEEDS_WATERING) : error;
+      return data as PourResult;
+    },
+    async notifyWatered(tree) {
+      await server('push', { action: 'watered', tree }, NEEDS_PUSH);
+    },
+    async pushKey() {
+      return (await server<{ key: string }>('push', { action: 'key' }, NEEDS_PUSH)).key;
+    },
+    async savePush(sub, lang) {
+      const { error } = await sb.rpc('save_push', { endpoint: sub.endpoint, p256dh: sub.keys?.p256dh, auth_key: sub.keys?.auth, lang });
+      if (error) throw noFunction(error) ? new Error(NEEDS_WATERING) : error;
+    },
+    forgetPush: dropDevice,
+    async testPush() {
+      return (await server<{ sent: number }>('push', { action: 'test' }, NEEDS_PUSH)).sent;
     },
     async checkIn() {
       const { data, error } = await sb.rpc('check_in');
@@ -1198,6 +1259,8 @@ interface LocalDB {
   appeals?: Omit<BanAppeal, 'display_name' | 'username' | 'banned'>[];
   /** the admin's changes to the blocked words (until then, src/lib/blocked-words.local.json) */
   blockedWords?: BlockedWord[];
+  /** pours on friends' trees, oldest first */
+  waterings?: { giver: string; tree: string; at: string }[];
   /** members' conversations with the admin, oldest first */
   support?: SupportMessage[];
 }
@@ -1240,6 +1303,20 @@ function local(): Backend {
   const me = (db: LocalDB) => {
     if (!db.session) throw new Error('Not signed in');
     return db.session;
+  };
+  // watering (src/lib/watering.ts), counted as the database does
+  const waterOut = (db: LocalDB) => !!db.released?.includes('watering') || !!db.users.find((u) => u.id === db.session)?.is_admin;
+  const waterState = (db: LocalDB, tree: string): WaterState => {
+    const id = me(db), all = db.waterings ?? [], owner = db.users.find((u) => u.id === tree);
+    const last = owner ? (toProfile(db, owner).last_entry_at ?? '') : '';
+    const since = new Date(Date.now() - POUR_DAYS * 86400000).toISOString();
+    const live = all.filter((w) => w.tree === tree && w.at > since && w.at > last);
+    const givers = [...new Set(live.map((w) => w.giver).reverse())];
+    return {
+      left: Math.max(0, POURS_A_DAY - all.filter((w) => w.giver === id && localDay(w.at) === dayKey(new Date())).length),
+      level: Math.min(TREE_HOLDS, live.length),
+      by: tree === id ? givers.map((g) => db.users.find((u) => u.id === g)?.name ?? '—') : [],
+    };
   };
   const setSession = (db: LocalDB, id: string | null) => {
     db.session = id;
@@ -1483,6 +1560,33 @@ function local(): Backend {
       const rest = (db.released ?? []).filter((r) => r !== what);
       db.released = on ? [...rest, what] : rest;
       write(db);
+    },
+    async wateringState(tree) {
+      const db = read();
+      return waterOut(db) ? waterState(db, tree) : null;
+    },
+    async water(tree) {
+      const db = read();
+      const id = writer(db);
+      if (!waterOut(db)) throw new Error("Watering isn't out yet.");
+      const friend = db.users.find((u) => u.id === tree);
+      const idle = friend ? daysIdle(localDay(toProfile(db, friend).last_entry_at)) : null;
+      const now = waterState(db, tree);
+      const refused: Refused | null =
+        !friend || tree === id || db.bans?.[tree] ? 'no' : idle == null || idle < THIRSTY_DAYS ? 'awake' : !now.left ? 'spent' : now.level >= TREE_HOLDS ? 'full' : null;
+      if (refused) return { ...now, refused };
+      db.waterings = [...(db.waterings ?? []), { giver: id, tree, at: new Date().toISOString() }];
+      write(db);
+      return { ...waterState(db, tree), refused };
+    },
+    async notifyWatered() {},
+    async pushKey() {
+      throw new Error(NEEDS_PUSH);
+    },
+    async savePush() {},
+    async forgetPush() {},
+    async testPush() {
+      return 0;
     },
     // Trial mode counts the Christmas event on the device: the days it was opened, and its notes.
     async checkIn() {

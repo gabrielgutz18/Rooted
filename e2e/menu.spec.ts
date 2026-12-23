@@ -27,8 +27,8 @@ const xmas = (label: string) => (christmasOn() ? [label] : []);
 
 test('the menu shows three links and a More folder; the folder opens, shuts, and is remembered', async ({ page }) => {
   await open(page);
-  // shut: just the three big links, the two coming soon (e2e/coming-soon.spec.ts), and the folder
-  await expect(nav(page).locator('.side-link')).toHaveText([/^My tree/, /^My profile/, /^Profile customization/, /^Choose tree · Oak/, /^Decorations/, /^More/]);
+  // shut: just the three big links, the two coming soon (e2e/coming-soon.spec.ts), the Notifications switch (the admin has it), and the folder
+  await expect(nav(page).locator('.side-link')).toHaveText([/^My tree/, /^My profile/, /^Profile customization/, /^Choose tree · Oak/, /^Decorations/, /^Notifications/, /^More/]);
   await expect(folder(page)).toHaveAttribute('aria-expanded', 'false');
   // no New: the newest update opens by itself once, so it has been read (e2e/updates.spec.ts)
   await expect(folder(page).locator('.new-tag')).toHaveCount(0);

@@ -48,6 +48,68 @@ A tree left alone loses its leaves: they stay full for 2 days after the last not
 to brown and fall, and the branches are bare by day 14. It's only how the tree looks: no growth
 points are lost, and one note brings the leaves back. Numbers are in `src/lib/streak.ts`.
 
+## Watering a friend's tree
+
+A friend who hasn't written for 3 days or more is losing leaves. Visiting their tree then shows
+**Water**: a can pours at the foot of the tree, and a few twigs wake.
+
+- Each member has **5 pours a day** (Philippine days), for one friend or shared among several.
+- A tree holds **5 pours** at most, from everyone together. Each lasts 3 days.
+- Regrowth is small on purpose: buds, then tiny leaves, then a few tufts. The owner's **next note**
+  clears the pours and brings back all the leaves. Watering adds no growth points and doesn't mend a streak.
+- The owner sees who watered it, under their stage. **Tell them** shares a ready message with a link
+  (or copies it), for friends without notifications.
+
+The database keeps the count and the limits (`water_tree`), so they hold on every device. Trial mode
+copies the rules in `src/lib/backend.ts`.
+
+## Notifications
+
+One switch in the menu, **On** or **Off**, for each device. On, it gets:
+
+- a reminder at **8 PM Philippine time**, on days without a note (once a week for someone away more than 7 days)
+- "Grace watered your tree", once a day per friend; several friends become one message
+
+A browser only allows this after the person presses **Allow**, so it can't start as On. A card offers
+it once, after a note is saved. An iPhone needs Rooted on the Home Screen first. Signing out turns it
+off on that device. Nothing from a note is ever in a notification.
+
+Watering and notifications are the **admin's only** until switched to Everyone on the admin page
+(`watering` in `app_releases`), which also has **Send me a test notification**.
+
+**Setting it up** (once):
+
+1. SQL Editor → run `supabase/migrations/20261223000000_watering_and_notifications.sql`.
+2. Make a key pair, and keep the private key out of this repository. With a new pair
+   later, nothing arrives until each person switches Notifications off and on again.
+
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+3. Give the keys to the server and deploy the function (`VAPID_SUBJECT` is the site's address):
+
+   ```bash
+   npx supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=https://<your-site> --project-ref <your-project-ref>
+   npx supabase functions deploy push --no-verify-jwt --project-ref <your-project-ref>
+   ```
+
+4. For the 8 PM reminder, turn on the `pg_cron` and `pg_net` extensions (Database → Extensions),
+   then run this in the SQL Editor (12:00 UTC is 8 PM in the Philippines):
+
+   ```sql
+   select cron.schedule('rooted-reminder', '0 12 * * *', $$
+     select net.http_post(
+       url := 'https://<your-project-ref>.supabase.co/functions/v1/push',
+       headers := '{"Content-Type": "application/json"}'::jsonb,
+       body := '{"action": "remind"}'::jsonb,
+       timeout_milliseconds := 60000
+     );
+   $$);
+   ```
+
+   It needs no password: the database only answers between 8 and 9 PM, and once a day.
+
 ## Languages: English and Tagalog
 
 English is the default. **Wika / Language** (on the sign-in card and at the bottom of the
@@ -268,6 +330,11 @@ anyone who has read it. The browser tests start with the updates read
 | Drawing the star, candy canes and lanterns on the tree (in the balls' spots) | `src/scene/ornaments.ts` |
 | Drawing the snowman and gifts on the land beside the tree | `src/scene/land-decor.ts` |
 | What the admin has released to everyone (the Only me / Everyone switch) | `src/lib/releases.ts`, `supabase/migrations/20261124000000_releases.sql` |
+| Watering: the limits, how long a pour lasts | `src/lib/watering.ts`, `supabase/migrations/20261223000000_watering_and_notifications.sql` |
+| The Water button, the pouring can, the admin's switch | `src/components/Watering.tsx`, `src/scene/watering-can.ts` |
+| What a watered tree grows back | `src/scene/engine.ts` (`drawWatered`) |
+| Notifications: the switch and card, this device's sign-up, showing them | `src/components/Notifications.tsx`, `src/lib/push.ts`, `public/sw.js` |
+| Notifications: sending them, their words (server) | `supabase/functions/push/` |
 | Starlight: when the star comes, how long it shines, the 1.5× | `src/lib/starlight.ts` |
 | Starlight in the scene: the big star, the Milky Way, shooting stars, its light on the ground | `src/scene/starlight.ts` |
 | Light on the tree in the dark: Starlight's star, and after dark the Christmas lights', the hanging star's and the lanterns' | `src/scene/relight.ts` |
@@ -498,8 +565,9 @@ access can read them: not friends, not Supabase, and not the admin (not even fro
 dashboard's table editor or SQL editor).
 
 - **What stays readable** (the tree and squares need it): each note's points and date, the
-  number of notes, the profile (name, username, tree), and the one note a member chose to pin
-  (see Sharing a note). Subject, note text and tags are
+  number of notes, the profile (name, username, tree), the one note a member chose to pin
+  (see Sharing a note), who watered whose tree and when, and the push address of each device with
+  notifications on (only the server can read that). Subject, note text and tags are
   locked, and so are note folders (see Folders). Emails exist only for the admin and for members who joined before usernames, and
   only the admin can see them.
 - **How the key works:** each person has a random note key (AES-256-GCM). The server

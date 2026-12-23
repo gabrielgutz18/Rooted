@@ -53,6 +53,9 @@ import landCoconut from '../assets/updates/land-coconut.png';
 import noteFolders from '../assets/updates/note-folders.png';
 import folderOpen from '../assets/updates/folder-open.png';
 import dragNotes from '../assets/updates/drag-notes.png';
+import wateringPour from '../assets/updates/watering-pour.png';
+import watering5 from '../assets/updates/watering-5.png';
+import notificationsSwitch from '../assets/updates/notifications-switch.png';
 import folderIcons from '../assets/updates/folder-icons.png';
 import landBombax from '../assets/updates/land-bombax.png';
 import xmasEvent from '../assets/updates/xmas-event.png';
@@ -815,6 +818,43 @@ export const UPDATES: Update[] = [
 
 /** Updates about what's being tried out, newest first: each shows once its release is out. */
 export const WAITING: Update[] = [
+  {
+    id: '2026-12-23-watering',
+    date: '2026-12-23',
+    needs: 'watering',
+    title: { en: 'Water a friend’s tree', tl: 'Diligan ang puno ng kaibigan' },
+    intro: {
+      en: 'Is a friend’s tree losing its leaves? Water it, and let them know someone is thinking of them. Rooted can now send notifications too.',
+      tl: 'Nalalagas ba ang mga dahon ng puno ng kaibigan mo? Diligan ito, at ipaalam na may nakaalala sa kanya. Makapagpapadala na rin ang Rooted ng mga notification.',
+    },
+    sections: [
+      {
+        heading: { en: 'Five pours a day', tl: 'Limang buhos sa isang araw' },
+        text: {
+          en: 'Visit a friend who hasn’t written for 3 days or more and press Water. You have 5 pours a day, for one friend or shared among several. With each pour a few buds and tiny leaves come out. They last 3 days, and only your friend’s own note brings back all the leaves.',
+          tl: 'Bisitahin ang kaibigang 3 araw o higit pang hindi nagsusulat at pindutin ang Diligan. May 5 buhos ka bawat araw, para sa isang kaibigan o hati-hati sa ilan. Sa bawat buhos, may ilang usbong at maliliit na dahong lalabas. Tatagal ang mga ito nang 3 araw, at ang sariling tala lang ng kaibigan mo ang makapagbabalik ng lahat ng dahon.',
+        },
+        pictures: [
+          {
+            src: wateringPour,
+            alt: { en: 'A red watering can pouring water at the foot of a bare oak', tl: 'Pulang pandilig na nagbubuhos ng tubig sa paanan ng isang oak na walang dahon' },
+          },
+          {
+            src: watering5,
+            alt: { en: 'The same oak after 5 pours, with buds and small leaves on some twigs', tl: 'Ang parehong oak pagkatapos ng 5 buhos, may mga usbong at maliliit na dahon sa ilang sanga' },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Turn on notifications', tl: 'Buksan ang mga notification' },
+        text: {
+          en: 'Switch on Notifications in the menu, and this device tells you when a friend waters your tree, and reminds you at 8 PM (Philippine time) on days you haven’t written. Nothing from your notes is ever in them. On an iPhone, add Rooted to your Home Screen first.',
+          tl: 'Buksan ang Mga notification sa menu, at sasabihan ka ng device na ito kapag may kaibigang nagdilig ng iyong puno, at paaalalahanan ka tuwing 8 PM (oras sa Pilipinas) sa mga araw na hindi ka pa nagsusulat. Walang anumang mula sa mga tala mo ang isinasama rito. Sa iPhone, idagdag muna ang Rooted sa Home Screen.',
+        },
+        pictures: [{ src: notificationsSwitch, alt: { en: 'The Notifications switch in the menu, turned on', tl: 'Ang switch ng Mga notification sa menu, nakabukas' } }],
+      },
+    ],
+  },
   {
     id: '2026-12-05-starlight',
     date: '2026-12-05',

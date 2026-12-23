@@ -1382,6 +1382,11 @@ const tl: Strings = {
     'Something went wrong.': 'May nangyaring mali.',
     'Not signed in': 'Hindi ka naka-sign in.',
     'Profile not found': 'Hindi nahanap ang profile.',
+    // watering and notifications (src/lib/backend.ts)
+    "Watering isn't out yet.": 'Hindi pa lumalabas ang pagdidilig.',
+    "Notifications aren't out yet.": 'Hindi pa lumalabas ang mga notification.',
+    'Notifications are not set up yet.': 'Hindi pa handa ang mga notification.',
+    "Notifications aren't set up on the server yet. Ask the admin to deploy the push function.": 'Hindi pa handa ang mga notification sa server. Hilingin sa admin na i-deploy ang push function.',
     'Admins only': 'Para sa mga admin lang.',
     // bans and appeals (src/lib/backend.ts, supabase/migrations/20261202000000_moderation.sql)
     'This account is banned.': 'Naka-ban ang account na ito.',

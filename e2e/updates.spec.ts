@@ -34,6 +34,8 @@ test('a new update opens by itself, with pictures, once', async ({ page }) => {
   await expect(scroll).toBeVisible(); // nothing clicked
   await expect(scroll.locator('.scroll-update').first().locator('.scroll-new')).toHaveText('New');
   expect(await seen(page)).toBe(UPDATES_READ);
+  // watering waits until the admin releases it (the test further down)
+  await expect(scroll.getByText('Water a friend’s tree')).toHaveCount(0);
   // the newest: moving many notes at once; then the database maintenance on December 15, and a reminder to keep your recovery key; before them the Bible in Today's note, your church, notes as a PDF, the bombax, folders for notes, Jesus visiting your tree, and the coconut palm
   await expect(scroll.locator('.scroll-update-title').first()).toHaveText('Move many notes at once');
   await expect(scroll.getByRole('heading', { name: 'Pick them, then drag' })).toBeVisible();
@@ -237,4 +239,14 @@ test('a brand-new account picks its tree and isn’t shown the notice', async ({
   await expect(page.locator('.side-brand')).toContainText('newbie');
   await page.waitForTimeout(800);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the notice about watering opens once it is released', async ({ page }) => {
+  await openWith(page, ['watering'], UPDATES_READ);
+  const scroll = scrollOf(page);
+  await expect(scroll).toBeVisible();
+  const notice = scroll.locator('[data-update="2026-12-23-watering"]');
+  await expect(notice.locator('.scroll-update-title')).toHaveText('Water a friend’s tree');
+  await expect(notice.locator('.scroll-new')).toHaveText('New');
+  await expect(notice.locator('img')).toHaveCount(3);
 });

@@ -1,0 +1,150 @@
+/* Watering a friend's tree (src/components/Watering.tsx) and the Notifications switch
+   (src/components/Notifications.tsx). */
+
+.pour {
+  position: absolute;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+/* the can takes on some of the evening */
+.hero-dusk .pour {
+  filter: brightness(0.9) saturate(0.95);
+}
+.hero-night .pour {
+  filter: brightness(0.72) saturate(0.85);
+}
+
+.waterb {
+  position: absolute;
+  top: 62px;
+  left: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+/* on a phone the status card is up there, so it sits on the soil, near the thumb */
+@media (max-width: 860px) {
+  .waterb {
+    top: auto;
+    bottom: 14px;
+    left: 14px;
+  }
+}
+.waterb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 12px;
+  border: 0;
+  cursor: pointer;
+  font-family: var(--font-px);
+  font-size: 15px;
+  color: #0f2a40;
+  background: #bfeaff;
+  box-shadow: 0 0 0 2px #14395a, 0 4px 0 2px rgb(20 57 90 / 0.45);
+}
+.waterb-btn:hover:not(:disabled) {
+  background: #dcf5ff;
+}
+.waterb-btn:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: 3px;
+}
+.waterb-btn:disabled {
+  cursor: default;
+  color: #dcebf5;
+  background: rgb(20 40 62 / 0.86);
+}
+.waterb-tell {
+  color: #221b29;
+  background: #fff6dc;
+}
+.waterb-tell:hover:not(:disabled) {
+  background: #fff;
+}
+.water-drop {
+  flex: none;
+}
+.waterb-left {
+  min-width: 20px;
+  padding: 0 5px;
+  line-height: 20px;
+  text-align: center;
+  color: #fff;
+  background: #14395a;
+}
+
+.hud-watered {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #a9e1ff;
+}
+
+.water-choices {
+  display: grid;
+  gap: 8px;
+}
+.water-choice {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.water-choice.is-on {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.water-choice > span {
+  display: grid;
+}
+
+/* the switch */
+.notif-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.notif-switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.notif-track {
+  display: inline-flex;
+  flex-direction: row-reverse; /* the knob on the left; On, on the right */
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  font-size: 13px;
+  color: var(--ink-dim);
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--line);
+}
+.notif-track.is-on {
+  flex-direction: row;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.notif-word {
+  min-width: 28px;
+  padding: 0 4px;
+  text-align: center;
+}
+.notif-knob {
+  width: 16px;
+  height: 16px;
+  background: var(--ink);
+}
+.notif-track.is-on .notif-knob {
+  background: var(--accent-ink);
+}
+.notif-note {
+  margin: 6px 2px 0;
+}
+.notif-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
