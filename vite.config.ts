@@ -27,8 +27,27 @@ function shareTags(url: string): Plugin {
   };
 }
 
+/**
+ * Registers the offline service worker (public/sw.js), only in the built app: in development it
+ * would serve stale files. It's written into the page rather than the app's code because
+ * PWABuilder, which packages Rooted for Android, looks for it in the page's HTML.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: 'rooted-service-worker',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'script',
+        children: `if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));`,
+        injectTo: 'head',
+      },
+    ],
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   // (the '' prefix reads every setting, the host's own included, not only VITE_ ones)
-  plugins: [react(), shareTags(siteUrl(loadEnv(mode, '.', '')))],
+  plugins: [react(), shareTags(siteUrl(loadEnv(mode, '.', ''))), serviceWorker()],
   server: { port: 5173 },
 }));

@@ -217,6 +217,9 @@ Supabase automatically when the connection comes back, keeping the time they wer
 
 - The offline cache (`public/sw.js`) only runs in the built app (`npm run build`, then
   `npm run preview`), never in `npm run dev`.
+- The first visit keeps the page and its code, so the app opens offline from then on.
+  `e2e/installed.spec.ts` tests that on the built app.
+- The built page registers `public/sw.js` itself (`vite.config.ts`), where PWABuilder looks for it.
 - Icons live in `public/icons/` and are drawn by `npm run icons` (`scripts/make-icons.mjs`).
 
 ## Connect Supabase

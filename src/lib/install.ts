@@ -1,6 +1,7 @@
-// Installing Rooted as an app (a PWA): registers the offline service worker and keeps
-// track of whether this browser can show its own "Install" prompt. Imported first thing
-// in main.tsx, because browsers can offer the prompt before React has started.
+// Installing Rooted as an app (a PWA): keeps track of whether this browser can show its own
+// "Install" prompt. Imported first thing in main.tsx, because browsers can offer the prompt
+// before React has started. (The offline service worker is registered by the page itself:
+// serviceWorker() in vite.config.ts.)
 
 import { useEffect, useState } from 'react';
 
@@ -39,13 +40,6 @@ window.addEventListener('appinstalled', () => {
   installed = true;
   notify();
 });
-
-// Offline support only in the built app; in development it would serve stale files.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
 
 export function useInstall() {
   const [, setTick] = useState(0);

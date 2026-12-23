@@ -9,7 +9,7 @@ const CACHE = 'rooted-v1';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/favicon-32.png'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
+  event.waitUntil(keepShell());
   self.skipWaiting();
 });
 
@@ -66,9 +66,28 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
+/**
+ * Keeps the page and the built files it needs, so the app opens offline after a single visit:
+ * on that first visit they load before this worker is there to keep them.
+ */
+async function keepShell() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(SHELL);
+  const html = await (await cache.match('/')).text();
+  // one that fails is kept the next time it's used; it doesn't stop the install
+  await Promise.allSettled([...assetsIn(html)].map(async (path) => (await cache.match(path, SAME_FILE)) || cache.add(path)));
+}
+
+// These files are the same whoever asks. Some servers answer "Vary: Origin", and then a file kept
+// by keepShell() wouldn't be found when the page asks for it.
+const SAME_FILE = { ignoreVary: true };
+
+/** The built files a page uses. */
+const assetsIn = (html) => new Set(html.match(/\/assets\/[^"'\s)]+/g) || []);
+
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
+  const hit = await cache.match(req, SAME_FILE);
   if (hit) return hit;
   const res = await fetch(req);
   if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
@@ -95,7 +114,7 @@ async function page(req) {
 
 /** Drop built files that the current page no longer uses (left over from older versions). */
 async function pruneOldAssets(cache, html) {
-  const live = new Set(html.match(/\/assets\/[^"'\s)]+/g) || []);
+  const live = assetsIn(html);
   if (!live.size) return;
   for (const req of await cache.keys()) {
     const path = new URL(req.url).pathname;
