@@ -343,7 +343,8 @@ export class Scene {
   /**
    * What friends' watering brings back (src/lib/watering.ts), a little with each pour: damp soil and
    * fresh grass at the foot, and on the bare twigs buds, then tiny leaves, sprigs and a few small
-   * tufts. Each twig wakes in its own turn, and even after 5 pours most are still asleep.
+   * tufts. Each twig wakes in its own turn, and even after 5 pours most are still asleep. A tree with
+   * all its leaves has no twigs to wake: it gets a flower at its foot with each pour instead.
    */
   private drawWatered(
     p: Pix, n: number, asleep: number[], tree: Tree, x1: Float32Array, y1: Float32Array, ang: Float32Array,
@@ -363,12 +364,20 @@ export class Scene {
         const x = Math.round(cx + (i % 2 ? 1 : -1) * (6 + h2(i, 31) * 28)), h = 2 + Math.floor(h2(i, 32) * 3);
         for (let k = 0; k < h; k++) p.put(x + (k === h - 1 ? (i % 2 ? 1 : -1) : 0), gy - k, k === h - 1 ? blade : stem);
       }
-      // from the third pour, a small flower each
-      for (let i = 0; i < Math.floor(n) - 2; i++) {
-        const x = Math.round(cx + [-19, 22, -27][i]), y = gy - 5, c = pal.flowers[i % pal.flowers.length];
-        for (let k = 1; k < 5; k++) p.put(x, gy - k, stem);
-        for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) p.put(x + a, y + b, c);
-        p.put(x, y, grade(hex('#ffe27a'), G));
+      // flowers beside the trunk: one with every pour on a healthy tree, from the third on one losing its leaves
+      const eye = grade(hex('#ffe27a'), G);
+      for (let i = 0; i < Math.floor(n) - (this.bare > 0 ? 2 : 0); i++) {
+        const x = Math.round(cx + [33, -36, 45, -48, 57][i]), h = [9, 8, 7, 9, 8][i], y = gy - h, c = pal.flowers[i % pal.flowers.length];
+        for (let k = 0; k < h; k++) p.put(x, gy - k, stem);
+        for (const s of [-1, 1]) {
+          p.put(x + s, gy - 3, blade);
+          p.put(x + s * 2, gy - 4, blade);
+        }
+        // five rows of petals round a yellow eye
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) + Math.abs(b) < 4 && (a || b)) p.put(x + a, y + b, c);
+        p.put(x, y, eye);
+        p.put(x - 1, y, eye);
+        p.put(x, y - 1, eye);
       }
     }
     // they wake one after another in a mixed order, the first with the first pour. A tree with many
@@ -530,7 +539,7 @@ export class Scene {
     // each pour takes a couple of seconds to show
     const waterTo = this.state.watered ?? 0;
     this.watered += clamp(waterTo - this.watered, -dt * 0.6, this.reduced ? 5 : dt * 0.6);
-    const watered = bare > 0 ? this.watered : 0;
+    const watered = this.watered;
     const stage = Math.floor(g * (STAGES.length - 1) + 1e-6);
     const tree = buildTree(sp, this.seed, g);
 

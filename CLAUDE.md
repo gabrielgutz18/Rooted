@@ -79,3 +79,4 @@ should be announced, ask the owner.
   not in `npm run dev`.
 - **Picture scripts:** plain `npx playwright test` skips `*.shots.ts` files. They need a config that
   matches them, such as a temporary `playwright.<name>-tmp.config.ts` (ignored by git).
+[]

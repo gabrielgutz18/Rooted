@@ -5,8 +5,8 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import { storedUser, supabase } from './supabase';
 import { dayKey, dayStats, type DayStat } from './growth';
-import { dayOf as localDay, daysIdle } from './streak';
-import { POURS_A_DAY, POUR_DAYS, THIRSTY_DAYS, TREE_HOLDS, type PourResult, type Refused, type WaterState } from './watering';
+import { dayOf as localDay } from './streak';
+import { POURS_A_DAY, POUR_DAYS, TREE_SHOWS, type PourResult, type Refused, type WaterState } from './watering';
 import * as vault from './vault';
 import { isAvatarValue } from './avatars';
 import { isCoverId } from './covers';
@@ -545,6 +545,8 @@ function cloud(): Backend {
       const said = (await res.json().catch(() => null)) as { error?: unknown } | null;
       if (said && typeof said.error === 'string') throw new Error(said.error);
     }
+    // a function that isn't deployed looks like this in a browser: its 404 is blocked before the app sees it
+    if (name === 'push' && navigator.onLine && (error as Error).name === 'FunctionsFetchError') throw new Error(notThere);
     throw error;
   }
 
@@ -1307,14 +1309,13 @@ function local(): Backend {
   // watering (src/lib/watering.ts), counted as the database does
   const waterOut = (db: LocalDB) => !!db.released?.includes('watering') || !!db.users.find((u) => u.id === db.session)?.is_admin;
   const waterState = (db: LocalDB, tree: string): WaterState => {
-    const id = me(db), all = db.waterings ?? [], owner = db.users.find((u) => u.id === tree);
-    const last = owner ? (toProfile(db, owner).last_entry_at ?? '') : '';
+    const id = me(db), all = db.waterings ?? [];
     const since = new Date(Date.now() - POUR_DAYS * 86400000).toISOString();
-    const live = all.filter((w) => w.tree === tree && w.at > since && w.at > last);
+    const live = all.filter((w) => w.tree === tree && w.at > since);
     const givers = [...new Set(live.map((w) => w.giver).reverse())];
     return {
       left: Math.max(0, POURS_A_DAY - all.filter((w) => w.giver === id && localDay(w.at) === dayKey(new Date())).length),
-      level: Math.min(TREE_HOLDS, live.length),
+      level: Math.min(TREE_SHOWS, live.length),
       by: tree === id ? givers.map((g) => db.users.find((u) => u.id === g)?.name ?? '—') : [],
     };
   };
@@ -1570,10 +1571,8 @@ function local(): Backend {
       const id = writer(db);
       if (!waterOut(db)) throw new Error("Watering isn't out yet.");
       const friend = db.users.find((u) => u.id === tree);
-      const idle = friend ? daysIdle(localDay(toProfile(db, friend).last_entry_at)) : null;
       const now = waterState(db, tree);
-      const refused: Refused | null =
-        !friend || tree === id || db.bans?.[tree] ? 'no' : idle == null || idle < THIRSTY_DAYS ? 'awake' : !now.left ? 'spent' : now.level >= TREE_HOLDS ? 'full' : null;
+      const refused: Refused | null = !friend || tree === id || db.bans?.[tree] ? 'no' : !now.left ? 'spent' : null;
       if (refused) return { ...now, refused };
       db.waterings = [...(db.waterings ?? []), { giver: id, tree, at: new Date().toISOString() }];
       write(db);

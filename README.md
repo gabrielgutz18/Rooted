@@ -50,13 +50,14 @@ points are lost, and one note brings the leaves back. Numbers are in `src/lib/st
 
 ## Watering a friend's tree
 
-A friend who hasn't written for 3 days or more is losing leaves. Visiting their tree then shows
-**Water**: a can pours at the foot of the tree, and a few twigs wake.
+Visiting any friend's tree shows **Water**: a can pours at its foot, like a "like" they can see.
+A healthy tree gets a flower with each pour. One that's losing its leaves wakes a few twigs.
 
 - Each member has **5 pours a day** (Philippine days), for one friend or shared among several.
-- A tree holds **5 pours** at most, from everyone together. Each lasts 3 days.
-- Regrowth is small on purpose: buds, then tiny leaves, then a few tufts. The owner's **next note**
-  clears the pours and brings back all the leaves. Watering adds no growth points and doesn't mend a streak.
+- A tree **shows** 5 pours at most, from everyone together, but every friend can still leave theirs.
+  Each lasts 3 days.
+- Regrowth is small on purpose: buds, then tiny leaves, then a few tufts. Only the owner's
+  **next note** brings back all the leaves. Watering adds no growth points and doesn't mend a streak.
 - The owner sees who watered it, under their stage. **Tell them** shares a ready message with a link
   (or copies it), for friends without notifications.
 
@@ -79,7 +80,8 @@ Watering and notifications are the **admin's only** until switched to Everyone o
 
 **Setting it up** (once):
 
-1. SQL Editor → run `supabase/migrations/20261223000000_watering_and_notifications.sql`.
+1. SQL Editor → run `supabase/migrations/20261223000000_watering_and_notifications.sql`, then
+   `20261223000001_water_any_tree.sql`.
 2. Make a key pair, and keep the private key out of this repository. With a new pair
    later, nothing arrives until each person switches Notifications off and on again.
 
@@ -330,7 +332,7 @@ anyone who has read it. The browser tests start with the updates read
 | Drawing the star, candy canes and lanterns on the tree (in the balls' spots) | `src/scene/ornaments.ts` |
 | Drawing the snowman and gifts on the land beside the tree | `src/scene/land-decor.ts` |
 | What the admin has released to everyone (the Only me / Everyone switch) | `src/lib/releases.ts`, `supabase/migrations/20261124000000_releases.sql` |
-| Watering: the limits, how long a pour lasts | `src/lib/watering.ts`, `supabase/migrations/20261223000000_watering_and_notifications.sql` |
+| Watering: the limits, how long a pour lasts | `src/lib/watering.ts`, `supabase/migrations/20261223000001_water_any_tree.sql` |
 | The Water button, the pouring can, the admin's switch | `src/components/Watering.tsx`, `src/scene/watering-can.ts` |
 | What a watered tree grows back | `src/scene/engine.ts` (`drawWatered`) |
 | Notifications: the switch and card, this device's sign-up, showing them | `src/components/Notifications.tsx`, `src/lib/push.ts`, `public/sw.js` |

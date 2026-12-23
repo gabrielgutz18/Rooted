@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { backend, NEEDS_COVERS, NEEDS_EVENT, type AdminUser, type Entry, type EntryEdit, type EntryInput, type NoteLock, type Profile, type SharedNote } from './lib/backend';
 import { ARRIVALS, dayKey, dayStats, dayStreak, stageFor, type DayStat } from './lib/growth';
-import { dayOf, daysIdle, lastDayOf } from './lib/streak';
+import { LEAVES_HOLD_DAYS, dayOf, daysIdle, lastDayOf } from './lib/streak';
 import { errorText, strings, useLang, useT } from './lib/i18n';
 import LangSwitch from './components/LangSwitch';
 import type { Period } from './scene/engine';
@@ -57,7 +57,7 @@ import { StarButton } from './components/Starlight';
 import { useVisitText } from './components/Visitor';
 import { WaterButton, WateringAdmin, useWaterWords } from './components/Watering';
 import { NotificationCard, NotificationSwitch } from './components/Notifications';
-import { THIRSTY_DAYS, type PourResult, type WaterState } from './lib/watering';
+import { type PourResult, type WaterState } from './lib/watering';
 import { markPushCardSeen, pushCardDue, usePush } from './lib/push';
 import { applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
 import { useProfileCard } from './components/ProfileCard';
@@ -1517,12 +1517,15 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           todayDone={lastDay === today}
           idle={idle}
           watered={waters[shownTree]?.level}
-          wateredBy={!visiting && waters[userId]?.by.length ? ww.by(waters[userId].by) : undefined}
+          wateredBy={!visiting && waters[userId]?.by.length ? ww.by(waters[userId].by, (idle ?? 0) > LEAVES_HOLD_DAYS) : undefined}
           pour={
             pour && visiting?.id === pour.tree
               ? {
                   key: pour.key,
-                  onSoak: () => setWaters((all) => ({ ...all, [pour.tree]: pour.result })),
+                  onSoak: () => {
+                    setWaters((all) => ({ ...all, [pour.tree]: pour.result }));
+                    hero.current?.sparkle();
+                  },
                   onDone: () => {
                     setPour(null);
                     setWatering(false);
@@ -1535,9 +1538,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           under={
             visiting &&
             hasWater &&
-            waters[visiting.id] &&
-            visiting.points > 0 &&
-            (idle ?? 0) >= THIRSTY_DAYS && (
+            waters[visiting.id] && (
               <WaterButton
                 name={visiting.display_name}
                 water={waters[visiting.id]}

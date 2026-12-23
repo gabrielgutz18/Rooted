@@ -248,5 +248,5 @@ test('the notice about watering opens once it is released', async ({ page }) => 
   const notice = scroll.locator('[data-update="2026-12-23-watering"]');
   await expect(notice.locator('.scroll-update-title')).toHaveText('Water a friend’s tree');
   await expect(notice.locator('.scroll-new')).toHaveText('New');
-  await expect(notice.locator('img')).toHaveCount(3);
+  await expect(notice.locator('img')).toHaveCount(4);
 });

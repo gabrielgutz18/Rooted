@@ -46,17 +46,17 @@ type Row = Device & { lang: Lang };
 const WORDS = {
   en: {
     remind: { title: 'Your lamp is waiting 🔥', body: 'A few words about today are enough to keep it burning.' },
-    watered: (names: string[]) => ({
+    watered: (names: string[], bare: boolean) => ({
       title: `${names[0]}${names.length > 1 ? ` and ${names.length - 1} ${names.length === 2 ? 'other' : 'others'}` : ''} watered your tree 🌱`,
-      body: 'New buds are showing. One note brings back the leaves.',
+      body: bare ? 'New buds are showing. One note brings back the leaves.' : 'A friend stopped by to care for it. Come and see.',
     }),
     test: { title: 'Notifications work 🌱', body: 'This is a test from Rooted.' },
   },
   tl: {
     remind: { title: 'Naghihintay ang iyong ilawan 🔥', body: 'Sapat na ang ilang salita tungkol sa araw na ito para manatili itong nagniningas.' },
-    watered: (names: string[]) => ({
+    watered: (names: string[], bare: boolean) => ({
       title: `Diniligan ni ${names[0]}${names.length > 1 ? ` at ${names.length - 1} pa` : ''} ang iyong puno 🌱`,
-      body: 'May mga bagong usbong na. Isang tala lang, babalik ang mga dahon.',
+      body: bare ? 'May mga bagong usbong na. Isang tala lang, babalik ang mga dahon.' : 'May kaibigang dumaan para alagaan ito. Halika at tingnan mo.',
     }),
     test: { title: 'Gumagana ang mga notification 🌱', body: 'Pagsubok ito mula sa Rooted.' },
   },
@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
     if (body.action === 'watered') {
       const { data, error } = await admin.rpc('push_watered', { from_member: user.id, target: String(body.tree ?? '') });
       if (error) throw error;
-      await sendAll((data ?? []) as (Row & { names: string[] })[], 'watered', 24 * 3600, (r) => WORDS[r.lang].watered(r.names));
+      await sendAll((data ?? []) as (Row & { names: string[]; bare: boolean })[], 'watered', 24 * 3600, (r) => WORDS[r.lang].watered(r.names, r.bare));
       return reply(200, {}); // whether the friend has notifications on is their own business
     }
 

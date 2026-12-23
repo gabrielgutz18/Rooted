@@ -54,6 +54,7 @@ import noteFolders from '../assets/updates/note-folders.png';
 import folderOpen from '../assets/updates/folder-open.png';
 import dragNotes from '../assets/updates/drag-notes.png';
 import wateringPour from '../assets/updates/watering-pour.png';
+import wateringHealthy from '../assets/updates/watering-healthy.png';
 import watering5 from '../assets/updates/watering-5.png';
 import notificationsSwitch from '../assets/updates/notifications-switch.png';
 import folderIcons from '../assets/updates/folder-icons.png';
@@ -824,15 +825,15 @@ export const WAITING: Update[] = [
     needs: 'watering',
     title: { en: 'Water a friend’s tree', tl: 'Diligan ang puno ng kaibigan' },
     intro: {
-      en: 'Is a friend’s tree losing its leaves? Water it, and let them know someone is thinking of them. Rooted can now send notifications too.',
-      tl: 'Nalalagas ba ang mga dahon ng puno ng kaibigan mo? Diligan ito, at ipaalam na may nakaalala sa kanya. Makapagpapadala na rin ang Rooted ng mga notification.',
+      en: 'Visiting a friend? Water their tree, and let them know someone is thinking of them. Rooted can now send notifications too.',
+      tl: 'Bumibisita ka ba sa kaibigan? Diligan ang puno niya, at ipaalam na may nakaalala sa kanya. Makapagpapadala na rin ang Rooted ng mga notification.',
     },
     sections: [
       {
         heading: { en: 'Five pours a day', tl: 'Limang buhos sa isang araw' },
         text: {
-          en: 'Visit a friend who hasn’t written for 3 days or more and press Water. You have 5 pours a day, for one friend or shared among several. With each pour a few buds and tiny leaves come out. They last 3 days, and only your friend’s own note brings back all the leaves.',
-          tl: 'Bisitahin ang kaibigang 3 araw o higit pang hindi nagsusulat at pindutin ang Diligan. May 5 buhos ka bawat araw, para sa isang kaibigan o hati-hati sa ilan. Sa bawat buhos, may ilang usbong at maliliit na dahong lalabas. Tatagal ang mga ito nang 3 araw, at ang sariling tala lang ng kaibigan mo ang makapagbabalik ng lahat ng dahon.',
+          en: 'Visit any friend’s tree and press Water. You have 5 pours a day, for one friend or shared among several. A healthy tree gets flowers at its foot. A tree that’s losing its leaves gets a few buds and tiny leaves with each pour, but only your friend’s own note brings back all the leaves. What you pour shows for 3 days, and your friend sees that you came.',
+          tl: 'Bisitahin ang puno ng sinumang kaibigan at pindutin ang Diligan. May 5 buhos ka bawat araw, para sa isang kaibigan o hati-hati sa ilan. Ang malusog na puno ay magkakaroon ng mga bulaklak sa paanan. Ang punong nalalagasan ng dahon ay magkakaroon ng ilang usbong at maliliit na dahon sa bawat buhos, pero ang sariling tala lang ng kaibigan mo ang makapagbabalik ng lahat ng dahon. Tatlong araw makikita ang ibinuhos mo, at makikita ng kaibigan mo na dumaan ka.',
         },
         pictures: [
           {
@@ -840,8 +841,12 @@ export const WAITING: Update[] = [
             alt: { en: 'A red watering can pouring water at the foot of a bare oak', tl: 'Pulang pandilig na nagbubuhos ng tubig sa paanan ng isang oak na walang dahon' },
           },
           {
+            src: wateringHealthy,
+            alt: { en: 'A leafy oak after 5 pours, with new flowers beside its trunk', tl: 'Isang madahong oak pagkatapos ng 5 buhos, may mga bagong bulaklak sa tabi ng katawan nito' },
+          },
+          {
             src: watering5,
-            alt: { en: 'The same oak after 5 pours, with buds and small leaves on some twigs', tl: 'Ang parehong oak pagkatapos ng 5 buhos, may mga usbong at maliliit na dahon sa ilang sanga' },
+            alt: { en: 'A bare oak after 5 pours, with buds and small leaves on some twigs', tl: 'Isang oak na walang dahon pagkatapos ng 5 buhos, may mga usbong at maliliit na dahon sa ilang sanga' },
           },
         ],
       },

@@ -4,7 +4,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLang, type Lang } from '../lib/i18n';
-import { POURS_A_DAY, TREE_HOLDS, type Refused, type WaterState } from '../lib/watering';
+import { POURS_A_DAY, type Refused, type WaterState } from '../lib/watering';
 import type { Trunk } from '../scene/engine';
 import { CAN_H, CAN_W, FLOOR, LAND, POUR_SECONDS, SOAK_SECONDS, drawPour } from '../scene/watering-can';
 import { reducedMotion } from './lantern';
@@ -15,8 +15,6 @@ const WORDS = {
     water: 'Water',
     waterLabel: (name: string, left: number) => `Water ${name}’s tree (${left} of ${POURS_A_DAY} pours left today)`,
     pouring: 'Pouring…',
-    full: 'Well watered',
-    fullLabel: (name: string) => `${name}’s tree is well watered. Only their own note can bring back the rest.`,
     spent: 'No water left today',
     done: (name: string, left: number) => `You watered ${name}’s tree. ${left ? `${left} ${left === 1 ? 'pour' : 'pours'} left today.` : 'That was your last pour today.'}`,
     refused: {
@@ -26,10 +24,10 @@ const WORDS = {
       full: 'This tree has all the water it can hold.',
     } satisfies Record<Refused, string>,
     tell: 'Tell them',
-    message: (site: string) => `I watered your tree in Rooted 🌱 Come and see the new buds: ${site}`,
+    message: (site: string) => `I watered your tree in Rooted 🌱 Come and see it: ${site}`,
     copied: 'Message copied. Paste it to your friend.',
     notCopied: 'Your browser wouldn’t copy the message.',
-    by: (names: string[]) => `💧 ${names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and ')} watered your tree. One note brings back the leaves.`,
+    by: (names: string[], bare: boolean) => `💧 ${names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and ')} watered your tree.${bare ? ' One note brings back the leaves.' : ''}`,
     admin: 'Admin',
     who: 'Who has watering and notifications?',
     onlyMe: { name: 'Only me', note: 'You can water friends’ trees and turn on Notifications. Nobody else sees them, or is told that you watered.' },
@@ -41,8 +39,6 @@ const WORDS = {
     water: 'Diligan',
     waterLabel: (name: string, left: number) => `Diligan ang puno ni ${name} (${left} sa ${POURS_A_DAY} buhos ang natitira ngayong araw)`,
     pouring: 'Nagdidilig…',
-    full: 'Sapat na ang tubig',
-    fullLabel: (name: string) => `Sapat na ang tubig ng puno ni ${name}. Ang sarili niyang tala lang ang makapagbabalik ng iba pa.`,
     spent: 'Ubos na ang tubig',
     done: (name: string, left: number) => `Diniligan mo ang puno ni ${name}. ${left ? `${left} buhos pa ang natitira ngayong araw.` : 'Iyon na ang huling buhos mo ngayong araw.'}`,
     refused: {
@@ -52,10 +48,10 @@ const WORDS = {
       full: 'Puno na ng tubig ang punong ito.',
     } satisfies Record<Refused, string>,
     tell: 'Sabihan siya',
-    message: (site: string) => `Diniligan ko ang puno mo sa Rooted 🌱 Tingnan mo ang mga bagong usbong: ${site}`,
+    message: (site: string) => `Diniligan ko ang puno mo sa Rooted 🌱 Halika at tingnan mo: ${site}`,
     copied: 'Nakopya ang mensahe. I-paste ito sa iyong kaibigan.',
     notCopied: 'Hindi makopya ng browser mo ang mensahe.',
-    by: (names: string[]) => `💧 Diniligan ni ${names.length > 2 ? `${names[0]} at ${names.length - 1} pa` : names.join(' at ni ')} ang iyong puno. Isang tala lang, babalik ang mga dahon.`,
+    by: (names: string[], bare: boolean) => `💧 Diniligan ni ${names.length > 2 ? `${names[0]} at ${names.length - 1} pa` : names.join(' at ni ')} ang iyong puno.${bare ? ' Isang tala lang, babalik ang mga dahon.' : ''}`,
     admin: 'Admin',
     who: 'Sino ang may pagdidilig at mga notification?',
     onlyMe: { name: 'Ako lang', note: 'Madidiligan mo ang puno ng mga kaibigan at mabubuksan ang Notifications. Walang ibang makakakita ng mga ito, o masasabihang nagdilig ka.' },
@@ -78,7 +74,7 @@ function Drop() {
   );
 }
 
-/** On a friend's tree that's losing its leaves: Water, and once you have, Tell them. */
+/** On a friend's tree: Water, and once you have, Tell them. */
 export function WaterButton({
   name,
   water,
@@ -96,7 +92,6 @@ export function WaterButton({
   onNotice(text: string): void;
 }) {
   const w = useWaterWords();
-  const full = water.level >= TREE_HOLDS;
 
   async function tell() {
     const text = w.message(location.origin);
@@ -121,13 +116,13 @@ export function WaterButton({
       <button
         type="button"
         className="waterb-btn"
-        disabled={pouring || full || !water.left}
-        aria-label={pouring ? w.pouring : full ? w.fullLabel(name) : water.left ? w.waterLabel(name, water.left) : w.refused.spent}
+        disabled={pouring || !water.left}
+        aria-label={pouring ? w.pouring : water.left ? w.waterLabel(name, water.left) : w.refused.spent}
         onClick={onWater}
       >
         <Drop />
-        {pouring ? w.pouring : full ? w.full : water.left ? w.water : w.spent}
-        {!pouring && !full && water.left > 0 && <span className="waterb-left">{water.left}</span>}
+        {pouring ? w.pouring : water.left ? w.water : w.spent}
+        {!pouring && water.left > 0 && <span className="waterb-left">{water.left}</span>}
       </button>
       {watered && !pouring && (
         <button type="button" className="waterb-btn waterb-tell" onClick={() => void tell()}>

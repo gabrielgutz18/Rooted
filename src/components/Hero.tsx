@@ -265,7 +265,7 @@ export default function Hero({ points, seed, species, hour, owner, streak, today
         </div>
         <p className="hud-next">{info.next ? t.toNext(info.toNext, t.stages[info.index + 1]) : t.fullyGrown}</p>
         {bare > 0 && idle != null && <p className="hud-wilt">{owner ? t.wiltingTheirs(owner) : t.wilting(idle)}</p>}
-        {bare > 0 && wateredBy && <p className="hud-watered">{wateredBy}</p>}
+        {wateredBy && <p className="hud-watered">{wateredBy}</p>}
       </div>
 
       {/* the lamp hangs on a post beside every tree; on your own there's also the streak card,

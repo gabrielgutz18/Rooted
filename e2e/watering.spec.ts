@@ -1,4 +1,4 @@
-// Watering a friend's tree that's losing its leaves (src/lib/watering.ts), and the Notifications
+// Watering a friend's tree, healthy or losing its leaves (src/lib/watering.ts), and the Notifications
 // switch and card (src/lib/push.ts), in trial mode. The database's own rules and the real sending
 // aren't part of this: the locking of a message is checked in e2e/webpush.unit.ts.
 
@@ -42,11 +42,6 @@ const status = (page: Page) => page.locator('.toast[role="status"]');
 
 test('water a friend’s bare tree: the can pours, buds show, 5 a day, and they see who did it', async ({ page }) => {
   await open(page);
-  await visit(page, 'Joy'); // wrote yesterday: nothing to water
-  await expect(page.locator('.hero-chip')).toContainText('Joy');
-  await page.waitForTimeout(400);
-  await expect(page.locator('.waterb')).toHaveCount(0);
-
   await visit(page, 'Ben');
   await expect(water(page)).toHaveAccessibleName('Water Ben’s tree (5 of 5 pours left today)');
   await page.waitForTimeout(600);
@@ -88,25 +83,35 @@ test('water a friend’s bare tree: the can pours, buds show, 5 a day, and they 
   await page.getByLabel('Subject', { exact: true }).fill('Back again');
   await page.getByLabel('Note', { exact: true }).fill('I read Psalm 23 today and thanked God for my friends, who prayed for me.');
   await page.getByRole('button', { name: 'Save note' }).click();
-  await expect(page.locator('.hud-watered')).toHaveCount(0);
   await expect(page.locator('.hud-wilt')).toHaveCount(0);
+  await expect(page.locator('.hud-watered')).toHaveText('💧 Grace watered your tree.'); // still there to see
 });
 
-test('a tree holds 5 pours, however many friends come', async ({ page }) => {
+test('a tree with all its leaves can be watered too, by everyone', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page);
-  await visit(page, 'Ben');
+  await visit(page, 'Joy'); // wrote yesterday
+  await expect(page.locator('.hud-wilt')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await page.locator('.hero').screenshot({ path: `${SHOTS}/healthy-0.png` });
   for (let i = 4; i >= 0; i--) {
     await water(page).click();
     await expect(status(page)).toContainText(i ? `${i} ${i === 1 ? 'pour' : 'pours'} left` : 'last pour');
   }
-  await expect(water(page)).toHaveText('Well watered');
-  await page.waitForTimeout(500);
-  await page.locator('.hero').screenshot({ path: `${SHOTS}/5-pours.png` });
-  await change(page, { session: 'e2e-user-3', released: ['watering'] });
-  await visit(page, 'Ben');
-  await expect(water(page)).toHaveText('Well watered');
-  await expect(water(page)).toBeDisabled();
+  await expect(water(page)).toHaveText('No water left today');
+  await page.waitForTimeout(2500);
+  await page.locator('.hero').screenshot({ path: `${SHOTS}/healthy-5.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SHOTS}/healthy-phone.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // 5 pours don't close it to the next friend
+  await change(page, { session: 'e2e-user-2', released: ['watering'] });
+  await visit(page, 'Joy');
+  await water(page).click();
+  await expect(status(page)).toContainText('4 pours left');
+  await change(page, { session: 'e2e-user-3' });
+  await expect(page.locator('.hud-watered')).toHaveText('💧 Paul and Grace watered your tree.');
 });
 
 test('it’s the admin’s only until released from the admin page', async ({ page }) => {

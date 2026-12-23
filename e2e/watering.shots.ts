@@ -27,6 +27,21 @@ for (const [tree, hour, headStart, idle] of KINDS)
     }
   });
 
+for (const [idle, name] of [[1, 'watering-healthy'], [16, 'watering-5']] as const)
+  test(`the update notice: ${name}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seed(page, [{ name: 'Grace', streak: 1, lastNoteDaysAgo: 0 }, { name: 'Ben', streak: 5, lastNoteDaysAgo: idle, session: false }]);
+    await page.goto('/?hour=10');
+    await page.locator('.friend', { hasText: 'Ben' }).click();
+    for (let left = 4; left >= 0; left--) {
+      await page.locator('.waterb-btn').first().click();
+      await expect(page.locator('.toast[role="status"]')).toContainText(left ? `${left} pour` : 'last pour');
+    }
+    await page.waitForTimeout(2500);
+    await page.locator('.hero').screenshot({ path: `e2e/screenshots/watering/${name}.png` });
+  });
+
 test('the phone, in Tagalog: the button, Tell them, none left, the card and the switch', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
