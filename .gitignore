@@ -42,3 +42,7 @@ docs/review-*.md
 # public repository. These local copies are for trial mode, the tests and seeding the database.
 src/lib/blocked-words.local.json
 supabase/blocked-words.seed.sql
+
+# graphify (code graph tool): the skill and the graph it builds stay on this computer only
+.claude/skills/graphify/
+graphify-out/
