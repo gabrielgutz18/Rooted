@@ -4,7 +4,7 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../lib/i18n';
-import type { Dragging } from '../lib/drag';
+import type { Box, Dragging } from '../lib/drag';
 import { reducedMotion } from './lantern';
 import {
   cleanName,
@@ -58,7 +58,7 @@ export const FolderIcon = memo(function FolderIcon({
 const tint = (color: FolderColor) => ({ '--folder': FOLDER_COLORS[color], '--folder-ink': inkOn(color) }) as CSSProperties;
 
 /**
- * The folders, side by side like icons on a desktop. Each one is also a place to drop a note.
+ * The folders, side by side like icons on a desktop. Each one is also a place to drop notes.
  * While a note that's in a folder is being dragged, a "Back to desktop" tile takes it out.
  */
 export function FolderGrid({
@@ -76,8 +76,8 @@ export function FolderGrid({
   counts: Record<string, number>;
   openId: string | null;
   drag: Dragging | null;
-  /** the folder the note being dragged is in */
-  draggedFrom: string | null;
+  /** where each note being dragged is now: a folder, or null for the desktop */
+  draggedFrom: (string | null)[];
   /** a folder that just got a note: it bounces */
   bounce: string | null;
   canAdd: boolean;
@@ -95,7 +95,7 @@ export function FolderGrid({
             <li key={f.id}>
               <button
                 type="button"
-                className={`folder ${open ? 'is-open' : ''} ${drag?.over === f.id && draggedFrom !== f.id ? 'is-target' : ''} ${bounce === f.id ? 'is-bounce' : ''}`}
+                className={`folder ${open ? 'is-open' : ''} ${drag?.over === f.id && draggedFrom.some((from) => from !== f.id) ? 'is-target' : ''} ${bounce === f.id ? 'is-bounce' : ''}`}
                 data-drop={f.id}
                 aria-pressed={open}
                 aria-label={t.folderLabel(f.name, n)}
@@ -111,7 +111,7 @@ export function FolderGrid({
           );
         })}
         {/* in the New folder tile's place, so the folders don't shift as a note lifts */}
-        {drag && draggedFrom && (
+        {drag && draggedFrom.some(Boolean) && (
           <li>
             <div className={`folder folder-desk ${drag.over === 'desk' ? 'is-target' : ''}`} data-drop="desk">
               <span className="folder-art folder-desk-art" aria-hidden>
@@ -311,29 +311,31 @@ export function FolderChip({ folder }: { folder: Folder }) {
 /** Move without dragging: the desktop or any other folder, as buttons. */
 export function MoveChooser({
   desk,
-  current,
+  from,
   subject,
   onMove,
   onCancel,
 }: {
   desk: Desk;
-  current: string | null;
+  /** where each note to move is now: more than one when several are picked */
+  from: (string | null)[];
   subject: string;
   onMove(folder: string | null): void;
   onCancel(): void;
 }) {
   const t = useT();
+  const n = from.length;
   return (
-    <div className="move-ask" role="group" aria-label={t.moveNoteLabel(subject)}>
-      <span className="move-ask-title">{t.moveTo}</span>
+    <div className="move-ask" role="group" aria-label={n > 1 ? t.moveNotesLabel(n) : t.moveNoteLabel(subject)}>
+      <span className="move-ask-title">{n > 1 ? t.moveManyTo(n) : t.moveTo}</span>
       <span className="move-options">
-        {current && (
+        {from.some(Boolean) && (
           <button type="button" className="btn btn-small" onClick={() => onMove(null)}>
             {t.desktop}
           </button>
         )}
         {desk.folders
-          .filter((f) => f.id !== current)
+          .filter((f) => from.some((at) => at !== f.id))
           .map((f) => (
             <button key={f.id} type="button" className="btn btn-small move-option" onClick={() => onMove(f.id)}>
               <FolderIcon color={f.color} full={false} icon={f.icon} scale={1} />
@@ -348,12 +350,43 @@ export function MoveChooser({
   );
 }
 
-/** The note being dragged, following the pointer. */
+/** A note as a little pixel file: a sheet with a folded corner, a margin line and ruled lines. */
+function NoteIcon() {
+  return (
+    <svg className="note-icon" width={39} height={48} viewBox="0 0 13 16" shapeRendering="crispEdges" aria-hidden>
+      <path fill="#2a2433" d="M0 0h9v1h1v1h1v1h1v1h1v12H0z" />
+      <path fill="#fff6d6" d="M1 1h7v4h4v10H1z" />
+      <path fill="#e2cf9b" d="M9 2h1v1h1v1H9z" />
+      <path fill="#d9705f" d="M2 1h1v14H2z" />
+      <path fill="#b9a677" d="M4 4h3v1H4zM4 7h7v1H4zM4 9h7v1H4zM4 11h7v1H4zM4 13h4v1H4z" />
+    </svg>
+  );
+}
+
+/** The notes being dragged, as a little file following the pointer: a pile with its number for several. */
 export function NoteGhost({ drag, subject }: { drag: Dragging; subject: string }) {
+  const n = drag.ids.length;
   return createPortal(
-    <div className={`note-ghost ${drag.over ? 'is-over' : ''}`} style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }} aria-hidden>
-      <span className="note-ghost-paper">{subject}</span>
+    <div
+      className={`note-ghost ${drag.touch ? 'is-touch' : ''} ${drag.over ? 'is-over' : ''}`}
+      style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}
+      aria-hidden
+    >
+      <span className="note-ghost-file">
+        <span className="note-ghost-art">
+          {n > 2 && <NoteIcon />}
+          {n > 1 && <NoteIcon />}
+          <NoteIcon />
+          {n > 1 && <span className="note-ghost-count">{n}</span>}
+        </span>
+        {n === 1 && <span className="note-ghost-name">{subject}</span>}
+      </span>
     </div>,
     document.body,
   );
+}
+
+/** The box being drawn around notes to pick them. */
+export function PickBox({ box }: { box: Box }) {
+  return createPortal(<div className="pick-box" style={{ ...box }} aria-hidden />, document.body);
 }

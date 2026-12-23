@@ -1,5 +1,5 @@
-// Note folders: make them (a name and a colour), hold a note and drag it onto one (mouse and
-// finger), open a folder like a window, move notes without dragging, search across folders,
+// Note folders: make them (a name and a colour), drag notes onto one (straight away with a mouse,
+// after holding with a finger), pick several and move them together, open a folder like a window, move notes without dragging, search across folders,
 // rename, recolour and delete folders — and it all stays after a reload.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -40,14 +40,15 @@ const centre = async (l: Locator) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-/** Press on the note's title, hold, then drag to the target (found after the note lifts). */
-async function holdAndDrag(page: Page, subject: string, target: () => Locator, hold = 400) {
+/** Drag the note by its title to the target (found after the note lifts), like a quick mouse drag. */
+async function dragNote(page: Page, subject: string, target: () => Locator) {
   const title = noteCard(page, subject).getByRole('heading', { name: subject, exact: true });
   await title.scrollIntoViewIfNeeded();
   const from = await centre(title);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.waitForTimeout(hold);
+  await page.mouse.move(from.x + 8, from.y + 8);
+  await expect(page.locator('.note-ghost-art')).toBeVisible();
   const to = await centre(target());
   await page.mouse.move(to.x, to.y, { steps: 12 });
   await page.mouse.up();
@@ -76,21 +77,13 @@ test('make folders, drag notes into them, open, move, search, rename and delete'
   await form.screenshot({ path: `${SHOTS}/folder-new.png` });
   await form.getByRole('button', { name: 'Make folder' }).click();
   await expect(folder(page, 'Evangelism')).toHaveAccessibleName('Evangelism folder, 0 notes');
-  await expect(notes(page).getByText('Hold a note, then drag it onto a folder.')).toBeVisible();
+  await expect(notes(page).getByText('Drag a note onto a folder.')).toBeVisible();
 
-  // a quick drag doesn't pick the note up (it would select text instead)
-  const title = noteCard(page, 'Day 0').getByRole('heading', { name: 'Day 0' });
-  const from = await centre(title);
+  // drag it, with no holding first: it goes in, and no text is selected on the way
   const to = await centre(folder(page, 'Evangelism'));
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 6 });
-  await page.mouse.up();
-  await expect(folder(page, 'Evangelism')).toHaveAccessibleName('Evangelism folder, 0 notes');
-
-  // hold, then drag: it goes in
-  await holdAndDrag(page, 'Day 0', () => folder(page, 'Evangelism'));
+  await dragNote(page, 'Day 0', () => folder(page, 'Evangelism'));
   await expect(status(page)).toHaveText('Moved to Evangelism.');
+  expect(await page.evaluate(() => String(getSelection()))).toBe('');
   await expect(folder(page, 'Evangelism')).toHaveAccessibleName('Evangelism folder, 1 note');
   await expect(noteCard(page, 'Day 0')).toHaveCount(0); // off the desktop
 
@@ -100,7 +93,7 @@ test('make folders, drag notes into them, open, move, search, rename and delete'
   const d1 = await centre(day1);
   await page.mouse.move(d1.x, d1.y);
   await page.mouse.down();
-  await page.waitForTimeout(400);
+  await page.mouse.move(d1.x + 8, d1.y);
   await expect(page.locator('.note-ghost')).toHaveText('Day 1');
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.keyboard.press('Escape');
@@ -117,7 +110,7 @@ test('make folders, drag notes into them, open, move, search, rename and delete'
   await expect(noteCard(page, 'Day 1')).toHaveCount(0);
 
   // drag it back out: a Desktop tile shows up while dragging
-  await holdAndDrag(page, 'Day 0', () => page.locator('.folder-desk'));
+  await dragNote(page, 'Day 0', () => page.locator('.folder-desk'));
   await expect(status(page)).toHaveText('Moved to the desktop.');
   await expect(win).toContainText('This folder is empty.');
   await win.getByRole('button', { name: 'Close folder' }).click();
@@ -128,9 +121,9 @@ test('make folders, drag notes into them, open, move, search, rename and delete'
   await noteCard(page, 'Day 1').getByRole('button', { name: 'Move “Day 1” to a folder' }).click();
   await page.getByRole('group', { name: 'Move “Day 1” to a folder' }).getByRole('button', { name: 'Evangelism' }).click();
   await expect(status(page)).toHaveText('Moved to Evangelism.');
-  await holdAndDrag(page, 'Day 2', () => folder(page, 'Prayer'));
+  await dragNote(page, 'Day 2', () => folder(page, 'Prayer'));
   await expect(folder(page, 'Prayer')).toHaveAccessibleName('Prayer folder, 1 note');
-  await holdAndDrag(page, 'Day 3', () => folder(page, 'Evangelism'));
+  await dragNote(page, 'Day 3', () => folder(page, 'Evangelism'));
   await expect(folder(page, 'Evangelism')).toHaveAccessibleName('Evangelism folder, 2 notes');
   await notes(page).scrollIntoViewIfNeeded();
   await notes(page).screenshot({ path: `${SHOTS}/folders-desktop.png` });
@@ -186,6 +179,101 @@ test('make folders, drag notes into them, open, move, search, rename and delete'
   await page.reload();
   await expect(folder(page, 'Outreach')).toHaveCount(0);
   await expect(folder(page, 'Prayer')).toHaveAccessibleName('Prayer folder, 1 note');
+});
+
+test('pick several notes like files and drag them together', async ({ page }) => {
+  page.on('pageerror', (err) => {
+    throw err;
+  });
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await seed(page, [{ name: 'Grace', streak: 6, lastNoteDaysAgo: 0 }]);
+  await page.goto('/?hour=10');
+  await makeFolder(page, 'Prayer', 'Lavender', 'Dove');
+  await makeFolder(page, 'Study', 'Teal', 'Cross');
+  const picked = page.locator('.note.is-picked');
+  const heading = (n: number) => noteCard(page, `Day ${n}`).getByRole('heading', { name: `Day ${n}` });
+  const ghost = page.locator('.note-ghost');
+
+  // a click picks one, Ctrl adds or takes away, Shift picks a range
+  await heading(0).click();
+  await expect(picked).toHaveCount(1);
+  await heading(2).click({ modifiers: ['Control'] });
+  await expect(picked).toHaveCount(2);
+  await expect(notes(page)).toContainText('2 selected');
+  await heading(2).click({ modifiers: ['Control'] });
+  await expect(picked).toHaveCount(1);
+  await heading(0).click();
+  await heading(3).click({ modifiers: ['Shift'] });
+  await expect(picked).toHaveCount(4);
+  expect(await page.evaluate(() => String(getSelection()))).toBe('');
+  await heading(1).click(); // back to just one
+  await expect(picked).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(picked).toHaveCount(0);
+
+  // dragging a picked note takes them all, as a pile with its number
+  await heading(0).click();
+  await heading(2).click({ modifiers: ['Control'] });
+  await heading(3).click({ modifiers: ['Control'] });
+  const from = await centre(heading(2));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 8, from.y);
+  await expect(ghost).toHaveText('3');
+  await expect(page.locator('.note.is-lifted')).toHaveCount(3);
+  // Escape puts them back, still picked
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(picked).toHaveCount(3);
+  await dragNote(page, 'Day 2', () => folder(page, 'Prayer'));
+  await expect(status(page)).toHaveText('Moved 3 notes to Prayer.');
+  await expect(folder(page, 'Prayer')).toHaveAccessibleName('Prayer folder, 3 notes');
+  await expect(picked).toHaveCount(0);
+
+  // dragging a note that isn't picked takes only that one
+  await heading(1).click();
+  await dragNote(page, 'Day 4', () => folder(page, 'Study'));
+  await expect(folder(page, 'Study')).toHaveAccessibleName('Study folder, 1 note');
+  await expect(noteCard(page, 'Day 1')).toBeVisible();
+
+  // a box drawn from the empty edge picks what it touches; a click there lets go
+  await folder(page, 'Prayer').click();
+  const first = (await noteCard(page, 'Day 0').boundingBox())!;
+  const second = (await noteCard(page, 'Day 2').boundingBox())!;
+  await page.mouse.move(first.x - 6, first.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(second.x + 200, second.y + 20, { steps: 8 });
+  await expect(page.locator('.pick-box')).toBeVisible();
+  await expect(picked).toHaveCount(2);
+  await page.mouse.up();
+  await expect(page.locator('.pick-box')).toHaveCount(0);
+  await expect(picked).toHaveCount(2);
+  await page.mouse.click(first.x - 6, first.y + 5);
+  await expect(picked).toHaveCount(0);
+
+  // out of the folder together
+  await heading(0).click();
+  await heading(2).click({ modifiers: ['Shift'] });
+  await dragNote(page, 'Day 0', () => page.locator('.folder-desk'));
+  await expect(status(page)).toHaveText('Moved 2 notes to the desktop.');
+  await expect(folder(page, 'Prayer')).toHaveAccessibleName('Prayer folder, 1 note');
+
+  // search results from different places move together, with the Move button too
+  await notes(page).getByRole('searchbox').fill('day');
+  await heading(0).click();
+  await heading(3).click({ modifiers: ['Control'] }); // in Prayer
+  await heading(4).click({ modifiers: ['Control'] }); // in Study already
+  await noteCard(page, 'Day 0').getByRole('button', { name: 'Move 3 notes to a folder' }).click();
+  await page.getByRole('group', { name: 'Move 3 notes to a folder' }).getByRole('button', { name: 'Study' }).click();
+  await expect(status(page)).toHaveText('Moved 2 notes to Study.');
+  await page.reload();
+  await expect(folder(page, 'Study')).toHaveAccessibleName('Study folder, 3 notes');
+  await expect(folder(page, 'Prayer')).toHaveAccessibleName('Prayer folder, 0 notes');
+
+  // a double-click still selects a word, to copy
+  await heading(1).dblclick({ position: { x: 10, y: 10 } });
+  expect((await page.evaluate(() => String(getSelection()))).trim()).toBe('Day');
 });
 
 test.describe('on a phone', () => {

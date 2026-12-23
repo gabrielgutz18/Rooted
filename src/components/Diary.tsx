@@ -9,10 +9,10 @@ import BibleReader, { BibleIcon } from './BibleReader';
 import { checkBan } from '../lib/ban';
 import { BlessedTag } from './Visitor';
 import { MAX_FOLDERS, newFolderId, type Desk, type DeskOp } from '../lib/folders';
-import { useHoldDrag } from '../lib/drag';
+import { useBoxPick, useNoteDrag, type PickKeys } from '../lib/drag';
 import { clearDraft, keepDraft, readDraft } from '../lib/draft';
 import { takeLaunch } from '../lib/launch';
-import { FolderBar, FolderChip, FolderForm, FolderGrid, MoveChooser, NoteGhost } from './Folders';
+import { FolderBar, FolderChip, FolderForm, FolderGrid, MoveChooser, NoteGhost, PickBox } from './Folders';
 import ExportNotes from './ExportNotes';
 import { StarTag } from './Starlight';
 import { NoteEditor, type NoteEditorHandle } from './NoteEditor';
@@ -362,6 +362,11 @@ function EditNote({ entry, onSave, onCancel }: { entry: Entry; onSave(edit: Entr
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
+/** A mouse or trackpad is connected, so notes can be dragged straight away and picked by clicking. */
+const hasMouse = () => window.matchMedia('(any-pointer: fine) and (any-hover: hover)').matches;
+
 export function Notes({
   entries,
   loading,
@@ -384,7 +389,7 @@ export function Notes({
   onUnpin?(): Promise<void>;
   /** your folders (src/lib/folders.ts); without them the notes are one plain list */
   desk?: Desk;
-  onDesk?(op: DeskOp): void;
+  onDesk?(op: DeskOp | DeskOp[]): void;
   /** your name, for the heading of an exported PDF */
   owner?: string;
 }) {
@@ -411,14 +416,16 @@ export function Notes({
   const current = folderOpen ? (folderById.get(folderOpen) ?? null) : null; // gone if deleted elsewhere
   const formFolder = form?.edit ? (folderById.get(form.edit) ?? null) : null;
 
-  function move(noteId: string, folder: string | null) {
+  const folderOf = (id: string) => placed[id] ?? null;
+
+  function move(ids: string[], folder: string | null) {
     setMoveAsk(null);
-    if (!onDesk || (placed[noteId] ?? null) === folder) return;
-    onDesk({ kind: 'move', note: noteId, folder });
+    setPicks(NONE);
+    const moving = ids.filter((id) => folderOf(id) !== folder && entries.some((e) => e.id === id));
+    if (!onDesk || !moving.length) return;
+    onDesk(moving.map((note) => ({ kind: 'move', note, folder })));
     if (folder) setBounce(folder);
   }
-  const { drag, start, zone } = useHoldDrag((id, target) => move(id, target === 'desk' ? null : target));
-  const dragged = drag ? entries.find((e) => e.id === drag.id) : undefined;
 
   useEffect(() => {
     if (!bounce) return;
@@ -452,8 +459,76 @@ export function Notes({
   }, [entries, query, t, filing, placed, current]);
   const waiting = entries.filter((e) => e.pending).length;
 
+  // Picking notes with the mouse, to move several together (src/lib/drag.ts). Only the ones
+  // showing count, so a note out of sight is never moved.
+  const pickable = filing && folders.length > 0;
+  const [picks, setPicks] = useState<ReadonlySet<string>>(NONE);
+  const picked = pickable ? visible.filter((e) => picks.has(e.id) && editing !== e.id).map((e) => e.id) : [];
+  const pickFrom = useRef<string | null>(null); // where a Shift+click's range starts
+  const beforeBox = useRef<ReadonlySet<string>>(NONE);
+  /** Itself, or everything picked with it. */
+  const together = (id: string) => (picked.includes(id) ? picked : [id]);
+
+  function pick(id: string, { add, range }: PickKeys) {
+    if (!pickable) return;
+    const ids = visible.map((e) => e.id);
+    const from = range && pickFrom.current ? ids.indexOf(pickFrom.current) : -1;
+    if (from >= 0) {
+      const to = ids.indexOf(id);
+      setPicks(new Set([...(add ? picked : []), ...ids.slice(Math.min(from, to), Math.max(from, to) + 1)]));
+      return;
+    }
+    pickFrom.current = id;
+    if (!add) setPicks(new Set([id]));
+    else setPicks(new Set(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]));
+  }
+
+  const { drag, start, zone } = useNoteDrag({
+    lift(id) {
+      if (!picked.includes(id)) setPicks(NONE);
+      return together(id);
+    },
+    drop: (ids, target) => move(ids, target === 'desk' ? null : target),
+    click: pick,
+  });
+  const dragged = drag ? entries.find((e) => e.id === drag.ids[0]) : undefined;
+  const { box, startBox } = useBoxPick((ids, add, first) => {
+    if (first) beforeBox.current = new Set(picked);
+    if (!ids) setPicks(beforeBox.current);
+    else setPicks(new Set([...(add ? beforeBox.current : []), ...ids]));
+  });
+
+  // another folder or another search: start picking afresh
+  useEffect(() => {
+    setPicks(NONE);
+    pickFrom.current = null;
+  }, [folderOpen, query]);
+  // Escape lets go of them (while dragging it only cancels the drag)
+  const anyPicked = picked.length > 0;
+  useEffect(() => {
+    if (!anyPicked) return;
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !ev.defaultPrevented) setPicks(NONE);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [anyPicked]);
+
   return (
-    <section className="px-panel" aria-labelledby="notes-title" ref={filing ? zone : undefined}>
+    <section
+      className="px-panel"
+      aria-labelledby="notes-title"
+      ref={filing ? zone : undefined}
+      onPointerDown={pickable ? startBox : undefined}
+      // Shift+click picks a range of notes, not the text between them
+      onMouseDown={
+        pickable
+          ? (ev) => {
+              if (ev.shiftKey && (ev.target as Element).closest('[data-note]') && !(ev.target as Element).closest('a, button, input')) ev.preventDefault();
+            }
+          : undefined
+      }
+    >
       <div className="composer-head">
         <h2 id="notes-title" className="panel-title">
           {t.myNotes}
@@ -462,6 +537,7 @@ export function Notes({
           <span className="muted">
             {t.noteCount(entries.length)}
             {waiting > 0 && ` · ${t.waitingCount(waiting)}`}
+            {anyPicked && ` · ${t.pickedCount(picked.length)}`}
           </span>
           {!loading && entries.some((e) => !e.locked) && (
             <button className="btn btn-small" onClick={() => setExporting([])}>
@@ -488,7 +564,7 @@ export function Notes({
           counts={counts}
           openId={searching ? null : (current?.id ?? null)}
           drag={drag}
-          draggedFrom={drag ? (placed[drag.id] ?? null) : null}
+          draggedFrom={drag ? drag.ids.map(folderOf) : []}
           bounce={bounce}
           canAdd={folders.length < MAX_FOLDERS}
           onOpen={(id) => {
@@ -521,7 +597,7 @@ export function Notes({
           }
         />
       )}
-      {filing && !searching && !current && folders.length > 0 && visible.length > 0 && <p className="muted small folder-hint">{t.dragHint}</p>}
+      {filing && !searching && !current && folders.length > 0 && visible.length > 0 && <p className="muted small folder-hint">{hasMouse() ? t.dragHintMouse : t.dragHint}</p>}
       {filing && current && !searching ? (
         <div className="folder-window" role="region" aria-label={t.folderWindow(current.name)}>
           <FolderBar folder={current} count={counts[current.id] ?? 0} onEdit={() => setForm({ edit: current.id })} onClose={() => setFolderOpen(null)} />
@@ -531,6 +607,7 @@ export function Notes({
         list()
       )}
       {drag && dragged && <NoteGhost drag={drag} subject={dragged.locked ? t.lockedNote : dragged.subject} />}
+      {box && <PickBox box={box} />}
     </section>
   );
 
@@ -566,8 +643,10 @@ export function Notes({
             return (
               <li
                 key={e.id}
-                className={`note ${filing ? 'is-draggable' : ''} ${drag?.id === e.id ? 'is-lifted' : ''}`}
-                onPointerDown={filing ? (ev) => start(e.id, ev) : undefined}
+                data-note={e.id}
+                className={`note ${filing ? 'is-draggable' : ''} ${pickable ? 'is-pickable' : ''} ${picked.includes(e.id) ? 'is-picked' : ''} ${drag?.ids.includes(e.id) ? 'is-lifted' : ''}`}
+                // a mouse drag would take away selecting text for nothing while there are no folders
+                onPointerDown={filing ? (ev) => (pickable || ev.pointerType !== 'mouse') && start(e.id, ev) : undefined}
               >
                 <div className="note-head">
                   <h3 className="note-subject">{e.locked ? `🔒 ${t.lockedNote}` : e.subject}</h3>
@@ -592,9 +671,9 @@ export function Notes({
                 {moveAsk === e.id && desk && (
                   <MoveChooser
                     desk={desk}
-                    current={placed[e.id] ?? null}
+                    from={together(e.id).map(folderOf)}
                     subject={e.locked ? t.lockedNote : e.subject}
-                    onMove={(folder) => move(e.id, folder)}
+                    onMove={(folder) => move(together(e.id), folder)}
                     onCancel={() => setMoveAsk(null)}
                   />
                 )}
@@ -656,7 +735,7 @@ export function Notes({
                           setConfirm(null);
                           setPinAsk(null);
                         }}
-                        aria-label={t.moveNoteLabel(e.locked ? t.lockedNote : e.subject)}
+                        aria-label={together(e.id).length > 1 ? t.moveNotesLabel(together(e.id).length) : t.moveNoteLabel(e.locked ? t.lockedNote : e.subject)}
                         aria-expanded={moveAsk === e.id}
                       >
                         {t.move}

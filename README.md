@@ -257,7 +257,7 @@ anyone who has read it. The browser tests start with the updates read
 | The desktop in My notes (folders, open folder window, Move) | `src/components/Folders.tsx`, `src/components/Diary.tsx` |
 | Export notes as a PDF: the page template (sizes, margins, colours, page breaks) | `src/lib/notes-pdf.ts` |
 | The Export PDF window: ticking the notes, the preview, Download and Print | `src/components/ExportNotes.tsx` |
-| Press-and-hold dragging (mouse and touch) | `src/lib/drag.ts` |
+| Dragging notes (mouse and touch) and picking several | `src/lib/drag.ts` |
 | Christmas lights: styles, effects, colour sets, who has them, their timings | `src/lib/lights.ts` |
 | Christmas balls: their colours, kept on this device | `src/lib/balls.ts` |
 | Christmas decorations: the settings, a tab each (Menu → Decorations) | `src/components/Decorations.tsx` |
@@ -434,10 +434,15 @@ fish, church…) and keep related notes in them, like an "Evangelism" folder for
 Colours and icons are drawn in `src/lib/folders.ts`; new ones can be added there (never rename
 or remove one: saved folders refer to them by id).
 
-- **Press and hold** a note until it lifts, then drag it onto a folder, with a mouse or a
-  finger. A quick swipe still scrolls and a quick mouse drag still selects text; only holding
-  still first picks a note up. While a note is lifted, the folders stay in view and the page
-  scrolls near the top and bottom of the screen. Escape puts the note back.
+- **With a mouse**, drag a note onto a folder, like a file. Click picks a note, Ctrl/⌘+click adds
+  or takes away one, Shift+click picks a range, and a box drawn from an empty spot of the panel
+  picks what it touches; dragging any picked note takes them all (so does its **Move**). Escape or
+  a click on an empty spot lets go of them. Dragging a note doesn't select its text; double-click
+  still selects a word. All this starts once there's a folder.
+- **With a finger**, press and hold a note until it lifts, then drag it. A quick swipe still scrolls.
+- What's dragged shows as a little paper file (a pile with its number for several). Meanwhile the
+  folders stay in view and the page scrolls near the top and bottom of the screen. Escape puts
+  the notes back.
 - **Tap a folder** to open it as a window in its colour, with its notes. **Edit** in its title
   bar changes its name, icon (listed first) or colour, or deletes it (its notes go back to the
   desktop; no note is deleted). The form scrolls fully into view and, when editing, leaves the

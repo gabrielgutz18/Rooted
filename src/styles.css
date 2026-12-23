@@ -2871,6 +2871,13 @@ p {
 .note.is-draggable {
   -webkit-touch-callout: none;
 }
+.note.is-pickable {
+  cursor: default;
+}
+.note.is-picked {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel-2));
+  box-shadow: 0 0 0 3px var(--accent), inset 5px 0 0 0 var(--accent);
+}
 .note.is-lifted {
   opacity: 0.45;
   box-shadow: 0 0 0 2px var(--ink-dim), inset 5px 0 0 0 var(--ink-dim);
@@ -2888,24 +2895,75 @@ html.is-dragging-note * {
   z-index: 60;
   pointer-events: none;
 }
-.note-ghost-paper {
-  display: block;
-  max-width: 220px;
-  padding: 8px 12px 8px 16px;
+.note-ghost-file {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 132px;
+  /* the pointer holds the middle of the little file */
+  transform: translate(-50%, -24px);
+  transition: transform 0.1s;
+}
+/* above a finger, so it doesn't hide it */
+.note-ghost.is-touch .note-ghost-file {
+  transform: translate(-50%, -96px);
+}
+.note-ghost-art {
+  position: relative;
+  width: 39px;
+  height: 48px;
+  transition: transform 0.1s;
+}
+.note-ghost.is-over .note-ghost-art {
+  transform: scale(0.88);
+}
+.note-icon {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(3px 3px 0 rgb(0 0 0 / 0.22));
+}
+/* the sheets under the top one */
+.note-icon:nth-last-of-type(2) {
+  transform: translate(5px, -4px);
+}
+.note-icon:nth-last-of-type(3) {
+  transform: translate(10px, -8px);
+}
+.note-ghost-count {
+  position: absolute;
+  right: -12px;
+  bottom: -6px;
+  min-width: 22px;
+  padding: 0 5px;
+  font-family: var(--font-body);
+  font-size: 15px;
   font-weight: 700;
-  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  color: #221b29;
+  background: #fff6d6;
+  box-shadow: 0 0 0 2px #2a2433;
+}
+.note-ghost-name {
+  max-width: 100%;
+  padding: 1px 6px;
+  font-size: 13px;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #221b29;
   background: #fff6d6;
-  box-shadow: 0 0 0 2px #2a2433, inset 5px 0 0 0 var(--accent), 5px 6px 0 2px rgb(0 0 0 / 0.22);
-  /* above and beside the pointer, so a finger doesn't hide it */
-  transform: translate(-30%, -140%) rotate(-3deg);
-  transition: transform 0.1s;
+  box-shadow: 0 0 0 2px #2a2433;
 }
-.note-ghost.is-over .note-ghost-paper {
-  transform: translate(-30%, -140%) rotate(0deg) scale(0.85);
+/* the box drawn with the mouse to pick notes */
+.pick-box {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 /* an open folder: a little window with a title bar in its colour */

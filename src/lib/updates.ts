@@ -52,6 +52,7 @@ import jesusNote3x from '../assets/updates/jesus-note-3x.png';
 import landCoconut from '../assets/updates/land-coconut.png';
 import noteFolders from '../assets/updates/note-folders.png';
 import folderOpen from '../assets/updates/folder-open.png';
+import dragNotes from '../assets/updates/drag-notes.png';
 import folderIcons from '../assets/updates/folder-icons.png';
 import landBombax from '../assets/updates/land-bombax.png';
 import xmasEvent from '../assets/updates/xmas-event.png';
@@ -103,6 +104,40 @@ const days = (n: number): Text => ({ en: `${n} ${n === 1 ? 'day' : 'days'}`, tl:
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
+  {
+    id: '2026-12-23-drag-notes',
+    date: '2026-12-23',
+    title: { en: 'Move many notes at once', tl: 'Maglipat ng maraming tala nang sabay-sabay' },
+    intro: {
+      en: 'On a computer, My notes now works like your files: pick as many notes as you like and drag them into a folder together.',
+      tl: 'Sa computer, parang mga file mo na ang Aking mga tala: pumili ng kahit ilang tala at i-drag ang mga ito nang sabay-sabay sa isang folder.',
+    },
+    sections: [
+      {
+        heading: { en: 'Pick them, then drag', tl: 'Piliin, saka i-drag' },
+        text: {
+          en: 'Click a note to pick it. Hold Ctrl (⌘ on a Mac) and click to add more, hold Shift to pick all the notes in between, or draw a box around them from an empty spot. Then drag any of them: they turn into little paper files that you drop onto a folder. There’s no need to hold the mouse still first anymore. You need at least one folder for this.',
+          tl: 'I-click ang isang tala para piliin ito. Pindutin ang Ctrl (⌘ sa Mac) habang nagki-click para magdagdag, ang Shift para piliin ang lahat ng tala sa pagitan, o gumuhit ng kahon sa paligid ng mga ito mula sa bakanteng lugar. Saka i-drag ang alinman sa mga ito: magiging maliliit na papel ang mga ito na ibabagsak mo sa isang folder. Hindi mo na kailangang pindutin muna nang matagal ang mouse. Kailangan mo ng kahit isang folder para dito.',
+        },
+        pictures: [
+          {
+            src: dragNotes,
+            alt: {
+              en: 'Three picked notes being dragged as a little pile of papers with the number 3 onto a lavender Prayer folder',
+              tl: 'Tatlong napiling tala na dina-drag bilang maliit na patong ng papel na may numerong 3 papunta sa lavender na folder na Prayer',
+            },
+          },
+        ],
+      },
+      {
+        heading: { en: 'On a phone', tl: 'Sa phone' },
+        text: {
+          en: 'It works as before: hold a note until it lifts, then drag it onto a folder.',
+          tl: 'Gaya pa rin ng dati: pindutin nang matagal ang isang tala hanggang umangat ito, saka i-drag ito sa isang folder.',
+        },
+      },
+    ],
+  },
   {
     id: '2026-12-15-maintenance',
     date: '2026-12-15',

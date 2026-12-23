@@ -55,7 +55,7 @@ import { previewVisit, useVisit, VISIT_MULTIPLIER } from './lib/visit';
 import { starMode, starPoints, STAR_MULTIPLIER, useStarlight } from './lib/starlight';
 import { StarButton } from './components/Starlight';
 import { useVisitText } from './components/Visitor';
-import { applyOp, applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
+import { applyOps, clearDeskOps, emptyDesk, keepDeskOps, loadDeskOps, readDesk, type Desk, type DeskOp } from './lib/folders';
 import { useProfileCard } from './components/ProfileCard';
 import { Banned, Moderation, ModerationAlert, useModerationCount } from './components/Moderation';
 import { Inbox, RecoveryRequests, Support, useSupportUnread } from './components/Support';
@@ -1064,16 +1064,23 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     }
   }
 
-  /** A change to your folders: shown straight away, saved in the background (see flushDesk). */
-  function changeDesk(op: DeskOp, quiet = false) {
-    deskOps.current = [...deskOps.current, op];
+  /**
+   * A change to your folders: shown straight away, saved in the background (see flushDesk).
+   * Several at once are notes moved together, to one place.
+   */
+  function changeDesk(change: DeskOp | DeskOp[], quiet = false) {
+    const ops = Array.isArray(change) ? change : [change];
+    const op = ops[0];
+    if (!op) return;
+    deskOps.current = [...deskOps.current, ...ops];
     keepDeskOps(userId, deskOps.current);
-    setDesk((d) => applyOp(d, op));
+    setDesk((d) => applyOps(d, ops));
     void flushDesk();
     if (quiet) return;
     if (op.kind === 'move') {
       const to = op.folder ? desk.folders.find((f) => f.id === op.folder) : null;
-      setNotice(to ? t.movedTo(to.name) : t.movedToDesk);
+      if (ops.length > 1) setNotice(to ? t.movedManyTo(ops.length, to.name) : t.movedManyToDesk(ops.length));
+      else setNotice(to ? t.movedTo(to.name) : t.movedToDesk);
     } else if (op.kind === 'remove') {
       const gone = desk.folders.find((f) => f.id === op.id);
       if (gone) setNotice(t.folderDeleted(gone.name));
