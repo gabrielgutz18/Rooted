@@ -19,12 +19,12 @@ const WORDS = {
     done: (name: string, left: number) => `You watered ${name}’s tree. ${left ? `${left} ${left === 1 ? 'pour' : 'pours'} left today.` : 'That was your last pour today.'}`,
     refused: {
       no: 'This tree can’t be watered.',
-      awake: 'This tree still has its leaves. It doesn’t need water yet.',
+      awake: 'The database still has the older watering rule. Run supabase/migrations/20261223000001_water_any_tree.sql in the SQL Editor.',
       spent: `You’ve used your ${POURS_A_DAY} pours for today. Come back tomorrow!`,
-      full: 'This tree has all the water it can hold.',
+      full: 'The database still has the older watering rule. Run supabase/migrations/20261223000001_water_any_tree.sql in the SQL Editor.',
     } satisfies Record<Refused, string>,
     tell: 'Tell them',
-    message: (site: string) => `I watered your tree in Rooted 🌱 Come and see it: ${site}`,
+    message: (site: string, watered: boolean) => `${watered ? 'I watered your tree in Rooted' : 'I just visited your tree in Rooted'} 🌱 Come and see it: ${site}`,
     copied: 'Message copied. Paste it to your friend.',
     notCopied: 'Your browser wouldn’t copy the message.',
     by: (names: string[], bare: boolean) => `💧 ${names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and ')} watered your tree.${bare ? ' One note brings back the leaves.' : ''}`,
@@ -43,12 +43,12 @@ const WORDS = {
     done: (name: string, left: number) => `Diniligan mo ang puno ni ${name}. ${left ? `${left} buhos pa ang natitira ngayong araw.` : 'Iyon na ang huling buhos mo ngayong araw.'}`,
     refused: {
       no: 'Hindi madidiligan ang punong ito.',
-      awake: 'May mga dahon pa ang punong ito. Hindi pa nito kailangan ng tubig.',
+      awake: 'Nasa database pa ang lumang tuntunin sa pagdidilig. Patakbuhin ang supabase/migrations/20261223000001_water_any_tree.sql sa SQL Editor.',
       spent: `Nagamit mo na ang ${POURS_A_DAY} buhos mo ngayong araw. Bumalik ka bukas!`,
-      full: 'Puno na ng tubig ang punong ito.',
+      full: 'Nasa database pa ang lumang tuntunin sa pagdidilig. Patakbuhin ang supabase/migrations/20261223000001_water_any_tree.sql sa SQL Editor.',
     } satisfies Record<Refused, string>,
     tell: 'Sabihan siya',
-    message: (site: string) => `Diniligan ko ang puno mo sa Rooted 🌱 Halika at tingnan mo: ${site}`,
+    message: (site: string, watered: boolean) => `${watered ? 'Diniligan ko ang puno mo sa Rooted' : 'Binisita ko ang puno mo sa Rooted'} 🌱 Halika at tingnan mo: ${site}`,
     copied: 'Nakopya ang mensahe. I-paste ito sa iyong kaibigan.',
     notCopied: 'Hindi makopya ng browser mo ang mensahe.',
     by: (names: string[], bare: boolean) => `💧 Diniligan ni ${names.length > 2 ? `${names[0]} at ${names.length - 1} pa` : names.join(' at ni ')} ang iyong puno.${bare ? ' Isang tala lang, babalik ang mga dahon.' : ''}`,
@@ -74,7 +74,7 @@ function Drop() {
   );
 }
 
-/** On a friend's tree: Water, and once you have, Tell them. */
+/** On a friend's tree: Water, and Tell them (that you watered it, or only that you came by). */
 export function WaterButton({
   name,
   water,
@@ -94,7 +94,7 @@ export function WaterButton({
   const w = useWaterWords();
 
   async function tell() {
-    const text = w.message(location.origin);
+    const text = w.message(location.origin, watered);
     if (navigator.share) {
       try {
         await navigator.share({ text });
@@ -124,11 +124,9 @@ export function WaterButton({
         {pouring ? w.pouring : water.left ? w.water : w.spent}
         {!pouring && water.left > 0 && <span className="waterb-left">{water.left}</span>}
       </button>
-      {watered && !pouring && (
-        <button type="button" className="waterb-btn waterb-tell" onClick={() => void tell()}>
-          {w.tell}
-        </button>
-      )}
+      <button type="button" className="waterb-btn waterb-tell" onClick={() => void tell()}>
+        {w.tell}
+      </button>
     </div>
   );
 }

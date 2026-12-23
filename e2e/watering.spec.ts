@@ -46,6 +46,14 @@ test('water a friend’s bare tree: the can pours, buds show, 5 a day, and they 
   await expect(water(page)).toHaveAccessibleName('Water Ben’s tree (5 of 5 pours left today)');
   await page.waitForTimeout(600);
   await page.locator('.hero').screenshot({ path: `${SHOTS}/0-bare.png` });
+  // tell them, before watering: only that you came by (copied where the browser has no share sheet)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => ((window as never as { copied: string }).copied = s) }, configurable: true });
+  });
+  const copied = () => page.evaluate(() => (window as never as { copied: string }).copied);
+  await page.getByRole('button', { name: 'Tell them' }).click();
+  await expect.poll(copied).toContain('I just visited your tree in Rooted');
   await water(page).click();
   await expect(water(page)).toBeDisabled(); // one at a time
   await expect(page.locator('.pour')).toBeVisible();
@@ -55,14 +63,10 @@ test('water a friend’s bare tree: the can pours, buds show, 5 a day, and they 
   await expect(page.locator('.pour')).toHaveCount(0);
   await expect(water(page)).toHaveAccessibleName('Water Ben’s tree (4 of 5 pours left today)');
 
-  // tell them: the message is copied where the browser has no share sheet
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => ((window as never as { copied: string }).copied = s) }, configurable: true });
-  });
+  // tell them again: now it says you watered it
   await page.getByRole('button', { name: 'Tell them' }).click();
   await expect(status(page)).toHaveText('Message copied. Paste it to your friend.');
-  expect(await page.evaluate(() => (window as never as { copied: string }).copied)).toContain('I watered your tree in Rooted');
+  expect(await copied()).toContain('I watered your tree in Rooted');
 
   // the rest of today's water goes to someone else; then there's none left, and a reload doesn't bring it back
   await page.emulateMedia({ reducedMotion: 'reduce' }); // no can to wait for

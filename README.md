@@ -58,7 +58,7 @@ A healthy tree gets a flower with each pour. One that's losing its leaves wakes 
   Each lasts 3 days.
 - Regrowth is small on purpose: buds, then tiny leaves, then a few tufts. Only the owner's
   **next note** brings back all the leaves. Watering adds no growth points and doesn't mend a streak.
-- The owner sees who watered it, under their stage. **Tell them** shares a ready message with a link
+- The owner sees who watered it, under their stage. **Tell them**, always beside Water, shares a ready message with a link
   (or copies it), for friends without notifications.
 
 The database keeps the count and the limits (`water_tree`), so they hold on every device. Trial mode
