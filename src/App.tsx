@@ -43,7 +43,7 @@ import { decorPending, decorValue, fromProfile, markDecorPending, readTreeDecor,
 import { hasKeptBalls, keepBalls, readBalls, type Balls } from './lib/balls';
 import { DECOS, ORNAMENTS, RELEASE_OF, hasKeptDecos, keepDecos, readDecos, type Deco, type Decos, type Ornament } from './lib/decor';
 import { hasKeptLights, keepLights, readLights, type Lights } from './lib/lights';
-import { DECOR_RELEASES, EVENT_RELEASES, EVENT_TAKE_BACK, canHave, canUse, keepReleased, lastReleased, type Release } from './lib/releases';
+import { DECOR_RELEASES, EVENT_RELEASES, EVENT_TAKE_BACK, canHave, canUse, christmasEventOn, keepReleased, lastReleased, type Release } from './lib/releases';
 import { speciesOf } from './scene/species';
 import { isStandalone, useInstall, type InstallView } from './lib/install';
 import Landing from './pages/landing';
@@ -246,6 +246,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const [eventOpen, setEventOpen] = useState(false);
   const [revealUnseen, setRevealUnseen] = useState(() => revealDue(userId));
   const eventOut = released.includes('christmas_event');
+  const eventEnded = released.includes('christmas_ended'); // by the admin: the tasks go, what's been claimed stays
+  const eventLive = christmasEventOn(released);
+  const teaserOn = christmasOn() && !eventOut && !eventEnded; // the teaser, until the event is out
   const install = useInstall();
   useOnlineRoom(userId); // the green / yellow / red dots beside people (src/lib/presence.ts)
   const askedTree = useRef(false);
@@ -275,10 +278,10 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   );
 
   // Opening the app counts as a day logged in (the database writes the day, by its own clock);
-  // later, each saved note may finish a task, so the count is fetched again.
+  // later, each saved note may finish a task, so the count is fetched again. Asked after the event
+  // too: what you've claimed comes with it, and that's yours for good.
   const checkedIn = useRef(false);
   const countEvent = useCallback(() => {
-    if (!christmasOn()) return;
     const first = !checkedIn.current;
     checkedIn.current = true;
     (first ? backend.checkIn() : backend.eventProgress()).then(
@@ -562,7 +565,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const closeTeaser = useCallback(() => setTeaserOpen(false), []);
   const closeEvent = useCallback(() => setEventOpen(false), []);
   // the Christmas page still to open by itself: the teaser, or once the event is out, the event
-  const xmasUnseen = eventOut ? revealUnseen : teaserUnseen;
+  const xmasUnseen = eventLive ? revealUnseen : teaserOn && teaserUnseen;
 
   // Accounts made with an email before usernames pick one once (null: not yet; undefined:
   // the usernames migration isn't run, so don't ask). The admin keeps the email.
@@ -627,25 +630,25 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // first (see below), and before the newest update. A brand-new account sees it once they've
   // chosen their tree. (Unless the letter opens first: see above.)
   useEffect(() => {
-    if (eventOut) return; // the event itself opens instead (below)
+    if (!teaserOn) return; // once it's out, the event itself opens instead (below)
     if (!teaserUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen) return;
     if (letterUnseen || letterOpen || cardFirst) return;
     markTeaserSeen();
     setTeaserUnseen(false);
     setTeaserOpen(true);
-  }, [eventOut, teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, letterUnseen, letterOpen, cardFirst]);
+  }, [teaserOn, teaserUnseen, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, letterUnseen, letterOpen, cardFirst]);
 
   // Once the admin has released the Christmas event, it opens by itself once for each member (the
   // teaser's items revealed), as the garden opens: signing in, a new account once its tree is
   // chosen, or opening the app while signed in. After the letter, and before the update notice.
   useEffect(() => setRevealUnseen(revealDue(userId)), [userId, eventOut]);
   useEffect(() => {
-    if (!eventOut || !revealUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen) return;
+    if (!eventLive || !revealUnseen || !me || me.tree == null || hidden || needsName || picking || recovery || installHelp || updatesOpen || teaserOpen) return;
     if (letterUnseen || letterOpen || cardFirst) return;
     markRevealSeen(userId);
     setRevealUnseen(false);
     setEventOpen(true);
-  }, [eventOut, revealUnseen, userId, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, letterUnseen, letterOpen, cardFirst]);
+  }, [eventLive, revealUnseen, userId, me, hidden, needsName, picking, recovery, installHelp, updatesOpen, teaserOpen, letterUnseen, letterOpen, cardFirst]);
   // an update about something being tried out (the event, Starlight) shows, and opens by itself,
   // only once it's out: looked at again whenever the updates someone can see change
   const updatesOut = updatesFor(released).map((u) => u.id).join();
@@ -757,7 +760,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     if (me?.is_admin || owned.has(item)) return null;
     const task = taskFor(event?.tasks ?? TASKS, item) ?? taskFor(TASKS, item);
     if (!task) return null;
-    return { task, ...taskProgress(task, event?.days ?? [], event?.from, event?.until) };
+    return { task, ended: eventEnded, ...taskProgress(task, event?.days ?? [], event?.from, event?.until) };
   };
   // the admin's switch for each: Only me / Everyone. Shows at once; if it can't be saved it goes back, and says why
   async function release(what: Release, everyone: boolean): Promise<string | null> {
@@ -781,6 +784,9 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
     }
     return null;
   }
+  // the Christmas event's "End the event" button (or on again): only the event. Every item's own
+  // release stays as it is, so members keep the decorations and covers they've claimed
+  const endEvent = (end: boolean) => release('christmas_ended', end);
   // ONE hanging decoration per tree: hanging one (the lights, the balls, the star, the candy canes or
   // the lanterns) takes the others down. The snowman and the gifts stand on the land, with anything.
   // Takes down every hanging one but `keep`, and returns `d` with the others' ornaments put away.
@@ -847,7 +853,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   const latestDecorKey = useRef(myDecorKey);
   latestDecorKey.current = myDecorKey;
   const profileDecorKey = me?.decor === undefined ? 'undefined' : JSON.stringify(me.decor);
-  const decorReady = !!me && me.decor !== undefined && releasedReady && (me.is_admin || event !== null || eventMissing || !christmasOn());
+  const decorReady = !!me && me.decor !== undefined && releasedReady && (me.is_admin || event !== null || eventMissing);
   const decorStopped = useRef(false); // the database turned it away: try again after a change, or on coming back
   const decorSavedAt = useRef(0); // when this device last saved them: a read of the profile from before can't undo it
   const [decorRetry, setDecorRetry] = useState(0);
@@ -1218,11 +1224,11 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
   // Menu → More: the links used now and then, in a folder (open while the admin page shows)
   const [moreOpen, toggleMore] = useFolderOpen(view.kind === 'admin' || view.kind === 'moderation' || view.kind === 'support' || view.kind === 'inbox');
   const [downloadsOpen, toggleDownloads] = useFolderOpen(false, 'downloads');
-  // Decorations / Profile customization (coming soon): until Christmas, a peek at the Christmas ones
-  const peekChristmas = christmasOn()
+  // Decorations / Profile customization: while the Christmas event (or its teaser) is on, a way to it
+  const peekChristmas = eventLive || teaserOn
     ? () => {
         setMenuOpen(false);
-        if (eventOut) setEventOpen(true);
+        if (eventLive) setEventOpen(true);
         else setTeaserOpen(true);
       }
     : undefined;
@@ -1397,7 +1403,7 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                 >
                   {letterMenu}
                 </button>
-                {christmasOn() && !eventOut && (
+                {teaserOn && (
                   <button
                     className="side-sub"
                     onClick={() => {
@@ -1408,8 +1414,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
                     {christmasMenu}
                   </button>
                 )}
-                {/* the event: for everyone once it's out; before that, the admin tries it out (and releases it) here */}
-                {christmasOn() && (eventOut || me?.is_admin) && (
+                {/* the event: for everyone while it's on; the admin always has it, to release it, end it or start it again */}
+                {(eventLive || me?.is_admin) && (
                   <button
                     className="side-sub"
                     onClick={() => {
@@ -1562,13 +1568,13 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           snowfield={theirDecor ? theirDecor.snowfield : showSnowfield}
           // Starlight's sky over whichever tree you're looking at
           starlight={!!star.shining}
-          // the Christmas event's buttons beside the greeting: for everyone once it's out, before that the admin tries them out;
+          // the Christmas event's buttons beside the greeting: for everyone while it's on, before that the admin tries them out;
           // then Starlight's countdown (and the admin's switch in its panel)
           corner={
             <>
               {/* while it shines, Starlight's gold button comes first, in the greeting's place */}
               {star.shining && <StarButton star={star} release={starRelease} />}
-              {!visiting && christmasOn() && (eventOut || me?.is_admin) && (
+              {!visiting && (eventLive || (teaserOn && me?.is_admin)) && (
                 <EventButtons progress={event} missing={eventMissing} onOpenEvent={() => setEventOpen(true)} onClaim={claimTask} onShow={showClaimed} />
               )}
               {!star.shining && <StarButton star={star} release={starRelease} />}
@@ -1680,7 +1686,8 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
           isAdmin={!!me?.is_admin}
           released={released}
           onRelease={me?.is_admin ? releaseAll : undefined}
-          onClaim={claimTask}
+          onEnd={me?.is_admin ? endEvent : undefined}
+          onClaim={eventEnded ? undefined : claimTask}
           star={star}
           onClose={closeEvent}
         />
@@ -1688,11 +1695,13 @@ function Garden({ userId, hidden }: { userId: string; hidden: boolean }) {
       {letterOpen && (
         <Letter
           onClose={closeLetter}
-          onPeek={() => {
-            setLetterOpen(false);
-            if (eventOut) setEventOpen(true);
-            else setTeaserOpen(true);
-          }}
+          onPeek={
+            peekChristmas &&
+            (() => {
+              setLetterOpen(false);
+              peekChristmas();
+            })
+          }
         />
       )}
       {notices && <NoticeCards cards={notices} onClose={closeNotices} onMake={makeKeyFromCard} />}

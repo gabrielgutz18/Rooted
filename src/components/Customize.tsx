@@ -29,6 +29,7 @@ const TEXT = {
     rarity: { common: 'Common', rare: 'Rare', legendary: 'Legendary' } satisfies Record<Rarity, string>,
     moves: 'Moves',
     locked: 'Locked',
+    ended: 'The Christmas event has ended.',
     names: {
       gifts: 'Gifts',
       snowman: 'Snowman',
@@ -59,6 +60,7 @@ const TEXT = {
     rarity: { common: 'Karaniwan', rare: 'Bihira', legendary: 'Maalamat' } satisfies Record<Rarity, string>,
     moves: 'Gumagalaw',
     locked: 'Nakakandado',
+    ended: 'Tapos na ang Pamaskong event.',
     names: {
       gifts: 'Mga regalo',
       snowman: 'Snowman',
@@ -105,6 +107,8 @@ function CoverCard({ me, cover, meta }: { me: Profile; cover: CoverId | null; me
 /** A cover not won yet: the Christmas event's task that wins it, and how far they've got. */
 export interface CoverLock {
   task: EventTask;
+  /** the event is over, so it can't be won now */
+  ended?: boolean;
   have: number;
   need: number;
 }
@@ -214,7 +218,7 @@ export default function CustomizePanel({
                 </span>
                 {lock && (
                   <span className="custom-task">
-                    <b>{x.locked}:</b> {ev.task(lock.task)} · {ev.days(lock.have, lock.need)}
+                    <b>{x.locked}:</b> {lock.ended ? x.ended : `${ev.task(lock.task)} · ${ev.days(lock.have, lock.need)}`}
                   </span>
                 )}
               </label>

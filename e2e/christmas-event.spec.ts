@@ -120,11 +120,12 @@ test('released: each member sees the event once, then its update; items come by 
   await expect(board(page).getByText('Testing · only you can see this')).toHaveCount(0);
   await expect(adminBox(page).getByRole('button', { name: 'Take everything back…' })).toBeVisible();
   await page.keyboard.press('Escape');
-  // the admin is shown the new updates too, at Starlight's (released with the event, and newer)
+  // the admin is shown the new updates too, at the newest one released with the event
   const updates = page.getByRole('dialog', { name: 'What’s new in Rooted' });
   const titles = updates.locator('.scroll-update-title');
   await expect(updates).toBeVisible();
-  await expect(titles.filter({ hasText: 'Starlight: a big star over your tree' })).toBeInViewport();
+  await expect(titles.filter({ hasText: 'The Christmas event goes on' })).toBeInViewport();
+  await expect(titles.filter({ hasText: 'Starlight: a big star over your tree' })).toBeVisible();
   await expect(titles.filter({ hasText: 'Christmas in Rooted' })).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -149,7 +150,8 @@ test('released: each member sees the event once, then its update; items come by 
   await ev.getByRole('button', { name: 'Close' }).first().click();
   // then the updates about it
   await expect(updates).toBeVisible();
-  await expect(titles.filter({ hasText: 'Starlight: a big star over your tree' })).toBeInViewport();
+  await expect(titles.filter({ hasText: 'The Christmas event goes on' })).toBeInViewport();
+  await expect(titles.filter({ hasText: 'Starlight: a big star over your tree' })).toBeVisible();
   await expect(titles.filter({ hasText: 'Christmas in Rooted' })).toBeVisible();
   await page.keyboard.press('Escape');
 

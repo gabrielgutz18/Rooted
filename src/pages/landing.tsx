@@ -13,7 +13,7 @@ import InstallDialog from '../components/InstallDialog';
 import { DownloadButtons } from '../components/Downloads';
 import ChristmasTeaser from '../components/ChristmasTeaser';
 import Garland from '../components/Garland';
-import LandingEvents, { ChristmasPill, hasEvents, useEventsLabel } from './landing-events';
+import LandingEvents, { ChristmasPill, hasEvents, useEventsLabel, xmasFor } from './landing-events';
 import LandingShowcase from './landing-showcase';
 import LandingUpdates, { LatestUpdate, useUpdateScroll } from './landing-updates';
 
@@ -71,12 +71,12 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
   const [installHelp, setInstallHelp] = useState<InstallView | null>(null);
   // what's been released: the Christmas event's and Starlight's cards, and the update notices about them
   const released = useReleased();
-  const revealed = released.includes('christmas_event');
+  const xmas = xmasFor(released);
   const starlight = released.includes('starlight');
   // the update notices (src/pages/landing-updates.tsx) open the scroll from Menu → Updates
   const updates = useUpdateScroll(released);
   const lang = useLang();
-  const eventsLabel = useEventsLabel();
+  const eventsLabel = useEventsLabel(xmas);
   const [species] = useState(() => tree ?? SHOWN[Math.floor(Math.random() * SHOWN.length)]);
   // the Christmas special's teaser, from the hero card and Upcoming events (src/pages/landing-events.tsx)
   const [teaser, setTeaser] = useState(false);
@@ -229,8 +229,8 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
         <div ref={cardRef} className="px-panel snowcap landing-card">
           <LatestUpdate onOpen={updates.open} released={released} />
           <ChristmasPill
-            onOpen={revealed ? () => document.getElementById('events')?.scrollIntoView({ behavior }) : openTeaser}
-            revealed={revealed}
+            onOpen={xmas === 'now' ? () => document.getElementById('events')?.scrollIntoView({ behavior }) : openTeaser}
+            xmas={xmas}
           />
           <h1 id="landing-title" className="brand-title landing-title">
             Rooted
@@ -291,7 +291,7 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
           </ul>
         </section>
 
-        <LandingEvents onLook={openTeaser} onJoin={() => onStart('signup')} revealed={revealed} starlight={starlight} />
+        <LandingEvents onLook={openTeaser} onJoin={() => onStart('signup')} xmas={xmas} starlight={starlight} />
 
         <LandingUpdates onOpen={updates.open} released={released} />
 
@@ -308,7 +308,7 @@ export default function Landing({ onStart, tree, hour }: { onStart(door: 'signup
           <button type="button" className="link" onClick={() => updates.open()}>
             {t.updatesMenu}
           </button>
-          {hasEvents(starlight) && (
+          {hasEvents(xmas, starlight) && (
             <button type="button" className="link" onClick={() => document.getElementById('events')?.scrollIntoView({ behavior })}>
               {eventsLabel}
             </button>

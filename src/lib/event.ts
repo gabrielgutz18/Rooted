@@ -11,11 +11,14 @@
 // row, and a day runs midnight to midnight (Philippine time on the server). Trial mode counts the
 // same way on the device.
 //
+// The event has no end date: it stays on until the admin ends it ("End the event" on its page, the
+// release 'christmas_ended', supabase/migrations/20261224000000_end_christmas_event.sql). Then the
+// tasks and Claim go, and what's been claimed stays: the claimed items are always loaded.
+//
 // The admin has every item, always. A member has an item once it's released (the admin's switch,
 // src/lib/releases.ts) AND they've won it. Nothing here is released by itself.
 
 import { OFF_TOPIC_POINTS } from './analyze';
-import { CHRISTMAS_UNTIL } from './christmas';
 import type { Release } from './releases';
 import type { CoverId } from './covers';
 
@@ -44,9 +47,11 @@ export interface EventTask {
   items: EventItem[];
 }
 
-/** The first and last days of the event. */
+/** The event's first day, and a last one far away: the admin ends it, not a date. */
 export const EVENT_FROM = '2026-12-01';
-export const EVENT_UNTIL = CHRISTMAS_UNTIL;
+export const EVENT_UNTIL = '2099-12-31';
+/** The last day the database had before the update that lets the admin end the event (it stops counting days after it). */
+export const OLD_EVENT_UNTIL = '2026-12-26';
 
 /**
  * The tasks, easiest first (the database keeps its own copy, which the admin can change; the app

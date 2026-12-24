@@ -52,6 +52,8 @@ import jesusNote3x from '../assets/updates/jesus-note-3x.png';
 import landCoconut from '../assets/updates/land-coconut.png';
 import noteFolders from '../assets/updates/note-folders.png';
 import folderOpen from '../assets/updates/folder-open.png';
+import willowYoung from '../assets/updates/willow-young.png';
+import willowAncient from '../assets/updates/willow-ancient.png';
 import androidApp from '../assets/updates/android-app.png';
 import iphoneSave from '../assets/updates/iphone-save.png';
 import dragNotes from '../assets/updates/drag-notes.png';
@@ -101,6 +103,8 @@ export interface Update {
   date: string; // YYYY-MM-DD
   /** only in WAITING: shown once the admin has released this (src/lib/releases.ts) */
   needs?: Release;
+  /** no longer shown once the admin has released this ('christmas_ended': the Christmas event is over) */
+  until?: Release;
   title: Text;
   intro: Text;
   sections: UpdateSection[];
@@ -110,6 +114,44 @@ const days = (n: number): Text => ({ en: `${n} ${n === 1 ? 'day' : 'days'}`, tl:
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export const UPDATES: Update[] = [
+  {
+    id: '2026-12-24-willow',
+    date: '2026-12-24',
+    title: { en: 'The willow has a new look', tl: 'May bagong anyo ang willow' },
+    intro: {
+      en: 'The willow now grows like a real weeping willow: a tall, round crown, with long plumes of leaves that hang and sway in the wind.',
+      tl: 'Tumutubo na ang willow na parang tunay na weeping willow: mataas at bilugan ang tuktok, na may mahahabang kumpol ng dahong nakalaylay at umiindayog sa hangin.',
+    },
+    sections: [
+      {
+        heading: { en: 'Full of leaves while it’s young', tl: 'Madahon na kahit bata pa' },
+        text: {
+          en: 'A young willow used to be mostly bare branches. Now leaves cover it from the start, and its strands grow longer as you write, until they almost touch the grass.',
+          tl: 'Dati, halos puro sanga lang ang batang willow. Ngayon, madahon na ito sa simula pa lang, at humahaba ang mga hibla nito habang nagsusulat ka, hanggang halos sumayad na sa damo.',
+        },
+        row: true,
+        pictures: [
+          {
+            src: willowYoung,
+            label: { en: 'Young Tree', tl: 'Lumalagong Puno' },
+            alt: { en: 'A young willow with a round crown full of hanging leaves', tl: 'Isang batang willow na may bilugang tuktok na puno ng nakalaylay na dahon' },
+          },
+          {
+            src: willowAncient,
+            label: { en: 'Ancient Tree', tl: 'Matandang Puno' },
+            alt: { en: 'An ancient willow whose strands of leaves almost reach the grass', tl: 'Isang matandang willow na halos sumasayad sa damo ang mga hibla ng dahon' },
+          },
+        ],
+      },
+      {
+        heading: { en: 'Already growing a willow?', tl: 'Willow na ba ang puno mo?' },
+        text: {
+          en: 'You don’t need to do anything. Your tree has the new look already, with the same growth and decorations. To grow a willow, go to Menu → Choose tree.',
+          tl: 'Wala kang kailangang gawin. Nasa puno mo na ang bagong anyo, at pareho pa rin ang paglago at mga dekorasyon nito. Para magpalago ng willow, pumunta sa Menu → Pumili ng puno.',
+        },
+      },
+    ],
+  },
   {
     id: '2026-12-23-downloads',
     date: '2026-12-23',
@@ -333,8 +375,8 @@ export const UPDATES: Update[] = [
         needs: 'christmas_event',
         heading: { en: 'Two new legendary covers', tl: 'Dalawang bagong maalamat na cover' },
         text: {
-          en: 'The northern lights over a frozen lake, and a Holy Bible that opens and turns its pages. Win them both in the Christmas event with a second round: log in on 14 days and write 2 Sunday Service notes by December 26. Already have 7 days and 1 Sunday Service note, for David and Goliath and Jesus? They count, so just do it once more: 7 more days and 1 more Sunday.',
-          tl: 'Ang northern lights sa ibabaw ng nagyeyelong lawa, at isang Banal na Bibliya na bumubukas at binubuklat ang mga pahina nito. Mapapanalunan ang dalawang ito sa Pamaskong event sa ikalawang round: mag-log in sa 14 araw at sumulat ng 2 tala ng Sunday Service hanggang Disyembre 26. Mayroon ka na bang 7 araw at 1 tala ng Sunday Service, para kay David at Goliath at kay Hesus? Bilang na ang mga iyon, kaya ulitin mo lang nang isa pa: 7 araw pa at 1 Linggo pa.',
+          en: 'The northern lights over a frozen lake, and a Holy Bible that opens and turns its pages. Win them both in the Christmas event with a second round: log in on 14 days and write 2 Sunday Service notes before the event ends. Already have 7 days and 1 Sunday Service note, for David and Goliath and Jesus? They count, so just do it once more: 7 more days and 1 more Sunday.',
+          tl: 'Ang northern lights sa ibabaw ng nagyeyelong lawa, at isang Banal na Bibliya na bumubukas at binubuklat ang mga pahina nito. Mapapanalunan ang dalawang ito sa Pamaskong event sa ikalawang round: mag-log in sa 14 araw at sumulat ng 2 tala ng Sunday Service bago matapos ang event. Mayroon ka na bang 7 araw at 1 tala ng Sunday Service, para kay David at Goliath at kay Hesus? Bilang na ang mga iyon, kaya ulitin mo lang nang isa pa: 7 araw pa at 1 Linggo pa.',
         },
         pictures: [
           {
@@ -872,6 +914,33 @@ export const UPDATES: Update[] = [
 /** Updates about what's being tried out, newest first: each shows once its release is out. */
 export const WAITING: Update[] = [
   {
+    id: '2026-12-24-event-stays-on',
+    date: '2026-12-24',
+    needs: 'christmas_event',
+    until: 'christmas_ended',
+    title: { en: 'The Christmas event goes on', tl: 'Tuloy pa ang Pamaskong event' },
+    intro: {
+      en: 'The Christmas event won’t end on December 26. You have more time to finish your tasks and win decorations and profile covers.',
+      tl: 'Hindi matatapos sa Disyembre 26 ang Pamaskong event. May dagdag na panahon ka pa para tapusin ang mga gawain at manalo ng mga dekorasyon at profile cover.',
+    },
+    sections: [
+      {
+        heading: { en: 'Claim what you’ve won', tl: 'Kunin ang mga napanalunan mo' },
+        text: {
+          en: 'When a task is done, press Claim before the event ends. The tasks and their Claim buttons go away when it does.',
+          tl: 'Kapag tapos na ang isang gawain, pindutin ang Kunin bago matapos ang event. Mawawala ang mga gawain at ang mga button na Kunin kapag natapos ito.',
+        },
+      },
+      {
+        heading: { en: 'Your items stay yours', tl: 'Mananatiling sa iyo ang mga item mo' },
+        text: {
+          en: 'Every decoration and profile cover you’ve claimed stays in your account after the event. Use them any time in Menu → Decorations and Menu → Profile customization.',
+          tl: 'Mananatili sa iyong account ang bawat dekorasyon at profile cover na nakuha mo kahit tapos na ang event. Magagamit mo ang mga ito kahit kailan sa Menu → Mga dekorasyon at Menu → I-customize ang profile.',
+        },
+      },
+    ],
+  },
+  {
     id: '2026-12-23-watering',
     date: '2026-12-23',
     needs: 'watering',
@@ -1012,8 +1081,8 @@ export const WAITING: Update[] = [
     needs: 'christmas_event',
     title: { en: 'Christmas in Rooted', tl: 'Pasko sa Rooted' },
     intro: {
-      en: 'Christmas has come to your garden. Until December 26, win decorations for your tree and covers for your profile by coming back and writing faith notes.',
-      tl: 'Dumating na ang Pasko sa iyong hardin. Hanggang Disyembre 26, manalo ng mga dekorasyon para sa iyong puno at mga cover para sa iyong profile sa pagbabalik at pagsusulat ng mga tala ng pananampalataya.',
+      en: 'Christmas has come to your garden. While the Christmas event is on, win decorations for your tree and covers for your profile by coming back and writing faith notes.',
+      tl: 'Dumating na ang Pasko sa iyong hardin. Habang tuloy ang Pamaskong event, manalo ng mga dekorasyon para sa iyong puno at mga cover para sa iyong profile sa pagbabalik at pagsusulat ng mga tala ng pananampalataya.',
     },
     sections: [
       {
@@ -1078,7 +1147,7 @@ export const WAITING: Update[] = [
 
 /** The updates someone can see, newest first: the ones out for everyone, and those whose release is out. */
 export function updatesFor(released: readonly Release[] = []): Update[] {
-  const out = (x: { needs?: Release }) => !x.needs || released.includes(x.needs);
+  const out = (x: { needs?: Release; until?: Release }) => (!x.needs || released.includes(x.needs)) && !(x.until && released.includes(x.until));
   return [...WAITING, ...UPDATES]
     .filter(out)
     .sort((a, b) => b.date.localeCompare(a.date)) // the same day: as they're listed

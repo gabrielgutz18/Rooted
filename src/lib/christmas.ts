@@ -7,13 +7,16 @@
 /** Change this to show a new teaser again to everyone. */
 export const CHRISTMAS_TEASER = '2026-christmas-teaser';
 export const CHRISTMAS_SEEN_KEY = 'rooted.christmasSeen';
-/** The last day it's offered (it no longer opens by itself, or shows in the menu, after this). */
+/**
+ * The last day of the teaser and the Christmas look (it no longer opens by itself, or shows in the menu,
+ * after this). Not of the event: that stays on until the admin ends it (christmasEventOn, src/lib/releases.ts).
+ */
 export const CHRISTMAS_UNTIL = '2026-12-26';
 
 const today = (now: Date) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-/** Still before the end of the Christmas special. */
+/** Still the Christmas season. */
 export function christmasOn(now = new Date()): boolean {
   return today(now) <= CHRISTMAS_UNTIL;
 }
@@ -45,9 +48,9 @@ export function markTeaserSeen() {
 export const CHRISTMAS_REVEAL = '2026-christmas-reveal';
 const REVEAL_KEY = 'rooted.christmasReveal.';
 
-/** The revealed event should open by itself for this member: not over, and not seen by them here. */
+/** The revealed event should open by itself for this member, while it's on: not seen by them here yet. */
 export function revealDue(userId: string | null | undefined): boolean {
-  if (!userId || !christmasOn()) return false;
+  if (!userId) return false;
   try {
     return localStorage.getItem(REVEAL_KEY + userId) !== CHRISTMAS_REVEAL;
   } catch {

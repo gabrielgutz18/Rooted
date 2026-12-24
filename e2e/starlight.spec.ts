@@ -148,7 +148,7 @@ test('in the Christmas event: its section there, above the tasks; Release everyt
   await admin.getByRole('button', { name: 'Release to everyone' }).click();
   await expect(admin.getByRole('status')).toHaveText(/^Released to everyone/);
   await page.keyboard.press('Escape');
-  await expect(updates(page).getByRole('heading', { name: STARLIGHT_UPDATE })).toBeInViewport();
+  await expect(updates(page).getByRole('heading', { name: STARLIGHT_UPDATE })).toBeVisible(); // (it opens at the event's newer one)
   await page.keyboard.press('Escape');
   const everyone = page.getByRole('dialog', { name: 'Starlight' }).getByRole('radio', { name: /^Everyone/ });
   await starButton(page).click();
@@ -218,8 +218,9 @@ test('it stays after Christmas, and the admin can still turn it on and off', asy
 for (const [when, date, released, title, cards] of [
   ['at Christmas, beside the event', EVENT_DAY, ['christmas_event', 'starlight'], 'Upcoming events', 2],
   ['at Christmas, the event not out yet', EVENT_DAY, ['starlight'], 'Upcoming events', 2],
-  ['after Christmas, on its own', new Date(2027, 2, 10, 12, 0), ['christmas_event', 'starlight'], 'Happening in Rooted', 1],
-  ['turned off, after Christmas', new Date(2027, 2, 10, 12, 0), ['christmas_event'], '', 0],
+  ['after Christmas, the event still on', new Date(2027, 2, 10, 12, 0), ['christmas_event', 'starlight'], 'Upcoming events', 2],
+  ['the event ended, on its own', new Date(2027, 2, 10, 12, 0), ['christmas_event', 'christmas_ended', 'starlight'], 'Happening in Rooted', 1],
+  ['turned off, the event ended', new Date(2027, 2, 10, 12, 0), ['christmas_event', 'christmas_ended'], '', 0],
 ] as const)
   test(`on the landing page ${when}`, async ({ page }) => {
     page.on('pageerror', (err) => {

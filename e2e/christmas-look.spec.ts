@@ -123,14 +123,14 @@ test.describe('the landing page', () => {
     });
     await page.goto('/?tree=sakura&hour=11');
     const card = page.locator('.landing-card');
-    const pill = card.getByRole('button', { name: /Christmas event until December 26/ });
+    const pill = card.getByRole('button', { name: /Christmas event: win items for your tree/ });
     await expect(pill).toBeVisible();
     await grown(page);
 
     const events = page.locator('section#events');
     const xmas = events.locator('.evt-card');
     await expect(xmas.getByRole('heading', { name: 'Christmas event' })).toBeVisible();
-    await expect(xmas.locator('.evt-when')).toHaveText(/Now on\s*December 1 to 26/);
+    await expect(xmas.locator('.evt-when')).toHaveText(/Now on\s*From December 1/);
     await expect(xmas.locator('.xmas-sil')).toHaveCount(0); // nothing in the dark any more
     await expect(xmas.locator('.evt-thing-name')).toHaveText([
       'Christmas lights', 'Christmas balls', 'Star', 'Candy canes', 'Lanterns', 'Snowman', 'Gifts', 'Snowy plain',
@@ -167,9 +167,9 @@ test.describe('the landing page', () => {
       localStorage.setItem('rooted.v2', JSON.stringify({ users: [], entries: [], session: null, released: ['christmas_event', 'profile_covers'] }));
     });
     await page.goto('/?tree=sakura&hour=11');
-    await expect(page.locator('.landing-card').getByRole('button', { name: /Pamaskong event hanggang Disyembre 26/ })).toBeVisible();
+    await expect(page.locator('.landing-card').getByRole('button', { name: /Pamaskong event: manalo ng mga item/ })).toBeVisible();
     const xmas = page.locator('section#events .evt-card');
-    await expect(xmas.locator('.evt-when')).toHaveText(/Ngayon na\s*Disyembre 1 hanggang 26/);
+    await expect(xmas.locator('.evt-when')).toHaveText(/Ngayon na\s*Mula Disyembre 1/);
     await expect(xmas.locator('.evt-legend-name').last()).toHaveText('Banal na Bibliya');
     const box = (await xmas.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
