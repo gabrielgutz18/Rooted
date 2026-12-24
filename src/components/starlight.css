@@ -97,6 +97,11 @@
   }
 }
 @media (max-width: 355px) {
+  /* (without the Christmas buttons the smaller one fits) */
+  .hero-top:has(> .starb) > .hero-greet {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
   .hero-top:has(> .evb):has(> .starb) > .hero-greet {
     display: none;
   }

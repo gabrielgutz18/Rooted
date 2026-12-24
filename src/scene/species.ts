@@ -1,6 +1,7 @@
 // The trees you can grow. Each one is a palette plus a few numbers that shape how
 // the branches split; the pine has its own builder because it grows in tiers, the bombax
-// its own because its branches bend at every joint, and the coconut palm its own because
+// its own because its branches bend at every joint, the willow its own because its limbs arch
+// over and trail plumes of leaves, and the coconut palm its own because
 // it doesn't branch at all (src/scene/palm.ts draws it).
 
 import { clamp, mulberry32, TAU } from './raster';
@@ -157,7 +158,7 @@ export const SPECIES: Species[] = [
     fall: ['#acd454', '#86bc44', '#d4c050'],
     fallKind: 'leaf',
     fallRate: 1,
-    shape: { maxd: 5, height: 0.95, trunk: 0.3, trunkR: 0.058, spread: 0.7, spreadVar: 0.45, light: 0.12, decay: 0.72, kids3: 0.35, leaf: 0.8, squash: 0.8 },
+    shape: { maxd: 5, height: 1.05, trunk: 0.36, trunkR: 0.044, spread: 0.7, spreadVar: 0.45, light: 0.12, decay: 0.72, kids3: 0.35, leaf: 0.8, squash: 0.8 },
   },
   {
     id: 'pine',
@@ -386,6 +387,7 @@ export interface TNode {
   at: number; // where along the parent it attaches
   phase: number;
   leaf: number; // leaf clump radius (0 = none)
+  strand?: number; // how far the willow's plume of leaves hangs below the clump (world units)
   ls: number; // leaf seed
   squash: number;
 }
@@ -415,6 +417,7 @@ export function buildTree(sp: Species, seed: number, g: number): Tree {
   if (sp.foliage === 'pine') return buildConifer(sp, seed, g);
   if (sp.foliage === 'palm') return buildPalm(sp, seed, g);
   if (sp.crooked) return buildCrooked(sp, sp.crooked, seed, g);
+  if (sp.foliage === 'willow' && g >= 0.1) return buildWillow(sp, seed, g); // (a sprout is like any other)
   const sh = sp.shape;
   const taper = sh.taper ?? 0.7;
   const rng = mulberry32(seed);
@@ -509,6 +512,88 @@ function buildConifer(sp: Species, seed: number, g: number): Tree {
       }
     }
     parent = idx;
+  }
+  return { nodes, S, sprout: false };
+}
+
+/**
+ * A weeping willow: a slim trunk that leans and turns back, and limbs that rise, arch over and
+ * bend down all round it, for a dome about as high as it's wide. Leaves fall from the limbs in
+ * plumes, tier under tier, each as long as its own (`strand`; src/scene/engine.ts, drawPlume), so
+ * their ends are uneven: short on a small tree, and the lowest almost at the grass on an old one.
+ * The random numbers are drawn the same way at every size, so the tree grows instead of
+ * reshuffling: more limbs and twigs only grow out as it does.
+ */
+function buildWillow(sp: Species, seed: number, g: number): Tree {
+  const sh = sp.shape;
+  const S = (5 + 150 * Math.pow(g, 1.15)) * sh.height;
+  const rng = mulberry32(seed);
+  const nodes: TNode[] = [];
+  const UP = -Math.PI / 2;
+  const LIMBS = 9, SEGS = 5;
+  const leafBase = clamp(1.4 + S * 0.065, 1.8, 12) * sh.leaf;
+  const age = clamp((g - 0.1) / 0.55, 0, 1); // a small one is slender, under a narrow crown
+  const low = clamp(0.5 - g * 0.46, 0.04, 0.45) * S; // how high above the ground the lowest plumes end
+  const xs: number[] = [], ys: number[] = []; // where each stretch ends, at rest (y up)
+
+  const add = (parent: number, abs: number, parentAbs: number, len: number, r0: number, r1: number, depth: number, flex: number, at: number, leaf: number, f: number, layer?: 'back' | 'front') => {
+    const phase = rng() * TAU, ls0 = (rng() * 1e9) | 0, jit = rng(), hang = rng(); // always drawn, so the rest stay put
+    if (parent === -2 || f < 0.03) return -2;
+    const ls = layer === 'back' ? ls0 & ~1 : layer === 'front' ? ls0 | 1 : ls0; // (an even one hangs behind the limbs: src/scene/engine.ts)
+    const from = parent < 0 ? -1 : nodes[parent].parent;
+    const px = from < 0 ? 0 : xs[from], py = from < 0 ? 0 : ys[from];
+    const x = (parent < 0 ? 0 : px + (xs[parent] - px) * at) + Math.cos(abs) * len * f;
+    const y = (parent < 0 ? 0 : py + (ys[parent] - py) * at) - Math.sin(abs) * len * f;
+    // in front of the trunk they stay short, so it shows
+    const middle = ls % 2 === 0 ? 0 : clamp(1.2 - Math.abs(x) / (S * 0.16), 0, 1);
+    const drop = S * (0.2 + 0.42 * hang) * (0.6 + 0.4 * age) * (1 - 0.35 * middle);
+    xs.push(x);
+    ys.push(y);
+    nodes.push({
+      parent, off: abs - parentAbs, len: len * f, r0: r0 * Math.max(f, 0.45), r1: r1 * Math.max(f, 0.45), depth, flex, at, phase, ls,
+      squash: sh.squash, leaf: leaf > 0 ? Math.max(1.3, leafBase * leaf * (0.75 + jit * 0.5) * f) : 0,
+      strand: leaf > 0 ? Math.max(S * 0.08, Math.min(drop, (y - low * (1 + middle * 3)) * (0.68 + 0.32 * hang))) * f : 0,
+    });
+    return nodes.length - 1;
+  };
+
+  const r0 = Math.max(0.7, S * sh.trunkR * (0.45 + 0.55 * age));
+  const tl = S * sh.trunk * (1.3 - 0.3 * age);
+  const lv = rng() - 0.5, lean = UP + (lv < 0 ? -1 : 1) * (0.1 + Math.abs(lv) * 0.3);
+  const foot = add(-1, lean, 0, tl * 0.55, r0, r0 * 0.8, 0, 0, 0, 0, 1);
+  const back = UP - (lean - UP) * 0.8;
+  const trunk = add(foot, back, lean, tl * 0.45, r0 * 0.8, r0 * 0.7, 0, 0, 1, 0, 1);
+
+  for (let i = 0; i < LIMBS; i++) {
+    // from the middle outward, one side then the other; the inner ones are a little ahead
+    const side = i % 2 ? 1 : -1, out = i / (LIMBS - 1);
+    const grown = clamp((g + 0.05 - i * 0.012) / 0.2, 0, 1);
+    const start = 0.05 + out * 0.85 + (rng() - 0.5) * 0.16;
+    const end = 0.95 + Math.min(1, out * 1.5) * 1.15 + rng() * 0.25; // past level (1.57), the tip bends down
+    const len = S * (0.52 + out * 0.08 + rng() * 0.08) * (0.72 + 0.28 * age);
+    const at = 1 - out * 0.4 * rng();
+    let p = trunk, pAbs = back, r = r0 * (0.5 - out * 0.1);
+    for (let s = 0; s < SEGS; s++) {
+      const a = UP + side * (start + (end - start) * Math.pow(s / (SEGS - 1), 1.4)) + (rng() - 0.5) * 0.16;
+      const r1 = Math.max(0.4, r * 0.72);
+      const idx = add(p, a, pAbs, len / SEGS, r, r1, s < 2 ? 1 : 2, 0.5 + s * 0.35, s === 0 ? at : 1, s < 2 ? 0 : 1.7 - 0.1 * s, grown);
+      // the dark leaves inside the crown, behind the limbs
+      add(idx, a, a, 0.001, 0.4, 0.4, 3, 1.2, 0.3 + rng() * 0.5, 1.7, s < 4 ? grown : 0, 'back');
+      // and some in front of where the limbs part, so they don't show like the fingers of a hand
+      add(idx, a, a, 0.001, 0.4, 0.4, 3, 1.2, 0.2 + rng() * 0.6, 1.5, s === 1 || (s === 2 && i < 5) ? grown : 0, 'front');
+      // twigs off each joint, to both sides, arching over the same way
+      for (const way of [-1, 1]) {
+        const spread = 0.6 + rng() * 0.5, lev = Math.abs(a - UP);
+        // none points up out of the dome, and those of the inner limbs fall both ways
+        const ta = UP + side * (way > 0 ? Math.max(1.2, lev + spread) : i < 4 ? -0.8 - spread : Math.max(1.2, lev - spread));
+        const tw = S * (0.1 + rng() * 0.08), tat = 0.4 + rng() * 0.6;
+        const tf = grown * clamp((g - 0.16 - s * 0.03) / 0.2, 0, 1);
+        if (s > 0) add(idx, ta, a, tw, r1 * 0.6, 0.4, 3, 1.7, tat, 1.35, tf);
+      }
+      p = idx;
+      pAbs = a;
+      r = r1;
+    }
   }
   return { nodes, S, sprout: false };
 }

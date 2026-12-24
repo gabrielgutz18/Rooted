@@ -7,6 +7,7 @@ import { christmasOn } from '../lib/christmas';
 import { COVERS } from '../lib/covers';
 import { coverItem, type EventItem } from '../lib/event';
 import { useLang, type Lang } from '../lib/i18n';
+import { christmasEventOn, type Release } from '../lib/releases';
 import { GAP_MINUTES, STAR_MINUTES, STAR_MULTIPLIER } from '../lib/starlight';
 import starlightTree from '../assets/updates/starlight-tree.png';
 import './landing-events.css';
@@ -16,7 +17,7 @@ import './landing-events.css';
 // the admin releases the event ('christmas_event', src/lib/releases.ts) both open its teaser
 // (src/components/ChristmasTeaser.tsx), every item still a dark shape. Once it's released the
 // card shows the event as it is: every item in colour, the legendary covers moving, and a way
-// in to start winning them. An event is shown until it's over.
+// in to start winning them, until the admin ends the event.
 // Starlight (src/lib/starlight.ts) has a card too while it's on for everyone (the admin's switch, the
 // release 'starlight'). It has no end, so after Christmas the section stays with just that card.
 
@@ -38,16 +39,16 @@ const COPY = {
     seeEvent: 'see the Christmas special',
     // once the event is released
     nowTag: 'Now on',
-    nowWhen: 'December 1 to 26',
+    nowWhen: 'From December 1',
     nowName: 'Christmas event',
-    nowBody: 'Every item is revealed. Win them by coming back and writing faith notes until December 26. What you win stays yours.',
+    nowBody: 'Every item is revealed. Win them by coming back and writing faith notes while the event is on. What you claim stays yours.',
     decos: 'Decorations for your tree',
     scenery: 'Scenery',
     covers: 'Profile covers',
     legendary: 'Legendary covers',
     moves: 'Moves',
     join: 'Join and start winning',
-    nowPill: 'Christmas event until December 26',
+    nowPill: 'Christmas event: win items for your tree',
     seeNow: 'see the Christmas event',
     starWhen: `Every ${EVERY} minutes, at Christmas and after`,
     starWhenNow: `Every ${EVERY} minutes`,
@@ -71,16 +72,16 @@ const COPY = {
     pill: 'Pamaskong espesyal sa Disyembre',
     seeEvent: 'tingnan ang Pamaskong espesyal',
     nowTag: 'Ngayon na',
-    nowWhen: 'Disyembre 1 hanggang 26',
+    nowWhen: 'Mula Disyembre 1',
     nowName: 'Pamaskong event',
-    nowBody: 'Inilabas na ang bawat item. Mapapanalunan mo ang mga ito sa pagbabalik at pagsusulat ng mga tala ng pananampalataya hanggang Disyembre 26. Sa iyo na ang mapanalunan mo.',
+    nowBody: 'Inilabas na ang bawat item. Mapapanalunan mo ang mga ito sa pagbabalik at pagsusulat ng mga tala ng pananampalataya habang tuloy ang event. Sa iyo na ang makuha mo.',
     decos: 'Mga dekorasyon para sa iyong puno',
     scenery: 'Tanawin',
     covers: 'Mga profile cover',
     legendary: 'Mga maalamat na cover',
     moves: 'Gumagalaw',
     join: 'Sumali at magsimulang manalo',
-    nowPill: 'Pamaskong event hanggang Disyembre 26',
+    nowPill: 'Pamaskong event: manalo ng mga item',
     seeNow: 'tingnan ang Pamaskong event',
     starWhen: `Tuwing ${EVERY} minuto, sa Pasko at pagkatapos nito`,
     starWhenNow: `Tuwing ${EVERY} minuto`,
@@ -92,22 +93,28 @@ const COPY = {
   },
 } satisfies Record<Lang, unknown>;
 
+/** The Christmas special for a visitor: its teaser ('soon'), the event while it's on ('now'), or nothing. */
+export type Xmas = 'soon' | 'now' | null;
+export const xmasFor = (released: readonly Release[]): Xmas =>
+  christmasEventOn(released) ? 'now' : christmasOn() && !released.includes('christmas_event') && !released.includes('christmas_ended') ? 'soon' : null;
+
 /** The footer's link to this section. */
-export function useEventsLabel(): string {
+export function useEventsLabel(xmas: Xmas): string {
   const c = COPY[useLang()];
-  return christmasOn() ? c.title : c.titleNow;
+  return xmas ? c.title : c.titleNow;
 }
 
 /** Whether the section has anything to show: the Christmas special, or Starlight on for everyone. */
-export const hasEvents = (starlight: boolean) => christmasOn() || starlight;
+export const hasEvents = (xmas: Xmas, starlight: boolean) => !!xmas || starlight;
 
 /**
  * On the hero card, under the newest update: the Christmas special. While it's coming it opens
- * the teaser; once it's released (`revealed`) it says so, and `onOpen` takes you to its card.
+ * the teaser; once it's released ('now') it says so, and `onOpen` takes you to its card.
  */
-export function ChristmasPill({ onOpen, revealed = false }: { onOpen(): void; revealed?: boolean }) {
+export function ChristmasPill({ onOpen, xmas }: { onOpen(): void; xmas: Xmas }) {
   const c = COPY[useLang()];
-  if (!christmasOn()) return null;
+  if (!xmas) return null;
+  const revealed = xmas === 'now';
   return (
     <button type="button" className={`evt-pill ${revealed ? 'is-now' : ''}`} onClick={onOpen}>
       <span className="evt-pill-tag">{revealed ? c.nowTag : c.pillTag}</span>
@@ -233,15 +240,15 @@ function Item({ map, children }: { map: PixelMap; children: ReactNode }) {
 
 /**
  * Further down the page: what's coming, each event on a card (hidden once there's none).
- * `revealed`: the Christmas event has been released, so its card shows every item and `onJoin`.
+ * `xmas`: 'now' while the Christmas event is on, so its card shows every item and `onJoin`.
  * `starlight`: Starlight is on for everyone, so it has a card, after Christmas too.
  */
-export default function LandingEvents({ onLook, onJoin, revealed = false, starlight = false }: { onLook(): void; onJoin(): void; revealed?: boolean; starlight?: boolean }) {
+export default function LandingEvents({ onLook, onJoin, xmas, starlight = false }: { onLook(): void; onJoin(): void; xmas: Xmas; starlight?: boolean }) {
   const c = COPY[useLang()];
   const x = useChristmasText();
-  const title = useEventsLabel();
-  if (!hasEvents(starlight)) return null;
-  if (revealed || !christmasOn())
+  const title = useEventsLabel(xmas);
+  if (!hasEvents(xmas, starlight)) return null;
+  if (xmas !== 'soon')
     return (
       <section id="events" className="landing-section evt" aria-labelledby="evt-heading">
         <div className="evt-head">
@@ -251,7 +258,7 @@ export default function LandingEvents({ onLook, onJoin, revealed = false, starli
           <p className="muted">{c.lead}</p>
         </div>
         <ul className="evt-list">
-          {christmasOn() && <Revealed onJoin={onJoin} />}
+          {xmas === 'now' && <Revealed onJoin={onJoin} />}
           {starlight && <StarlightCard onJoin={onJoin} />}
         </ul>
         <p className="muted small evt-more">{c.more}</p>

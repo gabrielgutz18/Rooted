@@ -103,6 +103,7 @@ interface ClumpAt {
   ls: number;
   back: boolean;
   squash: number;
+  strand?: number; // how far a willow's plume hangs below it, in pixels
 }
 
 interface Pal {
@@ -697,6 +698,7 @@ export class Scene {
       clumps.push({
         x: Math.round(cx + x1[i] * z), y: Math.round(gy + y1[i] * z - R * 0.2), r: R, ls: nd.ls,
         back: pine ? nd.ls % 4 === 0 : nd.ls % 2 === 0, squash: nd.squash,
+        strand: nd.strand && nd.strand * z * keep,
       });
     }
     // a palm and a sprout have no twigs to wake: a little of what fell comes back instead
@@ -839,8 +841,10 @@ export class Scene {
       limbs(1);
       this.drawSprout(cx + x1[0] * z, gy + y1[0] * z, cx + x0[0] * z, gy + y0[0] * z, tree, g, z, pal, lxs, ft, gust, woken);
     } else {
-      for (const c of clumps) if (c.back) this.drawClump(c, true, pal, keyBase, style, L, lxs, leafLen, leafWid, ft, gust);
-      if (willow) for (const c of clumps) if (c.back) this.drawStrands(c, pal.leavesBack, L, lxs, leafLen, ft, gust, gy, cx);
+      // a willow's plumes hang tier over tier: the lower ones in front
+      const tiers = willow ? [...clumps].sort((a, b) => a.y - b.y) : clumps;
+      for (const c of clumps) if (c.back && !willow) this.drawClump(c, true, pal, keyBase, style, L, lxs, leafLen, leafWid, ft, gust);
+      if (willow) for (const c of tiers) if (c.back) this.drawPlume(c, pal.leavesBack, L, lxs, leafLen, ft, gust, gy, cx);
       if (hang) for (const c of clumps) if (c.back && stage >= 2) this.drawStrands(c, pal.hang, L, lxs, leafLen, ft, gust, gy, cx, hang.len);
       limbs(0);
       limbs(1);
@@ -861,10 +865,11 @@ export class Scene {
           blit(p, s, Math.round(mx - s.w / 2), Math.round(my - s.h + 3), k % 2 === 1);
         }
       }
-      for (const c of clumps) {
+      for (const c of tiers) {
         if (c.back) continue;
         const box = wintry ? this.capBox(c, leafLen) : null;
-        this.drawClump(c, false, pal, keyBase, style, L, lxs, leafLen, leafWid, ft, gust);
+        if (willow) this.drawPlume(c, pal.leaves, L, lxs, leafLen, ft, gust, gy, cx);
+        else this.drawClump(c, false, pal, keyBase, style, L, lxs, leafLen, leafWid, ft, gust);
         if (box) this.capClump(box, gy, pal.snowCap); // before the next clump, which may cover it
         if (pal.fruit && stage >= 4 && c.ls % 3 === 0 && c.r >= 3) {
           const fx = c.x + Math.round((h2(c.ls, 1) - 0.5) * c.r);
@@ -872,7 +877,6 @@ export class Scene {
           this.drawFruit(fx, fy, pal.fruit, c.r >= 8);
         }
       }
-      if (willow) for (const c of clumps) if (!c.back) this.drawStrands(c, pal.leaves, L, lxs, leafLen, ft, gust, gy, cx);
       if (hang) for (const c of clumps) if (!c.back && stage >= 2) this.drawStrands(c, pal.hang, L, lxs, leafLen, ft, gust, gy, cx, hang.len);
       if (pal.bloom && stage >= 3) for (const c of clumps) if (!c.back && c.r >= 3 && c.ls % 3 !== 0) this.drawBlooms(c, pal.bloom, gust, ft);
     }
@@ -1247,7 +1251,40 @@ export class Scene {
     }
   }
 
-  /** Willow: strands of leaves hanging from each tip, swinging like pendulums. */
+  /**
+   * A willow's plume: strands that arch out from a rounded top and fall together, the middle ones
+   * longest, so it tapers to a point. Lit along the middle and dark at the edges, so each plume
+   * stands out from the ones behind it. They swing like pendulums.
+   */
+  private drawPlume(c: ClumpAt, ramp: number[], L: Light, lxs: number, leafLen: number, t: number, gust: (x: number) => number, gy: number, cx: number) {
+    const p = this.pix, n = ramp.length, full = c.strand ?? 0;
+    const w = Math.max(1.5, c.r * 1.35), cnt = clamp(Math.round(w * 1.25), 4, 20);
+    const gs = gust(c.x), ph0 = h2(c.ls, 7) * TAU;
+    const swing = gs * 3.4 + Math.sin(t * 1.3 + ph0) * (0.5 + gs);
+    const side = clamp((c.x - cx) / 60, -1, 1);
+    const step = Math.max(1.1, leafLen * 0.5);
+    for (let k = 0; k < cnt; k++) {
+      // from the edges in, so the middle lies on top
+      const hh = h2(c.ls, k), au = 1 - k / cnt, u = (k % 2 ? 1 : -1) * au;
+      const sy = c.y - c.r * c.squash * 0.7;
+      const len = Math.min((full + c.r * 0.7) * (1 - 0.6 * Math.pow(au, 1.3)) * (0.8 + 0.3 * hh), gy - 3 - sy);
+      if (len < 2) continue;
+      for (let s = 0; s <= len; s += step) {
+        const f = s / len;
+        const arch = Math.sqrt(Math.min(1, s / (w * 1.5))); // out over the top, then straight down
+        const x = Math.round(c.x + u * w * arch * (1 - 0.35 * f) + swing * Math.pow(f, 1.6) + Math.sin(s * 0.45 + hh * TAU + t * 2) * 0.35 * f);
+        const y = Math.round(sy + s);
+        const v = 0.86 - f * 0.34 - au * 0.34 + (u * 0.22 + side * 0.22) * L.x + (h2(k * 31 + c.ls, Math.round(s)) - 0.5) * 0.24;
+        let idx = 1 + Math.round(clamp(v, 0, 1) * (n - 2));
+        const fl = Math.sin(t * 3.1 + s * 0.9 + hh * TAU);
+        if (fl > 0.96 - gs * 0.2 && au < 0.7) idx = n - 1;
+        const a32 = 8 - Math.round(u * 5 * (1 - arch)) + Math.round(swing * 0.25 * f + fl * 1.2); // 8/32 of a turn = pointing down
+        stamp(p, leafMask(leafLen, leafLen * 0.42, a32, lxs), x, y, ramp, idx);
+      }
+    }
+  }
+
+  /** Chains of flowers hanging from a clump, swinging like pendulums. */
   private drawStrands(
     c: ClumpAt, ramp: number[], L: Light, lxs: number, leafLen: number, t: number, gust: (x: number) => number, gy: number, cx: number,
     lenK = 1,

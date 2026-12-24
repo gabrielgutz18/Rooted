@@ -453,6 +453,22 @@ they don't have yet (released and won in the Christmas event). Needs
 each person's own tree. In trial mode, where the first account in any browser is its "admin",
 they're only on the dev server, never on the public site.
 
+## Ending the Christmas event
+
+The event has no end date: it stays on until the admin ends it, in Menu → More → **Christmas event** →
+**End the event** (it asks first; `christmas_ended` in `app_releases`).
+
+- **What goes:** the tasks, the Claim buttons, the buttons beside the tree and the card on the landing
+  page. Days stop counting, and what was won but not claimed can't be claimed any more.
+- **What stays:** every decoration and profile cover a member has claimed (`owned_items`), in Menu →
+  Decorations and Menu → Profile customization, and Starlight.
+- **Start it again**, in the same place, opens it again with everyone's days as they were.
+- **Not the same as "Take everything back"**, which hides the items from members too, claimed or not.
+- The teaser, the snow and the garland still go by the date (`CHRISTMAS_UNTIL`, `src/lib/christmas.ts`).
+
+Needs `supabase/migrations/20261224000000_end_christmas_event.sql`. Until it is run, the database stops
+counting days after December 26. `e2e/event-end.spec.ts` tests all this.
+
 ## Starlight
 
 It came with the Christmas event and **stays after it**: there's no end date, only the admin's

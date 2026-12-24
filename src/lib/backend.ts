@@ -344,6 +344,7 @@ export const NEEDS_EVENT = 'The Christmas event needs the latest database update
 /** Thrown by claimTask until the claims migration has been run. */
 export const NEEDS_CLAIMS = 'Claiming needs the latest database update (supabase/migrations/20261201000001_event_claims.sql). Run it in the SQL Editor.';
 const TASK_NOT_DONE = "That task isn't done yet.";
+const EVENT_ENDED = 'The Christmas event has ended. What you claimed is still yours.';
 
 /** The database's answer from event_progress / check_in, checked. */
 function readProgress(v: unknown): EventProgress {
@@ -997,6 +998,7 @@ function cloud(): Backend {
       if (error) {
         if (missing(error) || error.code === 'PGRST202' || error.code === '42883') throw new Error(NEEDS_CLAIMS);
         if (error.hint === 'task_not_done') throw new Error(TASK_NOT_DONE);
+        if (error.hint === 'event_ended') throw new Error(EVENT_ENDED);
         throw error;
       }
       return readProgress(data);
@@ -1593,7 +1595,7 @@ function local(): Backend {
       const id = me(db);
       const today = dayOf(new Date());
       const mine = db.checkIns?.[id] ?? [];
-      if (eventOn() && !mine.includes(today)) {
+      if (eventOn() && !db.released?.includes('christmas_ended') && !mine.includes(today)) {
         db.checkIns = { ...db.checkIns, [id]: [...mine, today] };
         write(db);
       }
@@ -1608,6 +1610,7 @@ function local(): Backend {
       const id = me(db);
       const t = TASKS.find((x) => x.id === task);
       if (!t) throw new Error("There's no such task.");
+      if (db.released?.includes('christmas_ended')) throw new Error(EVENT_ENDED);
       const p = localProgress(db, id);
       if (!wonBy([t], p.days).length) throw new Error(TASK_NOT_DONE);
       db.owned = { ...db.owned, [id]: [...new Set([...p.owned, ...t.items])] };

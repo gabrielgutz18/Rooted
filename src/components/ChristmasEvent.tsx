@@ -7,11 +7,13 @@
 // update notices at once (src/lib/releases.ts EVENT_RELEASES). Nothing is released until they press it.
 // Starlight (src/components/Starlight.tsx) has its own section here, above the tasks, for whoever has
 // it. It stays after Christmas, so "Take everything back" leaves it: its own switch turns it off.
+// The event stays on until the admin presses "End the event" here (the release 'christmas_ended'): the
+// tasks and Claim go for everyone, and members keep every item they've claimed.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { isScenery } from '../lib/decor';
 import { COVERS, type CoverId } from '../lib/covers';
-import { claimedTask, taskProgress, type DecoItem, type EventItem, type EventProgress, type EventTask, type TaskRarity } from '../lib/event';
+import { OLD_EVENT_UNTIL, claimedTask, taskProgress, type DecoItem, type EventItem, type EventProgress, type EventTask, type TaskRarity } from '../lib/event';
 import { useLang, useT, type Lang } from '../lib/i18n';
 import { EVENT_RELEASES, EVENT_TAKE_BACK, type Release } from '../lib/releases';
 import type { Starlight } from '../lib/starlight';
@@ -25,7 +27,7 @@ import './christmas-event.css';
 const WORDS = {
   en: {
     menu: 'Christmas event',
-    kicker: 'Christmas event · December 1 to 26',
+    kicker: 'Christmas event · from December 1',
     title: 'Christmas has come to Rooted',
     lead: 'Every item is revealed. Win decorations for your tree and covers for your profile: come back on a few days for the common ones, and write many faith notes in a day for the rare and legendary ones.',
     testing: 'Testing · only you can see this',
@@ -86,27 +88,37 @@ const WORDS = {
       'A faith note is one Rooted gives more than 2 points, so a quick hello doesn’t count.',
       'A Sunday Service note is a faith note you write on a Sunday, about the service.',
       'The days don’t need to be in a row. A day runs from midnight to midnight.',
-      'Claim what you’ve won by December 26. What you claim stays yours, even after Christmas.',
+      'Claim what you’ve won before the event ends. What you claim stays yours, even after it ends.',
     ],
     admin: 'Admin',
     releaseTitle: 'Release the Christmas event',
     statusNone: 'Not released: only you have the Christmas items, and members still see the teaser.',
     statusSome: (n: number, all: number) => `${n} of ${all} parts released. The rest is still only yours.`,
     statusAll: 'Released to everyone: members are winning the items by the tasks.',
+    statusEnded: 'Released to everyone. The event has ended, and members keep the items they claimed.',
     releaseBtn: 'Release everything…',
     releaseAsk:
       'This gives every member, at once: the Christmas event and its tasks, all seven decorations, Starlight, Profile customization with its covers, and the update notices. This page opens by itself for each of them. They still win each item by its task.',
     releaseYes: 'Release to everyone',
     takeBtn: 'Take everything back…',
-    takeAsk: 'Everything goes back to only you: members lose the event, its items and the update notice until you release again. Their days and what they’ve won are kept. Starlight stays as it is: turn it on or off with its own switch, in the star beside the greeting.',
+    takeAsk: 'Everything goes back to only you: members lose the event, its items and the update notice until you release again. Their days and what they’ve won are kept. Starlight stays as it is: turn it on or off with its own switch, in the star beside the greeting. To finish the event and let members keep their items, press End the event instead.',
     takeYes: 'Take it all back',
     cancel: 'Cancel',
     saving: 'Saving…',
     needsDb: 'Run the database update first (supabase/migrations/20261201000000_christmas_event.sql). Without it, members can’t win anything.',
+    endTitle: 'End the Christmas event',
+    endOn: 'The event is on, and stays on until you end it.',
+    endOff: 'You ended the event. Members keep every decoration and profile cover they claimed.',
+    endNeedsDb: 'Run the database update (supabase/migrations/20261224000000_end_christmas_event.sql). Without it, days stop counting after December 26.',
+    endBtn: 'End the event…',
+    endAsk:
+      'The tasks and the Claim buttons go away for every member, and days stop counting. Everyone keeps the decorations and profile covers they’ve claimed. What’s won but not claimed yet can’t be claimed any more, so tell your members to claim first.',
+    endYes: 'End it for everyone',
+    againBtn: 'Start it again',
   },
   tl: {
     menu: 'Pamaskong event',
-    kicker: 'Pamaskong event · Disyembre 1 hanggang 26',
+    kicker: 'Pamaskong event · mula Disyembre 1',
     title: 'Dumating na ang Pasko sa Rooted',
     lead: 'Nakalantad na ang bawat item. Manalo ng mga dekorasyon para sa iyong puno at mga cover para sa iyong profile: bumalik sa ilang araw para sa mga karaniwan, at sumulat ng maraming tala ng pananampalataya sa isang araw para sa mga bihira at maalamat.',
     testing: 'Sinusubukan · ikaw lang ang nakakakita nito',
@@ -167,23 +179,33 @@ const WORDS = {
       'Ang tala ng pananampalataya ay ang binibigyan ng Rooted ng higit sa 2 puntos, kaya hindi bilang ang mabilis na “hello”.',
       'Ang tala ng Sunday Service ay tala ng pananampalataya na isinulat mo sa araw ng Linggo, tungkol sa pagsamba.',
       'Hindi kailangang magkakasunod ang mga araw. Mula hatinggabi hanggang hatinggabi ang isang araw.',
-      'Kunin ang mga napanalunan mo hanggang Disyembre 26. Sa iyo na ang makuha mo, kahit lumipas na ang Pasko.',
+      'Kunin ang mga napanalunan mo bago matapos ang event. Sa iyo na ang makuha mo, kahit tapos na ito.',
     ],
     admin: 'Admin',
     releaseTitle: 'Ilabas ang Pamaskong event',
     statusNone: 'Hindi pa nailalabas: ikaw lang ang may mga pamaskong item, at ang teaser pa rin ang nakikita ng mga miyembro.',
     statusSome: (n: number, all: number) => `${n} sa ${all} bahagi ang nailabas na. Sa iyo pa lang ang iba.`,
     statusAll: 'Nailabas na sa lahat: nananalo na ng mga item ang mga miyembro sa pamamagitan ng mga gawain.',
+    statusEnded: 'Nailabas na sa lahat. Tapos na ang event, at nasa mga miyembro pa rin ang mga item na nakuha nila.',
     releaseBtn: 'Ilabas lahat…',
     releaseAsk:
       'Ibibigay nito sa bawat miyembro nang sabay-sabay: ang Pamaskong event at ang mga gawain nito, ang pitong dekorasyon, ang Liwanag ng Bituin, ang I-customize ang profile kasama ang mga cover, at ang mga update notice. Kusang bubukas ang pahinang ito sa bawat isa sa kanila. Kailangan pa rin nilang mapanalunan ang bawat item sa gawain nito.',
     releaseYes: 'Ilabas sa lahat',
     takeBtn: 'Bawiin lahat…',
-    takeAsk: 'Babalik sa iyo lang ang lahat: mawawala sa mga miyembro ang event, ang mga item nito at ang update notice hanggang ilabas mo ulit. Mananatili ang kanilang mga araw at ang mga napanalunan nila. Hindi magbabago ang Liwanag ng Bituin: may sarili itong switch, sa bituin sa tabi ng pagbati.',
+    takeAsk: 'Babalik sa iyo lang ang lahat: mawawala sa mga miyembro ang event, ang mga item nito at ang update notice hanggang ilabas mo ulit. Mananatili ang kanilang mga araw at ang mga napanalunan nila. Hindi magbabago ang Liwanag ng Bituin: may sarili itong switch, sa bituin sa tabi ng pagbati. Para tapusin ang event at manatili sa mga miyembro ang mga item nila, pindutin ang Tapusin ang event.',
     takeYes: 'Bawiin lahat',
     cancel: 'Kanselahin',
     saving: 'Sine-save…',
     needsDb: 'Patakbuhin muna ang database update (supabase/migrations/20261201000000_christmas_event.sql). Kung wala ito, walang mapapanalunan ang mga miyembro.',
+    endTitle: 'Tapusin ang Pamaskong event',
+    endOn: 'Tuloy ang event hanggang tapusin mo ito.',
+    endOff: 'Tinapos mo na ang event. Nasa mga miyembro pa rin ang bawat dekorasyon at profile cover na nakuha nila.',
+    endNeedsDb: 'Patakbuhin ang database update (supabase/migrations/20261224000000_end_christmas_event.sql). Kung wala ito, hindi na bibilangin ang mga araw pagkatapos ng Disyembre 26.',
+    endBtn: 'Tapusin ang event…',
+    endAsk:
+      'Mawawala sa bawat miyembro ang mga gawain at ang mga button na Kunin, at hindi na bibilangin ang mga araw. Mananatili sa lahat ang mga dekorasyon at profile cover na nakuha na nila. Hindi na makukuha ang napanalunan pero hindi pa kinukuha, kaya sabihan muna ang mga miyembro na kunin ang sa kanila.',
+    endYes: 'Tapusin para sa lahat',
+    againBtn: 'Simulan ulit',
   },
 } satisfies Record<Lang, unknown>;
 
@@ -320,7 +342,7 @@ function ReleaseAll({ released, missing, onRelease }: { released: readonly Relea
         <span className="xev-admin-tag">{x.admin}</span> {x.releaseTitle}
       </p>
       <p className="xev-admin-status" role="status">
-        {!canTake ? x.statusNone : out === all ? x.statusAll : x.statusSome(out, all)}
+        {!canTake ? x.statusNone : out === all ? (released.includes('christmas_ended') ? x.statusEnded : x.statusAll) : x.statusSome(out, all)}
       </p>
       {missing && <p className="xev-admin-warn">{x.needsDb}</p>}
       {asking ? (
@@ -358,6 +380,57 @@ function ReleaseAll({ released, missing, onRelease }: { released: readonly Relea
   );
 }
 
+/** The admin's button that ends the event (it asks first), or starts it again. Members keep what they've claimed. */
+function EndEvent({ ended, needsDb, onEnd }: { ended: boolean; needsDb: boolean; onEnd(end: boolean): Promise<string | null> }) {
+  const x = WORDS[useLang()];
+  const [asking, setAsking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async (end: boolean) => {
+    setSaving(true);
+    setError(null);
+    const err = await onEnd(end);
+    setSaving(false);
+    setError(err);
+    if (!err) setAsking(false);
+  };
+  return (
+    <section className="xev-admin" aria-labelledby="xev-end-title">
+      <p id="xev-end-title" className="xev-admin-title">
+        <span className="xev-admin-tag">{x.admin}</span> {x.endTitle}
+      </p>
+      <p className="xev-admin-status" role="status">
+        {ended ? x.endOff : x.endOn}
+      </p>
+      {needsDb && !ended && <p className="xev-admin-warn">{x.endNeedsDb}</p>}
+      {asking && !ended ? (
+        <div className="xev-ask" role="group" aria-label={x.endBtn}>
+          <p>{x.endAsk}</p>
+          <div className="xev-ask-buttons">
+            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void go(true)}>
+              {saving ? x.saving : x.endYes}
+            </button>
+            <button type="button" className="btn" disabled={saving} onClick={() => setAsking(false)}>
+              {x.cancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="xev-ask-buttons">
+          <button type="button" className="btn" disabled={saving} onClick={() => (ended ? void go(false) : setAsking(true))}>
+            {ended ? (saving ? x.saving : x.againBtn) : x.endBtn}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 // ---------- the event ----------
 
 export default function ChristmasEvent({
@@ -366,6 +439,7 @@ export default function ChristmasEvent({
   isAdmin,
   released,
   onRelease,
+  onEnd,
   onClaim,
   star,
   onClose,
@@ -378,7 +452,9 @@ export default function ChristmasEvent({
   released: readonly Release[];
   /** the admin's button: releases everything (`on`) or takes it all back; returns why it couldn't, or null */
   onRelease?: (on: boolean) => Promise<string | null>;
-  /** claims a finished task's items; returns why it couldn't, or null */
+  /** the admin's button: ends the event, or starts it again; returns why it couldn't, or null */
+  onEnd?: (end: boolean) => Promise<string | null>;
+  /** claims a finished task's items; returns why it couldn't, or null. Left out once the event has ended */
   onClaim?: (task: string) => Promise<string | null>;
   /** Starlight: its section shows for whoever has it */
   star?: Starlight;
@@ -424,6 +500,9 @@ export default function ChristmasEvent({
           </header>
 
           {isAdmin && onRelease && <ReleaseAll released={released} missing={missing} onRelease={onRelease} />}
+          {isAdmin && onEnd && released.includes('christmas_event') && (
+            <EndEvent ended={released.includes('christmas_ended')} needsDb={progress?.until === OLD_EVENT_UNTIL} onEnd={onEnd} />
+          )}
 
           {star && <StarEventSection star={star} />}
 
